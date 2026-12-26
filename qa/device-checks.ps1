@@ -8,10 +8,12 @@ if ($Install) {
     Invoke-CheckedAdb install -r -t app\build\outputs\apk\qa\app-qa.apk
     Invoke-CheckedAdb install -r -t app\build\outputs\apk\androidTest\qa\app-qa-androidTest.apk
 }
-function Send-DuoShelfTestFile([string]$Source,[string]$Name) {
+function Send-DuoShelfTestFile([string]$Source,[ValidateSet('duoshelf-candidate.json','duoshelf-candidate.apk')][string]$Name) {
+    # Some Windows ADB versions normalize CRLF on shell stdin even with -T.
+    # Stream ASCII Base64 and decode in QA private storage, then check every byte.
     $proc=[Diagnostics.ProcessStartInfo]::new()
     $proc.FileName=$adb
-    $proc.Arguments="-s $serial shell -T run-as cn.k90.smb.qa dd of=cache/$Name bs=65536"
+    $proc.Arguments="-s $serial shell -T run-as cn.k90.smb.qa sh -c 'base64 -d > cache/$Name'"
     $proc.UseShellExecute=$false
     $proc.RedirectStandardInput=$true
     $proc.CreateNoWindow=$true
@@ -20,8 +22,16 @@ function Send-DuoShelfTestFile([string]$Source,[string]$Name) {
     try {
         $io=[Diagnostics.Process]::Start($proc)
         try {
-            $stream.CopyTo($io.StandardInput.BaseStream)
-            $io.StandardInput.BaseStream.Flush()
+            $encoder = [Security.Cryptography.ToBase64Transform]::new()
+            $encoded = [Security.Cryptography.CryptoStream]::new($io.StandardInput.BaseStream, $encoder,
+                [Security.Cryptography.CryptoStreamMode]::Write, $true)
+            try {
+                $stream.CopyTo($encoded)
+                $encoded.FlushFinalBlock()
+            } finally {
+                $encoded.Dispose()
+                $encoder.Dispose()
+            }
             $io.StandardInput.Close()
             if (!$io.WaitForExit(30000)) { $io.Kill(); throw 'Transfer timed out' }
             if ($io.ExitCode) { throw 'Test file transfer failed' }

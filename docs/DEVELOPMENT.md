@@ -69,6 +69,13 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 1. 选择稳定版本 `x.y.z`，次版本和补丁为 0 至 99，`versionCode = x × 10000 + y × 100 + z`。保持包名与签名身份一致。
 2. 运行 `.\build.ps1 :app:assembleRelease`。PowerShell 签名脚本读取环境变量 `DUOSHELF_KEYSTORE`、`DUOSHELF_ALIAS` 和 `DUOSHELF_STORE_PASS`。默认别名为 `duoshelf`，示例脚本假定密钥密码与密钥库密码相同。建议从凭据管理器注入，避免把口令写入命令历史。Windows 本机也支持被忽略的 `.local/signing` 目录下以当前用户 DPAPI 保护的口令。
 3. 运行 `.\sign-release.ps1 -NotesFile 本地发行说明.md`。脚本校验包名、版本、非调试标志和 APK 对齐，签名并执行 apksigner 验证。发行说明最多 1500 个字符。
-4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。
+4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。Windows ADB 的标准输入可能改变 CRLF 字节，当前测试脚本以 Base64 流式传入测试包私有目录，在设备上还原并再次核对 SHA-256。
 5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-x.y.z.apk`、对应的 `.apk.sha256` 与 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
 6. 发行后运行 `.\qa\device-checks.ps1 -Mode release -ExpectedSigner 预期证书的64位十六进制摘要`，由 Android 端读取公开发行页并回下载验证。该验证不会发起系统安装。
+
+## 初版验证范围
+
+- 在 Android TV 36 x86_64 的隔离模拟器中，桌面应用列表能显示中文横幅。用方向键和确认键启动正式版后，主界面进入前台。系统已注册 24 小时间隔的更新任务。用遥控器菜单打开「新系统窗口」后，Android 同时保留两个应用任务，分别处于前台和后台。
+- 保留早期开发版安装时，先用仅供原设备使用的本机签名轮换包，再安装从 GitHub 下载的公开版。模拟器的应用 ID、首次安装时间和数据目录 inode 保持一致。新用户只需公开版。
+- 正式 APK 的本地清单与 GitHub 回下载验证均通过。模拟旧版签名匹配时验证放行，同版本、低版本、包名和证书不符时验证拒绝。系统安装确认仍由用户完成。
+- 电视界面回归测试覆盖方向键焦点、双栏文件操作、SMB 主机共享枚举、从子目录返回共享、重新进入子目录，以及单文件下载设置。SMB 3.0、SFTP、FTP、FTPS 和两种 WebDAV 在 Android TV 36 中均通过回环读取测试。
