@@ -1,0 +1,107 @@
+package cn.k90.smb
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.ParcelFileDescriptor
+import android.os.storage.StorageManager
+import android.provider.OpenableColumns
+import java.io.File
+import java.io.FileNotFoundException
+import java.util.UUID
+
+/** Optional, process-local app environment for isolated device checks. */
+internal interface PrivateStorage {
+    val privateVolume: File?
+    val television: Boolean
+}
+
+fun Context.volumes(): List<Volume> {
+    (applicationContext as? PrivateStorage)?.privateVolume?.let { return listOf(Volume("内部存储", it)) }
+    val primary = Volume("内部存储", Environment.getExternalStorageDirectory())
+    if (Build.VERSION.SDK_INT < 30) return listOf(primary)
+    return listOf(primary) + getSystemService(StorageManager::class.java).storageVolumes.mapNotNull {
+        val dir = it.directory
+        if (it.isPrimary || dir == null || it.state !in setOf(Environment.MEDIA_MOUNTED, Environment.MEDIA_MOUNTED_READ_ONLY))
+            null else Volume(it.getDescription(this), dir)
+    }
+}
+
+fun Context.canManage(): Boolean {
+    if ((applicationContext as? PrivateStorage)?.privateVolume != null) return true
+    return if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+    else checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+}
+
+/** Narrow, temporary, per-file read grants for ACTION_VIEW and ACTION_SEND. */
+class OpenFiles : ContentProvider() {
+    private data class Handle(val item: Item, val local: File?, val remote: Remote?, val profile: String?)
+    companion object {
+        private val handles = linkedMapOf<String, Handle>()
+
+        internal fun revoke(profile: String) = synchronized(handles) {
+            handles.entries.removeAll { it.value.profile == profile }
+        }
+
+        fun intent(context: Context, item: Item, file: File? = null, remote: Remote? = null,
+                   profile: String? = null, share: Boolean = false): Intent {
+            val token = UUID.randomUUID().toString()
+            synchronized(handles) {
+                if (handles.size >= 64) handles.remove(handles.keys.first())
+                handles[token] = Handle(item, file, remote, profile)
+            }
+            val uri = Uri.Builder().scheme("content").authority(context.packageName + ".open")
+                .appendPath(token).appendPath(item.name).build()
+            val mime = mediaType(item.name)
+            val action = if (share) Intent(Intent.ACTION_SEND).apply {
+                type = mime
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = android.content.ClipData.newRawUri("文件", uri)
+            } else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            return action.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+
+    override fun onCreate() = true
+    private fun resolve(uri: Uri): Handle {
+        val segments = uri.pathSegments
+        if (segments.size != 2) throw FileNotFoundException()
+        return synchronized(handles) { handles[segments[0]]?.takeIf { it.item.name == segments[1] } }
+            ?: throw FileNotFoundException("文件授权已结束")
+    }
+    override fun getType(uri: Uri) = mediaType(resolve(uri).item.name)
+    override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
+                       selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
+        val info = resolve(uri).item
+        val cursor = MatrixCursor(projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
+        cursor.newRow().add(OpenableColumns.DISPLAY_NAME, info.name).add(OpenableColumns.SIZE, info.size)
+        return cursor
+    }
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") throw FileNotFoundException("仅允许读取")
+        val app = requireNotNull(context)
+        val item = resolve(uri)
+        item.local?.let { f ->
+            val file = LocalFiles(app.volumes()).checked(f, false)
+            if (!file.isFile) throw FileNotFoundException()
+            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        }
+        val id = item.profile ?: throw FileNotFoundException()
+        val remote = item.remote ?: throw FileNotFoundException()
+        val connections = Connections(app)
+        return openRemoteDescriptor(app, id, remote) {
+            connections.ready(id) && runCatching { resolve(uri) === item }.getOrDefault(false)
+        }
+    }
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int =
+        throw UnsupportedOperationException()
+    override fun delete(uri: Uri, selection: String?, args: Array<out String>?): Int = throw UnsupportedOperationException()
+}

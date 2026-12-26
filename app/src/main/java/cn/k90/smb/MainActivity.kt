@@ -1,0 +1,373 @@
+package cn.k90.smb
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.provider.Settings
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.io.File
+import java.io.IOException
+
+class MainActivity : Screen() {
+    internal lateinit var workspace: Workspace
+    internal val settings by lazy { getSharedPreferences("manager", MODE_PRIVATE) }
+    internal val files get() = LocalFiles(volumes())
+    internal val primaryRoot get() = volumes().first().root
+    internal val hidden get() = settings.getBoolean("hidden", false)
+    internal val spread get() = wide && workspace.pair == null && resources.configuration.screenWidthDp >= 820
+    private var progressText: TextView? = null
+    private var taskText: TextView? = null
+    private var lastRunning = false
+    private var updateVersion = 0L
+    private var clipboardVersion = 0L
+    private var revision = 0L
+    private var connectionVersion = Connections.revision
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        workspace = lastNonConfigurationInstance as? Workspace ?:
+            WorkspaceState.restore(savedInstanceState?.getByteArray("navigation")) ?: Workspace()
+        workspace.tabs.forEach { if (it.loading) { it.loading = false; it.generation++ } }
+    }
+
+    override fun onRetainNonConfigurationInstance(): Any = workspace
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        WorkspaceState.save(workspace)?.let { outState.putByteArray("navigation", it) }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Updates.schedule(this)
+        workspace.redraw = { refreshAll() }
+        lastRunning = TransferService.current?.running == true
+        reconcileConnections()
+        refreshAll()
+        readPending()
+        handler.post(tick)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val target = workspace.permissionTarget
+        if (target != null && canManage()) {
+            workspace.permissionTarget = null
+            go(workspace.current, target)
+        }
+    }
+
+    override fun onStop() {
+        workspace.redraw = null
+        handler.removeCallbacks(tick)
+        super.onStop()
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            when {
+                event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_T -> { workspace.newTab(); render(); return true }
+                event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_W -> { workspace.close(workspace.current); render(); return true }
+                event.keyCode == KeyEvent.KEYCODE_MENU || event.keyCode == KeyEvent.KEYCODE_BUTTON_Y -> {
+                    val list = frame.findFocus() as? android.widget.GridView
+                    val index = list?.selectedItemPosition ?: -1
+                    if (list != null && index in 0 until list.count) {
+                        list.onItemLongClickListener?.onItemLongClick(list, list.selectedView, index, list.getItemIdAtPosition(index))
+                    } else showWindows()
+                    return true
+                }
+                event.isAltPressed && event.keyCode == KeyEvent.KEYCODE_DPAD_UP -> {
+                    val tab = workspace.current
+                    parentsOf(tab.at).firstOrNull()?.let { ascend(tab, it) }
+                    return true
+                }
+                event.keyCode == KeyEvent.KEYCODE_F5 -> { refresh(workspace.current); return true }
+                event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.keyCode == KeyEvent.KEYCODE_BUTTON_R1 ||
+                    (event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_TAB) -> {
+                    val tabs = workspace.tabs
+                    val delta = if (event.keyCode == KeyEvent.KEYCODE_BUTTON_L1 || event.isShiftPressed) -1 else 1
+                    workspace.select(tabs[(tabs.indexOf(workspace.current) + delta + tabs.size) % tabs.size])
+                    render()
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun reconcileConnections(): Boolean {
+        if (connectionVersion == Connections.revision) return false
+        connectionVersion = Connections.revision
+        val profiles = book.profiles().associateBy { it.id }
+        fun gone(place: Place) = place is Place.Share && place.id !in profiles
+        workspace.tabs.forEach { tab ->
+            if (gone(tab.at)) tab.enter(Place.NetworkHome, false)
+            tab.history.removeAll { gone(it.at) }
+        }
+        workspace.download?.let { clip ->
+            if (profiles[clip.profileId]?.server != clip.remote.server || !book.ready(clip.profileId))
+                workspace.download = null
+        }
+        return true
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!active) return
+            val job = TransferService.current
+            if (reconcileConnections() || revision != FileClipboard.revision) refreshAll()
+            else if ((updateVersion != Updates.revision && workspace.visible().any { it.at == Place.Home }) ||
+                clipboardVersion != FileClipboard.version ||
+                (workspace.localProgress == null) != (progressText == null) ||
+                (job?.running == true) != (taskText != null)) render()
+            progressText?.text = workspace.localProgress
+            if (job?.running == true) {
+                val p = job.meter.view()
+                taskText?.text = p.phase.title + "   " + (p.fraction * 100).toInt() + "%   ·   " +
+                    speed(p.rate) + " MB/s"
+            } else if (lastRunning) readPending()
+            lastRunning = job?.running == true
+            handler.postDelayed(this, 600)
+        }
+    }
+
+    internal fun readPending() {
+        if (TransferService.current?.running == true) return
+        async(store::load) {
+            val was = workspace.pending
+            val broken = workspace.broken
+            if (TransferService.current?.running == true) return@async
+            workspace.pending = it.getOrNull()
+            workspace.broken = it.isFailure
+            if (workspace.visible().any { tab -> tab.at == Place.Transfers } ||
+                was?.uri != workspace.pending?.uri || broken != workspace.broken) render()
+        }
+    }
+
+    override fun back() {
+        val tab = workspace.current
+        when {
+            tab.choosing -> { tab.selected.clear(); tab.choosing = false; render() }
+            tab.searching -> { tab.searching = false; tab.query = ""; hideKeyboard(); render() }
+            tab.history.isNotEmpty() -> {
+                val last = tab.history.removeLast()
+                tab.enter(last.at, false)
+                tab.index = last.index
+                tab.focusIndex = last.focus
+                tab.query = last.query
+                tab.searching = tab.query.isNotEmpty()
+                refresh(tab)
+            }
+            tab.at != Place.Home -> { tab.enter(Place.Home, false); render() }
+            workspace.pair != null -> { workspace.pair = null; render() }
+            workspace.tabs.size > 1 -> { workspace.close(tab); render() }
+            else -> finish()
+        }
+    }
+
+    internal fun go(tab: Tab, target: Place, remember: Boolean = true) {
+        workspace.select(tab)
+        hideKeyboard()
+        if (target.localOnly() && !canManage()) {
+            requestStorage(target)
+            return
+        }
+        if (target is Place.Share && !book.ready(target.id)) {
+            val p = book.profile(target.id)
+            if (p == null) { toast("连接已移除"); return }
+            connectionForm(tab, p) { go(tab, target) }
+            return
+        }
+        if (target == Place.Home) tab.history.clear()
+        tab.enter(target, remember && target != Place.Home)
+        refresh(tab)
+    }
+
+    private fun Place.localOnly() = this is Place.Device || this is Place.Kind || this == Place.Bin || this == Place.Favorites
+
+    internal fun requestStorage(target: Place) {
+        val reason = if (Build.VERSION.SDK_INT < 29) "读取和管理本机文件、保存下载需要设备的存储权限。"
+            else "查看本机存储、复制和移动文件需要系统的文件访问权限。只浏览远程共享或下载到 Download 可以不授权。"
+        confirm("允许管理本机文件", reason, "去授权") {
+            workspace.permissionTarget = target
+            try {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    val page = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+                    try { startActivity(page) } catch (_: Exception) {
+                        startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                    }
+                } else {
+                    requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), 91)
+                }
+            } catch (_: Exception) {
+                workspace.permissionTarget = null
+                toast("系统未提供文件访问设置，请在设备设置中授权")
+            }
+        }
+    }
+
+    internal fun refreshAll() {
+        workspace.visible().forEach { refresh(it, false) }
+        render()
+    }
+
+    internal fun refresh(tab: Tab, draw: Boolean = true) {
+        val place = tab.at
+        if (place is Place.Share || place.localOnly()) {
+            val version = ++tab.generation
+            tab.loading = true
+            tab.error = ""
+            val showHidden = hidden
+            async({
+                if (place.localOnly() && !canManage()) throw LocalFailure("请先允许管理本机文件")
+                var detail = ""
+                val rows = when (place) {
+                    is Place.Device -> files.list(place.folder, showHidden).map { it.entry() }
+                    is Place.Kind -> categoryFiles(place.type, showHidden)
+                    is Place.Share -> book.login(place.id).use {
+                        val listing = Network.list(it, place.share, place.path)
+                        detail = listing.protocol
+                        listing.items.filter { file -> showHidden || !file.name.startsWith('.') }.map { file -> Entry(file) }
+                    }
+                    Place.Bin -> files.recycled().map { r ->
+                        Entry(Item(r.original.name, r.entry.isDirectory, r.entry.length(), r.date), r.entry, r)
+                    }
+                    Place.Favorites -> favorites().mapNotNull { f ->
+                        runCatching { files.checked(f).takeIf { it.exists() }?.entry() }.getOrNull()
+                    }
+                    else -> emptyList()
+                }
+                rows to detail
+            }) { result ->
+                if (tab.generation != version) return@async
+                tab.loading = false
+                tab.rows = result.getOrNull()?.first.orEmpty()
+                tab.protocol = result.getOrNull()?.second.orEmpty()
+                tab.error = result.exceptionOrNull()?.explain().orEmpty()
+                if (tab in workspace.visible()) render()
+            }
+        }
+        if (draw) render()
+        if (place == Place.Transfers && draw) readPending()
+    }
+
+    internal fun showFiles(tab: Tab, target: Place.Share, listing: Listing) {
+        workspace.select(tab)
+        tab.enter(target)
+        tab.protocol = listing.protocol
+        tab.rows = listing.items.filter { hidden || !it.name.startsWith('.') }.map { Entry(it) }
+        render()
+    }
+
+    internal fun newSystemWindow() {
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+            Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT
+        try { startActivity(Intent(this, MainActivity::class.java).addFlags(flags)) }
+        catch (_: Exception) { workspace.newTab(); render() }
+    }
+
+    internal fun localWork(title: String, consume: LocalClip? = null, work: ((String, Long) -> Unit) -> Unit) {
+        val state = workspace
+        if (state.localProgress != null) { toast("已有本机操作正在执行"); return }
+        state.localProgress = title
+        state.stopped = false
+        render()
+        background.execute {
+            var bytes = 0L
+            val result = runCatching {
+                work { name, read ->
+                    if (state.stopped) throw Stopped()
+                    bytes += read
+                    state.localProgress = title + "  " + formatSize(bytes) + "  ·  " + name
+                }
+            }
+            handler.post {
+                state.localProgress = null
+                FileClipboard.filesChanged()
+                if (result.isSuccess) {
+                    if (consume != null && state.cut === consume) state.cut = null
+                    state.tabs.forEach { it.choosing = false; it.selected.clear() }
+                }
+                val failure = result.exceptionOrNull()
+                val message = when (failure) {
+                    null -> "$title 已完成"
+                    is Stopped -> "已停止，已完成的项目会保留"
+                    is IOException -> if (failure is LocalFailure) failure.explain() else "本机操作失败，请检查可用空间和访问权限"
+                    else -> failure.explain()
+                }
+                toast(message)
+                state.redraw?.invoke()
+            }
+        }
+    }
+
+    internal fun render() {
+        if (!active || isFinishing) return
+        updateVersion = Updates.revision
+        clipboardVersion = FileClipboard.version
+        revision = FileClipboard.revision
+        taskText = null
+        progressText = null
+        val body = ui.column()
+        val outer = if (wide) ui.row() else null
+        val tabs = workspace.visible()
+        if (workspace.tabs.size > 1 && workspace.pair == null) body.put(tabBar())
+        if (workspace.localProgress != null) body.put(ui.row().apply {
+            pad(14, 3)
+            background = ui.shape(ui.mint, 14)
+            progressText = ui.label(workspace.localProgress.orEmpty(), 13, ui.accent, true).apply { singleLineEnd() }
+            flex(progressText!!)
+            put(ui.link("停止", ui.error) { workspace.stopped = true }, WRAP)
+        })
+        if (TransferService.current?.running == true) body.put(ui.row().apply {
+            pad(14, 3)
+            background = ui.ripple(ui.mint, 14)
+            taskText = ui.label("查看传输进度", 14, ui.accent, true)
+            flex(taskText!!)
+            put(ui.icon(Glyph.NEXT), 20, 20)
+            minimumHeight = dp(45)
+            isFocusable = true
+            setOnClickListener { TransferActivity.launch(this@MainActivity) }
+        })
+        val panes = if (wide) ui.row() else ui.column()
+        for ((i, tab) in tabs.withIndex()) {
+            if (i > 0) {
+                val divider = View(this).apply { setBackgroundColor(ui.line) }
+                if (wide) panes.put(divider, 2, MATCH) else panes.put(divider, MATCH, 2)
+            }
+            val content = when (tab.at) {
+                Place.Home -> homePage(tab)
+                Place.NetworkHome -> remotePage(tab)
+                Place.Transfers -> tasksPage(tab)
+                else -> directoryPage(tab)
+            }
+            if (wide) panes.put(content, 0, MATCH, 1f) else panes.put(content, MATCH, 0, 1f)
+        }
+        body.put(panes, MATCH, 0, 1f)
+        if (outer != null) {
+            outer.put(sidebar(), if (resources.configuration.screenWidthDp >= 1050) 178 else 118, MATCH)
+            outer.put(body, 0, MATCH, 1f)
+            display(outer)
+        } else {
+            body.put(bottomBar())
+            display(body)
+        }
+    }
+
+    internal fun favorites() = settings.getStringSet("favorites", emptySet()).orEmpty().map { File(it) }
+    internal fun toggleFavorite(file: File) {
+        val storage = favorites().map { it.absolutePath }.toMutableSet()
+        val added = storage.add(file.absolutePath)
+        if (!added) storage.remove(file.absolutePath)
+        settings.edit().putStringSet("favorites", storage).apply()
+        toast(if (added) "已加入收藏" else "已取消收藏")
+        refreshAll()
+    }
+}

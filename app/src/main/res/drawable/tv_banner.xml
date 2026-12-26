@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp" android:height="90dp" android:viewportWidth="320" android:viewportHeight="180">
+    <path android:fillColor="#073F40" android:pathData="M0,0H320V180H0Z"/>
+    <path android:fillColor="#0B4E4C" android:pathData="M170,0H320V82Q283,8 170,0Z M0,112Q71,180 192,180H0Z"/>
+    <path android:fillColor="#105D55" android:pathData="M252,0H320V38Q287,6 252,0Z M0,139Q34,171 88,180H0Z"/>
+    <group android:translateX="13" android:translateY="31.5" android:scaleX="1.8" android:scaleY="1.8">
+    <path android:fillColor="#24BB9C" android:pathData="M10,22Q10,14 18,14H26C30,14 32,20 36,20H47Q54,20 54,27V43Q54,50 47,50H17Q10,50 10,43Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M14,28Q14,23 19,23H45Q50,23 50,28V36H14Z"/>
+    <path android:fillColor="#9CF4C8" android:pathData="M9,34Q8,28 15,28H49Q56,28 55,34L53,45Q52,51 46,51H18Q12,51 11,45Z"/>
+    <path android:strokeLineCap="round" android:strokeLineJoin="round" android:strokeWidth="3.1" android:strokeColor="#005D50" android:fillColor="@android:color/transparent" android:pathData="M25,39.5H39M34.5,35L39,39.5L34.5,44"/>
+    </group>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="3.9" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="@android:color/transparent"
+        android:pathData="M121,76H135Q133,95 120,106 M121,84Q130,92 135,100
+        M139,76H155Q153,98 135,108 M140,78Q142,98 157,107
+        M165,81H178 M172,71V109 M171,83Q169,90 164,97 M173,85L178,92
+        M180,74H205 M181,84H203V108 M181,84V108 M181,105H203
+        M188,75V84Q188,94 182,97 M196,75V93Q196,96 199,96H202"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.0" android:strokeLineCap="round"
+        android:strokeLineJoin="round" android:fillColor="@android:color/transparent"
+        android:pathData="M217,79H252 M232,71L235,76 M224,80Q230,99 252,108 M245,80Q239,99 217,108
+        M269,71Q265,82 258,89 M264,82V109 M276,74Q275,81 271,87 M275,80H292 M270,93H295 M284,71V109"/>
+</vector>

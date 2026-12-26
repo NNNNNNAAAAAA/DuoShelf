@@ -1,0 +1,136 @@
+package cn.k90.smb
+
+import okhttp3.Credentials
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request.Builder
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.w3c.dom.Element
+import org.xml.sax.InputSource
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.io.StringReader
+import java.net.Proxy
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
+import javax.xml.parsers.DocumentBuilderFactory
+
+internal class Dav(private val login: Login, private val client: OkHttpClient = http) {
+    companion object {
+        private val http = OkHttpClient.Builder()
+            .connectTimeout(8, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS)
+            .followRedirects(false).followSslRedirects(false)
+            .proxy(Proxy.NO_PROXY).build()
+        private val properties = """<?xml version="1.0" encoding="utf-8"?>
+            <D:propfind xmlns:D="DAV:"><D:prop><D:resourcetype/><D:getcontentlength/>
+            <D:getlastmodified/><D:getetag/></D:prop></D:propfind>"""
+            .toRequestBody("application/xml; charset=utf-8".toMediaType())
+    }
+    private data class Meta(val item: Item, val etag: String)
+    private fun url(path: String, folder: Boolean): HttpUrl {
+        val url = HttpUrl.Builder().scheme(if (login.server.protocol == Protocol.DAVS) "https" else "http")
+            .host(login.server.host).port(login.server.port)
+        path.trim('/').split('/').filter { it.isNotEmpty() }.forEach { url.addPathSegment(it) }
+        if (folder) url.addPathSegment("")
+        return url.build()
+    }
+
+    private fun send(request: Builder): Response {
+        val secret = login.secret()
+        val credentials = try { Credentials.basic(login.user, String(secret), Charsets.UTF_8) }
+            finally { secret.fill('\u0000') }
+        val call = request.header("Authorization", credentials).header("Accept-Encoding", "identity").build()
+        val response = client.newCall(call).execute()
+        if (!response.isSuccessful) {
+            val status = response.code
+            response.close()
+            throw RemoteProblem(when (status) {
+                401, 403 -> "WebDAV 登录失败或没有读取权限"
+                301, 302, 307, 308 -> "请输入重定向后的 WebDAV 地址，凭据不会自动转发"
+                404 -> "WebDAV 路径不存在"
+                412 -> "远端文件已变化，请重新选择"
+                else -> "WebDAV 请求失败（HTTP $status）"
+            })
+        }
+        return response
+    }
+
+    private fun properties(path: String, folder: Boolean): List<Meta> {
+        val root = url(path, folder)
+        val base = root.pathSegments.filter(String::isNotEmpty)
+        val request = Builder().url(root).header("Depth", if (folder) "1" else "0").method("PROPFIND", properties)
+        val xml = send(request).use { response ->
+            if (response.code != 207) throw RemoteProblem("地址未返回 WebDAV 多状态响应")
+            val input = response.body!!.byteStream()
+            val out = ByteArrayOutputStream()
+            val chunk = ByteArray(16 * KIB)
+            while (true) {
+                val n = input.read(chunk)
+                if (n <= 0) break
+                if (out.size() + n > 12 * MIB) throw RemoteProblem("WebDAV 目录过大，请直接进入子目录")
+                out.write(chunk, 0, n)
+            }
+            out.toString("UTF-8").removePrefix("\uFEFF")
+        }
+        // Decode as UTF-8 before parsing so encoding declarations can't hide a DTD.
+        if (xml.contains("<!DOCTYPE", true) || xml.contains("<!ENTITY", true))
+            throw RemoteProblem("WebDAV 响应含有不支持的 XML 声明")
+        val parser = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            isExpandEntityReferences = false
+        }.newDocumentBuilder()
+        parser.setEntityResolver { _, _ -> throw RemoteProblem("拒绝外部 XML 实体") }
+        val doc = parser.parse(InputSource(StringReader(xml)))
+        val nodes = doc.getElementsByTagNameNS("DAV:", "response")
+        fun Element.prop(tag: String) = getElementsByTagNameNS("DAV:", tag).item(0)?.textContent?.trim().orEmpty()
+        val output = mutableListOf<Meta>()
+        for (i in 0 until nodes.length) {
+            val entry = nodes.item(i) as Element
+            val href = root.resolve(entry.prop("href")) ?: continue
+            if (href.host != root.host || href.scheme != root.scheme || href.port != root.port) continue
+            val parts = href.pathSegments.filter(String::isNotEmpty)
+            if (folder && parts.dropLast(1) != base || !folder && parts != base) continue
+            val name = parts.lastOrNull() ?: continue
+            if (!validName(name)) continue
+            val directory = entry.getElementsByTagNameNS("DAV:", "collection").length > 0
+            val size = entry.prop("getcontentlength").toLongOrNull() ?: if (directory) 0 else -1
+            val modified = runCatching { ZonedDateTime.parse(entry.prop("getlastmodified"),
+                DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrDefault(0L)
+            output += Meta(Item(name, directory, size, modified), entry.prop("getetag").take(512))
+        }
+        return output
+    }
+    fun list(path: String) = properties(path, true).map { it.item }
+    fun reader(path: String): Reader = object : StreamReader() {
+        private var tag = ""
+        private var size = -1L
+        override fun stamp(): Stamp {
+            resetStream()
+            val meta = properties(path, false).singleOrNull() ?: throw RemoteProblem("WebDAV 文件信息不完整")
+            if (meta.item.folder || meta.item.size < 0) throw RemoteProblem("WebDAV 未返回文件长度")
+            tag = meta.etag
+            size = meta.item.size
+            return Stamp(size, meta.item.modified, 0, 0, 0, tag)
+        }
+        override fun streamAt(position: Long): InputStream {
+            val request = Builder().url(url(path, false)).get()
+            if (position > 0) request.header("Range", "bytes=$position-")
+            if (tag.startsWith('"') && tag.endsWith('"')) request.header("If-Match", tag)
+            val response = send(request)
+            val range = response.header("Content-Range").orEmpty()
+            val valid = when (response.code) {
+                200 -> position == 0L
+                206 -> range == "bytes " + position + "-" + (size - 1) + "/" + size
+                else -> false
+            }
+            if (!valid) {
+                response.close()
+                throw RemoteProblem("该 WebDAV 服务未正确响应按偏移读取，已停止以保护文件")
+            }
+            return response.body!!.byteStream()
+        }
+    }
+}
