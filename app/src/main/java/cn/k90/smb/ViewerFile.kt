@@ -13,7 +13,7 @@ internal data class ViewerFile(val item: Item, val local: File? = null,
     fun intent(context: Context, share: Boolean = false) =
         OpenFiles.intent(context, item, local, remote, profile, share)
 
-    fun open(app: Context, valid: () -> Boolean = { true }): ParcelFileDescriptor {
+    fun open(app: Context, valid: () -> Boolean = { true }, token: String? = null): ParcelFileDescriptor {
         local?.let { f ->
             val file = LocalFiles(app.volumes()).checked(f, false)
             if (!file.isFile || !valid()) throw FileNotFoundException()
@@ -22,7 +22,7 @@ internal data class ViewerFile(val item: Item, val local: File? = null,
         val id = profile ?: throw FileNotFoundException()
         val target = remote ?: throw FileNotFoundException()
         val connections = Connections(app)
-        return openRemoteDescriptor(app, id, target) { connections.ready(id) && valid() }
+        return openRemoteDescriptor(app, id, target, token) { connections.ready(id) && valid() }
     }
 
     fun favorite(): Favorite? {

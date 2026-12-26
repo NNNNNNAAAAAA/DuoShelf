@@ -176,6 +176,7 @@ class Connections(context: Context) {
     }
     fun unmount(id: String) {
         prefs.edit().remove("mount.$id").apply()
+        PlaybackSessions.revokeToken("mount/$id")
         rootsChanged()
     }
     private fun unmountAll(profile: String) {

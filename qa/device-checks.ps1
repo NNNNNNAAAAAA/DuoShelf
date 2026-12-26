@@ -1,6 +1,7 @@
 param([switch]$Install,[ValidateSet(2,3)][int]$Dialect=3,
-    [ValidateSet('engine','paste','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
-    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSigner)
+    [ValidateSet('engine','playback','window','vlc','next','paste','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSigner,
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$GeneratedClipSha256)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\target.ps1"
 Set-Location -LiteralPath $root
@@ -56,11 +57,26 @@ if ($Mode -in 'artifact','release','recover') {
     if ($LASTEXITCODE -or (($log -join ' ') -notmatch 'DUOSHELF_QA_PASS')) {throw 'Device test failed'}
     return
 }
+$playerCheck = $Mode -in 'vlc','next'
+if ($playerCheck) {
+    if ($serial -notmatch '^emulator-[0-9]+$' -or
+        (Invoke-CheckedAdb shell getprop ro.kernel.qemu | Out-String).Trim() -ne '1') {throw 'Players are AVD-only'}
+    $path = Join-Path $root '.local\fixture\generated-bars.mp4'
+    if (!$GeneratedClipSha256) {
+        & ffmpeg -hide_banner -loglevel error -nostdin -f lavfi -i 'testsrc2=size=640x360:rate=24' -f lavfi -i 'anullsrc=r=44100:cl=stereo' -t 122 -map_metadata -1 -c:v libx264 -preset veryfast -profile:v main -threads 2 -pix_fmt yuv420p -g 48 -b:v 2400k -maxrate 2900k -bufsize 4800k -c:a aac -b:a 64k -movflags +faststart -y $path
+        if ($LASTEXITCODE) {throw 'Synthetic movie generation failed'}
+    }
+    $digest = (Get-FileHash -LiteralPath $path).Hash
+    if ($GeneratedClipSha256 -and $digest -ine $GeneratedClipSha256) {throw 'Generated clip digest changed'}
+    "Generated clip SHA256=$digest"
+    $clip = [IO.File]::ReadAllBytes($path)
+    if ($clip.Length -le 0 -or $clip.Length -gt 64MB) {throw 'Unexpected generated clip size'}
+}
 $port = Get-Random -Minimum 30000 -Maximum 48000
 $token = [Guid]::NewGuid().ToString('N')
 $info = [System.Diagnostics.ProcessStartInfo]::new()
 $info.FileName = (Resolve-Path .local\fixture\Fixture.exe).Path
-$info.Arguments = "$port $Dialect scratch"
+$info.Arguments = if ($playerCheck) { "$port $Dialect clip" } else { "$port $Dialect scratch" }
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 $info.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -70,11 +86,17 @@ $process = [System.Diagnostics.Process]::Start($info)
 $forward = $false
 try {
     $process.StandardInput.WriteLine($token)
+    if ($playerCheck) {
+        $process.StandardInput.WriteLine($clip.Length)
+        for ($i=0; $i -lt $clip.Length; $i+=48KB) {
+            $process.StandardInput.WriteLine([Convert]::ToBase64String($clip,$i,[Math]::Min(48KB,$clip.Length-$i)))
+        }
+    }
     $process.StandardInput.Flush()
     if ($process.StandardOutput.ReadLine() -ne 'READY') {throw 'Failed to start loopback fixture'}
     $devicePort = $port
     $extra = @()
-    if ($Mode -in 'ui','tv','paste','large','destination' -and $serial -match '^emulator-[0-9]+$' -and
+    if ($Mode -in 'ui','tv','paste','playback','window','vlc','next','large','destination' -and $serial -match '^emulator-[0-9]+$' -and
         (Invoke-CheckedAdb shell getprop ro.kernel.qemu | Out-String).Trim() -eq '1') {
         # The Android emulator exposes the host's loopback at 10.0.2.2.
         $extra = @('-e','emulatorLoopback','true')
@@ -89,5 +111,6 @@ try {
     if ($forward) { & $adb -s $serial reverse --remove "tcp:$devicePort" }
     $process.StandardInput.Close()
     if (!$process.WaitForExit(5000)) { $process.Kill() }
+    if ($playerCheck) { $process.StandardOutput.ReadToEnd() }
     $process.Dispose()
 }

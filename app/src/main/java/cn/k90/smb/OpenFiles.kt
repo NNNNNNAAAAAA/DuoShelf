@@ -47,13 +47,18 @@ class OpenFiles : ContentProvider() {
 
         internal fun revoke(profile: String) = synchronized(handles) {
             handles.entries.removeAll { it.value.profile == profile }
+            PlaybackSessions.revokeProfile(profile)
         }
 
         fun intent(context: Context, item: Item, file: File? = null, remote: Remote? = null,
                    profile: String? = null, share: Boolean = false): Intent {
             val token = UUID.randomUUID().toString()
             synchronized(handles) {
-                if (handles.size >= 64) handles.remove(handles.keys.first())
+                if (handles.size >= 64) {
+                    val expired = handles.keys.first()
+                    handles.remove(expired)
+                    PlaybackSessions.revokeToken(expired)
+                }
                 handles[token] = ViewerFile(item, file, remote, profile)
             }
             val uri = Uri.Builder().scheme("content").authority(context.packageName + ".open")
@@ -96,7 +101,8 @@ class OpenFiles : ContentProvider() {
         if (mode != "r") throw FileNotFoundException("仅允许读取")
         val app = requireNotNull(context)
         val item = resolve(uri)
-        return item.open(app) { runCatching { resolve(uri) === item }.getOrDefault(false) }
+        return item.open(app, valid = { runCatching { resolve(uri) === item }.getOrDefault(false) },
+            token = uri.pathSegments.first())
     }
     override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int =

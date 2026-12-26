@@ -9,8 +9,8 @@ android {
         applicationId = "cn.k90.smb"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10102
-        versionName = "1.1.2"
+        versionCode = 10103
+        versionName = "1.1.3"
         testInstrumentationRunner = "cn.k90.smb.DeviceChecks"
     }
     buildTypes {

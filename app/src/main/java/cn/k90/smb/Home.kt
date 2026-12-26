@@ -66,8 +66,7 @@ internal fun MainActivity.homePage(tab: Tab): View = with(ui) {
             go(tab, Place.Device(volume.root))
         }.apply { background = ripple(card, 16) }, top = 9)
     }
-    val cols = if (resources.configuration.screenWidthDp < 355 || wide && workspace.pair != null &&
-        resources.configuration.screenWidthDp < 870) 3 else 4
+    val cols = homeColumns
     val shots = listOf(
         Shortcut("下载", Glyph.DOWNLOAD, blue, Place.Device(File(primaryRoot, Environment.DIRECTORY_DOWNLOADS))),
         Shortcut("图片", Glyph.IMAGE, green, Place.Kind(Category.PICTURES)),

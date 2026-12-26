@@ -127,58 +127,78 @@ class ShareDocuments : DocumentsProvider() {
         if (key.path.isEmpty()) throw FileNotFoundException()
         val profile = book.profile(m.profile) ?: throw FileNotFoundException()
         val remote = Remote(profile.server, m.share, location(m, key))
-        return openRemoteDescriptor(app, profile.id, remote) { book.mounted(m.id) }
+        return openRemoteDescriptor(app, profile.id, remote, "mount/" + m.id) { book.mounted(m.id) }
     }
 }
 
-/** A seekable descriptor for players and viewers. On release both the reader and its worker go away. */
+/** Seekable, read-only descriptor. Credentials always stay in this process. */
 internal fun openRemoteDescriptor(
-    ctx: Context, profileId: String, remote: Remote, available: () -> Boolean
+    ctx: Context, profileId: String, remote: Remote, token: String?, available: () -> Boolean
 ): ParcelFileDescriptor {
+    val app = ctx.applicationContext
+    val smb = remote.server.protocol == Protocol.SMB
+    fun openSmb() = Connections(app).login(profileId).use { Smb.open(it, remote, playback = true) }
+    val lease = if (smb && token != null && mediaType(remote.name).substringBefore('/') in setOf("video", "audio")) {
+        PlaybackSessions.acquire(PlaybackKey(profileId, remote, token), available, ::openSmb)
+    } else null
+    // Also let non-media SMB documents survive long pauses, without reading ahead.
+    val stream = lease?.stream ?: if (smb) SmbPlayback(available, ::openSmb, readAhead = false) else null
     val handlerThread = HandlerThread("DuoShelf-reader").apply { start() }
     val callback = object : ProxyFileDescriptorCallback() {
-        var reader: Reader? = null
-        var auth: Login? = null
-        var length = -1L
+        private var reader: Reader? = null
+        private var auth: Login? = null
+        private var length = -1L
         private val control = Control()
 
         private fun connect(): Reader {
             if (!available()) throw ErrnoException("unmounted", OsConstants.ENODEV)
             reader?.let { return it }
-            val login = Connections(ctx).login(profileId)
-            auth = login
-            val opened = Network.open(login, remote)
-            reader = opened
-            length = opened.stamp().size
-            return opened
+            val login = Connections(app).login(profileId)
+            var opened: Reader? = null
+            try {
+                opened = Network.open(login, remote)
+                length = opened.stamp().size
+                auth = login
+                reader = opened
+                return opened
+            } catch (e: Throwable) {
+                runCatching { opened?.close() }
+                login.close()
+                throw e
+            }
         }
 
         override fun onGetSize(): Long = try {
-            connect()
-            length
+            stream?.size() ?: run {
+                connect()
+                length
+            }
         } catch (_: Exception) {
             throw ErrnoException("stat", OsConstants.EIO)
         }
 
         override fun onRead(offset: Long, size: Int, data: ByteArray): Int = try {
-            val input = connect()
-            if (offset >= length) 0 else {
-                val n = minOf(length - offset, size.toLong(), data.size.toLong()).toInt()
-                input.fill(offset, data, n, control)
-                n
+            stream?.read(offset, size, data) ?: run {
+                val input = connect()
+                if (offset >= length) 0 else {
+                    val n = minOf(length - offset, size.toLong(), data.size.toLong()).toInt()
+                    input.fill(offset, data, n, control)
+                    n
+                }
             }
         } catch (_: Exception) {
             throw ErrnoException("read", OsConstants.EIO)
         }
 
         override fun onRelease() {
+            if (lease != null) lease.close() else stream?.close()
             runCatching { reader?.close() }
             auth?.close()
             handlerThread.quitSafely()
         }
     }
     try {
-        return ctx.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
+        return app.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
             ParcelFileDescriptor.MODE_READ_ONLY, callback, Handler(handlerThread.looper))
     } catch (e: Exception) {
         callback.onRelease()

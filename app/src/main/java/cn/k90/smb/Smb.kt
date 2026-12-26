@@ -69,12 +69,14 @@ internal class Link private constructor(
     }
 
     companion object {
-        fun open(login: Login): Link {
+        fun open(login: Login, playback: Boolean = false): Link {
             val config = SmbConfig.builder()
                 .withReadBufferSize(2 * MIB)
                 .withDirectoryLeasingEnabled(false)
                 .withTimeout(12, TimeUnit.SECONDS)
-                .withSoTimeout(25, TimeUnit.SECONDS)
+                // A buffered player may be silent for minutes. The reader thread must
+                // stay up between requests. Actual SMB operations still time out above.
+                .withSoTimeout(if (playback) 0L else 25L, TimeUnit.SECONDS)
                 .build()
             val client = SMBClient(config)
             val auth = login.context()
@@ -120,9 +122,9 @@ object Smb {
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }), link.protocol)
     }
 
-    fun open(login: Login, remote: Remote): Reader {
+    fun open(login: Login, remote: Remote, playback: Boolean = false): Reader {
         require(login.server == remote.server) { "连接的服务器与断点不一致" }
-        val link = Link.open(login)
+        val link = Link.open(login, playback)
         try {
             // FILE_OPEN never creates a file. Deny concurrent writers and replacements
             // while permitting the other read handles for this same download.

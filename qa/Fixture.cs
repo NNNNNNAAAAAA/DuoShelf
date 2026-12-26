@@ -15,6 +15,7 @@ class Fixture : SMBServer {
         if (String.IsNullOrEmpty(secret) || secret.Length < 16) throw new ArgumentException();
         var provider = new IndependentNTLMAuthenticationProvider(
             user => String.Equals(user,"fixture",StringComparison.OrdinalIgnoreCase) ? secret : null);
+        if (args.Length == 3 && args[2] == "clip") Data.LoadClip();
         var share = new FileSystemShare("sample", new Data());
         share.AccessRequested += (s,e) => e.Allow = e.RequestedAccess == System.IO.FileAccess.Read;
         var list = new SMBShareCollection();
@@ -35,7 +36,7 @@ class Fixture : SMBServer {
             Int32.Parse(args[0]), false, true, args[1] == "3", TimeSpan.FromMinutes(3));
         Console.WriteLine("READY");
         try { Console.ReadLine(); }
-        finally { server.Stop(); }
+        finally { server.Stop(); Data.Report(); }
     }
 }
 
@@ -43,9 +44,30 @@ class Data : INTFileStore {
     const NTStatus Ok = NTStatus.STATUS_SUCCESS, No = NTStatus.STATUS_ACCESS_DENIED;
     const NTStatus Unsupported = NTStatus.STATUS_NOT_SUPPORTED;
     static readonly DateTime Date = new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);
-    static readonly string[] Names = { "", "资料", @"资料\DuoShelf-sample.bin", "DuoShelf-speed.bin", "DuoShelf-large.bin", "DuoShelf-empty.txt" };
-    static readonly long[] Sizes = { 0,0,24*1024*1024+137,384*1024*1024+37,4294967296L+11003,0 };
+    static readonly string[] Names = { "", "资料", @"资料\DuoShelf-sample.bin", "DuoShelf-speed.bin", "DuoShelf-large.bin", "DuoShelf-empty.txt", "DuoShelf-reopen.mkv" };
+    static readonly long[] Sizes = { 0,0,24*1024*1024+137,384*1024*1024+37,4294967296L+11003,0,4294967296L+11003 };
     static readonly byte[] Bank = new byte[1048583];
+    // Test controller supplies a generated MP4 through stdin. No host paths in the protocol.
+    int reopenCount;
+    static byte[] clip;
+    static long requests, bytes;
+    public static void LoadClip() {
+        int length = Int32.Parse(Console.ReadLine());
+        if (length <= 0 || length > 64*1024*1024) throw new ArgumentOutOfRangeException();
+        clip = new byte[length];
+        for (int i=0; i<length;) {
+            var block = Convert.FromBase64String(Console.ReadLine());
+            if (block.Length == 0 || block.Length > length-i) throw new ArgumentException();
+            Buffer.BlockCopy(block, 0, clip, i, block.Length);
+            i += block.Length;
+        }
+        Sizes[3] = length;
+        Names[3] = "DuoShelf-bars.mp4";
+    }
+
+    public static void Report() {
+        if (clip != null) Console.WriteLine("Synthetic clip SMB requests=" + requests + " bytes=" + bytes);
+    }
     static Data() {
         for (int i=0; i<Bank.Length; i++) Bank[i] = (byte)((i * 37 + (i >> 7) + (i >> 14) * 29) & 255);
     }
@@ -57,7 +79,10 @@ class Data : INTFileStore {
         if (disposition != CreateDisposition.FILE_OPEN ||
             ((uint)access & 0x500D0116U) != 0) return No;
         int n = Array.FindIndex(Names, s => String.Equals(s,path.Trim('\\'),StringComparison.OrdinalIgnoreCase));
+        // Range reads only. Alias the exact same >4 GiB object, including its file ID.
+        if (path.Trim('\\') == "DuoShelf-ranges.mkv") n = 4;
         if (n < 0) return NTStatus.STATUS_OBJECT_NAME_NOT_FOUND;
+        if (n == 6) System.Threading.Interlocked.Increment(ref reopenCount);
         handle = n;
         status = FileStatus.FILE_OPENED;
         return Ok;
@@ -67,7 +92,16 @@ class Data : INTFileStore {
         int n = (int)handle;
         data = new byte[0];
         if (n < 2 || offset < 0 || offset >= Sizes[n]) return NTStatus.STATUS_END_OF_FILE;
+        // Reject all further reads on this file until the client opens it again.
+        if (n == 6 && offset >= 1048576 && System.Threading.Volatile.Read(ref reopenCount) == 1)
+            return NTStatus.STATUS_FILE_CLOSED;
         data = new byte[(int)Math.Min(Sizes[n]-offset,maxCount)];
+        if (n == 3 && clip != null) {
+            Buffer.BlockCopy(clip, (int)offset, data, 0, data.Length);
+            System.Threading.Interlocked.Increment(ref requests);
+            System.Threading.Interlocked.Add(ref bytes, data.Length);
+            return Ok;
+        }
         int pos = 0;
         while (pos < data.Length) {
             int k = (int)((offset+pos) % Bank.Length);

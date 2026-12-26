@@ -72,7 +72,7 @@ class DeviceChecks : Instrumentation() {
         val result = Bundle()
         try {
             check(targetContext.packageName == "cn.k90.smb.qa")
-            if (args.getString("mode") in setOf("large","protocols","release","artifact"))
+            if (args.getString("mode") in setOf("large","playback","protocols","release","artifact"))
                 targetContext.startForegroundService(android.content.Intent(targetContext, VerificationService::class.java))
             val watch = Thread({
                 android.os.SystemClock.sleep(12000)
@@ -113,6 +113,15 @@ class DeviceChecks : Instrumentation() {
             args.remove("token")
             Login(server, "fixture", "", secret).use { login ->
                 when (args.getString("mode")) {
+                    "window" -> {
+                        check(emulator)
+                        PlaybackChecks(targetContext, ::note).window(this, login, ::note)
+                    }
+                    "vlc", "next" -> {
+                        check(emulator)
+                        PlaybackChecks(targetContext, ::note).play(this, login, args.getString("mode") == "vlc")
+                    }
+                    "playback" -> PlaybackChecks(targetContext, ::note).run(login)
                     "paste" -> PasteFlowChecks(this, ::note).run(login)
                     "ui", "tv" -> LayoutChecks(this, ::note).test(login, args.getString("mode") == "tv")
                     "large" -> {

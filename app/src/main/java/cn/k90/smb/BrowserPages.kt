@@ -77,7 +77,22 @@ internal class Actions(private val screen: Screen, title: String) {
         window.setDimAmount(.38f)
         window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         dialog.show()
-        window.setLayout(minOf(screen.dp(490), screen.resources.displayMetrics.widthPixels - screen.dp(22)), WRAP)
+        fun fit() {
+            val width = minOf(screen.dp(490), (screen.frame.width.takeIf { it > 0 }
+                ?: screen.resources.displayMetrics.widthPixels) - screen.dp(22)).coerceAtLeast(1)
+            val gravity = if (screen.wide) Gravity.CENTER else Gravity.BOTTOM
+            if (window.attributes.gravity != gravity) window.setGravity(gravity)
+            if (window.attributes.width != width) window.setLayout(width, WRAP)
+        }
+        fit()
+        val resize = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (dialog.isShowing) fit() }
+        screen.frame.addOnLayoutChangeListener(resize)
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                screen.frame.removeOnLayoutChangeListener(resize)
+            }
+        })
     }
 }
 
@@ -214,7 +229,7 @@ internal fun MainActivity.bottomBar() = with(ui) {
 }
 
 internal fun MainActivity.sidebar() = with(ui) {
-    val large = resources.configuration.screenWidthDp >= 1050
+    val large = largeSidebar
     scroll(column().apply {
         pad(9, 18)
         setBackgroundColor(card)

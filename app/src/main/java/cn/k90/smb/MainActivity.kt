@@ -3,6 +3,7 @@ package cn.k90.smb
 import android.Manifest
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +30,27 @@ class MainActivity : Screen() {
     internal val liveRefresh get() = settings.getBoolean("liveRefresh", true)
     internal val hidden get() = settings.getBoolean("hidden", false)
     internal val spread get() = wide && workspace.pair == null && resources.configuration.screenWidthDp >= 820
+    internal val largeSidebar get() = resources.configuration.screenWidthDp >= 1050
+    internal val homeColumns get() = if (resources.configuration.screenWidthDp < 355 ||
+        wide && workspace.pair != null && resources.configuration.screenWidthDp < 870) 3 else 4
+
+    // The view hierarchy measures ordinary size changes itself. Only rebuild if
+    // the navigation, pane arrangement or shortcut grid actually has to change.
+    private data class Layout(val wide: Boolean, val spread: Boolean, val sidebar: Boolean, val columns: Int)
+    private fun layout() = Layout(wide, spread, largeSidebar,
+        if (workspace.visible().any { it.at == Place.Home }) homeColumns else 0)
+    private var rendered: Layout? = null
+    private val resize = Runnable {
+        if (active && !isDestroyed && rendered != layout()) render()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (!active || !::workspace.isInitialized) return
+        handler.removeCallbacks(resize)
+        if (rendered != layout()) handler.postDelayed(resize, 100)
+    }
+
     private var progressText: TextView? = null
     private var taskText: TextView? = null
     private var lastRunning = false
@@ -76,6 +98,7 @@ class MainActivity : Screen() {
         directories.stop()
         workspace.redraw = null
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(resize)
         super.onStop()
     }
 
@@ -334,6 +357,7 @@ class MainActivity : Screen() {
 
     internal fun render() {
         if (!active || isFinishing) return
+        rendered = layout()
         tvDrawer?.close(false)
         updateVersion = Updates.revision
         clipboardVersion = FileClipboard.version
@@ -379,7 +403,7 @@ class MainActivity : Screen() {
         }
         body.put(panes, MATCH, 0, 1f)
         if (outer != null) {
-            outer.put(sidebar(), if (resources.configuration.screenWidthDp >= 1050) 178 else 118, MATCH)
+            outer.put(sidebar(), if (largeSidebar) 178 else 118, MATCH)
             outer.put(body, 0, MATCH, 1f)
             display(outer)
         } else {
