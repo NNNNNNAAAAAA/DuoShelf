@@ -1,5 +1,5 @@
 param([switch]$Install,[ValidateSet(2,3)][int]$Dialect=3,
-    [ValidateSet('engine','playback','window','vlc','next','paste','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
+    [ValidateSet('engine','playback','window','vlc','next','chooser','paste','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSigner,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$GeneratedClipSha256)
 $ErrorActionPreference = 'Stop'
@@ -57,7 +57,7 @@ if ($Mode -in 'artifact','release','recover') {
     if ($LASTEXITCODE -or (($log -join ' ') -notmatch 'DUOSHELF_QA_PASS')) {throw 'Device test failed'}
     return
 }
-$playerCheck = $Mode -in 'vlc','next'
+$playerCheck = $Mode -in 'vlc','next','chooser'
 if ($playerCheck) {
     if ($serial -notmatch '^emulator-[0-9]+$' -or
         (Invoke-CheckedAdb shell getprop ro.kernel.qemu | Out-String).Trim() -ne '1') {throw 'Players are AVD-only'}
@@ -96,7 +96,7 @@ try {
     if ($process.StandardOutput.ReadLine() -ne 'READY') {throw 'Failed to start loopback fixture'}
     $devicePort = $port
     $extra = @()
-    if ($Mode -in 'ui','tv','paste','playback','window','vlc','next','large','destination' -and $serial -match '^emulator-[0-9]+$' -and
+    if (($playerCheck -or $Mode -in 'ui','tv','paste','playback','window','large','destination') -and $serial -match '^emulator-[0-9]+$' -and
         (Invoke-CheckedAdb shell getprop ro.kernel.qemu | Out-String).Trim() -eq '1') {
         # The Android emulator exposes the host's loopback at 10.0.2.2.
         $extra = @('-e','emulatorLoopback','true')

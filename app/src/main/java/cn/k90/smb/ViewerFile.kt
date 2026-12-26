@@ -11,7 +11,13 @@ import java.io.FileNotFoundException
 internal data class ViewerFile(val item: Item, val local: File? = null,
                                val remote: Remote? = null, val profile: String? = null) {
     fun intent(context: Context, share: Boolean = false) =
-        OpenFiles.intent(context, item, local, remote, profile, share)
+        OpenFiles.intent(context, item, local, remote, profile, share).apply {
+            // VLC on TV can reopen its player from its service in a separate task.
+            // Start the video in the player's task so it can reuse the same screen.
+            if (!share && type?.startsWith("video/") == true && context is Screen && context.tv) {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        }
 
     fun open(app: Context, valid: () -> Boolean = { true }, token: String? = null): ParcelFileDescriptor {
         local?.let { f ->

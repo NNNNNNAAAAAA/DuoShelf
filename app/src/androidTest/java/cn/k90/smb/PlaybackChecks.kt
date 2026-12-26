@@ -60,20 +60,28 @@ internal class PlaybackChecks(private val app: Context, private val note: (Strin
     }
 
     /** Optional manual cross-player test. Only the stock AVD can reach this loopback fixture. */
-    fun play(runner: android.app.Instrumentation, login: Login, vlc: Boolean) {
+    fun play(runner: android.app.Instrumentation, login: Login, mode: String) {
         check(login.server.host == "10.0.2.2" && android.os.Build.HARDWARE in setOf("ranchu", "goldfish"))
-        val pkg = if (vlc) "org.videolan.vlc" else "dev.anilbeesetti.nextplayer"
+        val pkg = when (mode) {
+            "vlc" -> "org.videolan.vlc"
+            "next" -> "dev.anilbeesetti.nextplayer"
+            "chooser" -> null
+            else -> error("Unknown player mode")
+        }
         val profile = Profile(UUID.randomUUID().toString(), "AVD media test", login.server, login.user)
         val clip = Smb.list(login, "sample", "").items.single { it.name == "DuoShelf-bars.mp4" }
         val screen = runner.startActivitySync(android.content.Intent(app, MainActivity::class.java)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         val stop = java.io.File(app.cacheDir, "end-player-test")
         stop.delete()
         try {
             store.remember(profile, login)
             val item = ViewerFile(clip, remote = Remote(login.server, "sample", clip.name), profile = profile.id)
-            runner.runOnMainSync { screen.startActivity(item.intent(screen).setPackage(pkg)) }
-            note("Handed a synthetic test clip to $pkg for observation (not a playback assertion)")
+            runner.runOnMainSync {
+                if (pkg == null) screen.openElsewhere(item, choose = true)
+                else screen.startActivity(item.intent(screen).setPackage(pkg))
+            }
+            note("Requested a synthetic clip in ${pkg ?: mode} for observation (not a playback assertion)")
             val deadline = SystemClock.elapsedRealtime() + 210_000
             while (!stop.exists() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(500)
         } finally {

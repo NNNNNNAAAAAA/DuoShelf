@@ -375,6 +375,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
                 viewHost.window!!.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
                 viewHost.show()
                 screen = create(MainActivity::class.java,Intent(context, MainActivity::class.java))
+                checkViewerTasks(screen, television, root)
             }
             ready()
             check(screen.frame.display?.displayId == display.display.displayId)

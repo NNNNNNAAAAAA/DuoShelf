@@ -117,9 +117,9 @@ class DeviceChecks : Instrumentation() {
                         check(emulator)
                         PlaybackChecks(targetContext, ::note).window(this, login, ::note)
                     }
-                    "vlc", "next" -> {
+                    "vlc", "next", "chooser" -> {
                         check(emulator)
-                        PlaybackChecks(targetContext, ::note).play(this, login, args.getString("mode") == "vlc")
+                        PlaybackChecks(targetContext, ::note).play(this, login, checkNotNull(args.getString("mode")))
                     }
                     "playback" -> PlaybackChecks(targetContext, ::note).run(login)
                     "paste" -> PasteFlowChecks(this, ::note).run(login)

@@ -26,6 +26,20 @@ private fun wave(): ByteArray {
     }.array()
 }
 
+internal fun checkViewerTasks(screen: Screen, television: Boolean, root: File) {
+    val readOnly = Intent.FLAG_GRANT_READ_URI_PERMISSION
+    for (name in listOf("video.MP4", "audio.mp3", "book.pdf")) {
+        val file = ViewerFile(Item(name, false, 1, 0), File(root, name))
+        val view = file.intent(screen)
+        val expected = if (television && name == "video.MP4") readOnly or Intent.FLAG_ACTIVITY_NEW_TASK else readOnly
+        check(view.action == Intent.ACTION_VIEW && view.flags == expected)
+        check(view.component == null && view.`package` == null)
+        check(view.data?.scheme == "content" && view.clipData?.getItemAt(0)?.uri == view.data)
+        val send = file.intent(screen, share = true)
+        check(send.action == Intent.ACTION_SEND && send.flags == readOnly)
+    }
+}
+
 internal fun exerciseExternalApps(runner: Instrumentation, screen: MainActivity, profile: Profile,
                                   root: File, note: (String) -> Unit) {
     val document = ByteArrayOutputStream()
