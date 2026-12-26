@@ -24,4 +24,4 @@
 
 ## 仅开发和测试
 
-项目包含 [Gradle Wrapper](https://github.com/gradle/gradle) 启动脚本和 JAR，采用 Apache 2.0。测试使用 JUnit。可选 SMB 测试服务器在开发机上单独下载 [SMBLibrary](https://github.com/TalAloni/SMBLibrary)，其他协议的测试脚本使用 Paramiko、pyftpdlib、pyOpenSSL 和 cryptography。这些服务端测试依赖不随正式 APK 分发。
+项目包含 [Gradle Wrapper](https://github.com/gradle/gradle) 启动脚本和 JAR，采用 Apache 2.0。测试使用 JUnit。可选 SMB 测试服务器在开发机上单独下载 [SMBLibrary](https://github.com/TalAloni/SMBLibrary)（LGPL-3.0-or-later），通知与连接关闭的测试构建调整见 `qa/build-fixture.ps1`。其他协议的测试脚本使用 Paramiko、pyftpdlib、pyOpenSSL 和 cryptography。这些服务端测试依赖不随正式 APK 分发。

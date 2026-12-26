@@ -32,7 +32,8 @@ internal class SmbTree(login: Login, share: String) : TransferTree {
             .filter { it.fileName != "." && it.fileName != ".." }.map {
                 Item(it.fileName, it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L,
                     it.endOfFile, it.lastWriteTime.toEpochMillis(),
-                    it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L)
+                    it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L,
+                    fileId = it.fileId.takeUnless { id -> id == -1L } ?: 0L)
             }
 
     private fun open(path: String, directory: Boolean, deleting: Boolean): DiskEntry {

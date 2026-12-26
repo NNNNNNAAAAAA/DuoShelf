@@ -24,7 +24,7 @@ Windows 推荐 PowerShell 7。脚本将本机 Gradle 缓存和 Android 用户目
 
 ## 回环集成测试
 
-测试不会读写真实共享。下面的步骤在 Windows 上执行，使用 .NET Framework 4 编译器、Python 和 PowerShell 7。SMB 测试服务器从 NuGet 获取固定版本的 SMBLibrary 并核对 SHA-256。SMB 的只读 sample 提供合成字节，scratch 共享仅在内存中接收文件。Python 回环服务器仅使用项目 .local 下独立的临时目录，用户凭据、主机密钥和测试证书均为临时生成。测试证书只用于隔离测试进程，不导入系统。
+测试不会读写真实共享。下面的步骤在 Windows 上执行，使用 .NET Framework 4 编译器、Python 和 PowerShell 7。脚本下载指定提交的 [SMBLibrary 源码](https://github.com/TalAloni/SMBLibrary/tree/3c84fd86c0bad908265e84767a8b4921f188663d)，核对压缩包 SHA-256 后，用 PowerShell 内置 Roslyn 为 .NET Framework 编译库。仅在回环测试构建中，让异步通知的最终回复沿用原请求编号，并在关闭套接字时保留 Shutdown 和 Close，省去并发断开时可能出错的重复 Disconnect。SMB 的只读 sample 提供合成字节，scratch 共享仅在内存中接收文件。Python 回环服务器仅使用项目 .local 下独立的临时目录，用户凭据、主机密钥和测试证书均为临时生成。测试证书只用于隔离测试进程，不导入系统。
 
 ```powershell
 .\qa\build-fixture.ps1
@@ -59,6 +59,15 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 - `paste` 在专用测试设备前台打开 QA 应用，验证本机到 SMB 多选复制、剪切回本机、单文件并发粘贴及传输记录。目录限于 QA 私有目录和回环内存共享。
 - `ui` 和 `tv` 在测试应用拥有的虚拟显示和目录中绘制真实 View，验证文件操作、焦点移动、双栏和传输界面。它们不截取其他应用或设备桌面。`tv` 还在有 121 项的列表中检查中间行和末行的右键操作、上下移动、左键原位返回、网格换列、多选剪切、右键切换双栏、空目录和目标栏粘贴。测试不等同于各品牌实体电视适配认证。
 - 网络测试覆盖 SFTP、FTP、显式 FTPS 和 HTTP / HTTPS WebDAV 的列表、定位读取、写入、目录、同名保护、双向剪切和内容摘要，并在 FTP / FTPS 上传中断后核对临时文件清理。模拟器 NAT 路径下的 FTP 测试服务会限制每次写入的字节数，主机和 ADB 反向隧道用例不限制。TLS 测试包含拒绝不受信任证书的分支。
+- `paste` 还会让测试 APK 里的独立 Activity 接收正式打开流程使用的只读 Intent。测试 Activity 的 UID 与文件管理器不同，用 Android 的 PDF 渲染器和媒体提取器核对本机和 SMB 文件。验证 PDF 页面中央的颜色，检查媒体跳转到 1 秒后能否读取样本，并核对授权是否仅限指定文件。该测试 Activity 没有注册默认打开方式。测试 WAV、PDF 和示例图片在设备上生成，纯色 MP4 和正弦波 MP3、FLAC 只放在测试 APK。可用以下命令重建音视频样本。
+
+```powershell
+ffmpeg -f lavfi -i "color=c=0x187769:s=96x64:d=3:r=4" -an -pix_fmt yuv420p -c:v mpeg4 -threads 1 -g 4 -fflags +bitexact -flags:v +bitexact -map_metadata -1 app/src/androidTest/assets/seek-sample.mp4
+ffmpeg -f lavfi -i "sine=frequency=440:sample_rate=16000:duration=2.5" -af "volume=0.1" -ac 1 -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a libmp3lame -b:a 32k -id3v2_version 0 -write_id3v1 0 app/src/androidTest/assets/seek-tone.mp3
+ffmpeg -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=2.5" -af "volume=0.1" -ac 1 -map_metadata -1 -fflags +bitexact -flags:a +bitexact -c:a flac -compression_level 8 -sample_fmt s16 -metadata_header_padding 0 app/src/androidTest/assets/seek-tone.flac
+```
+
+- `ui` 和 `tv` 还会在回环 SMB 上建立第二条会话。内存共享的 `watch` 目录支持单次变更通知，每次订阅都会增加一个编号标记，用于区分订阅成功与偶然轮询命中。`quiet` 接受订阅但不回报变化，用于检查漏报恢复。其他目录会拒绝通知，测试定时重读路径。更新代码后先运行 `qa/build-fixture.ps1`。
 - `recover` 仅清理本测试应用匹配的合成数据，供异常中断后使用。正式应用不含验证服务和测试数据。
 
 ## 复测单文件速度
@@ -75,6 +84,18 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。Windows ADB 的标准输入可能改变 CRLF 字节，当前测试脚本以 Base64 流式传入测试包私有目录，在设备上还原并再次核对 SHA-256。
 5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-x.y.z.apk`、对应的 `.apk.sha256` 与 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
 6. 发行后运行 `.\qa\device-checks.ps1 -Mode release -ExpectedSigner 预期证书的64位十六进制摘要`，由 Android 端读取公开发行页并回下载验证。该验证不会发起系统安装。
+
+## 1.1.2 验证范围
+
+- Windows 上 76 项单元与集成测试通过，未跳过。Android Lint 有 34 条警告，未发现错误。
+- Android TV 36 模拟器分别以手机、电视布局打开本机和 SMB 文件、目录与共享，测试收藏、取消、批量处理、重命名后定位、退出后重新登录和移除连接。无本机存储权限时也能打开远端收藏。签名正式包从 1.1.1 覆盖升级后，仍能看到用旧版收藏的目录和文件。
+- 在 96 项列表中插入、删除、改名，核对焦点和屏幕坐标，测试原文件消失、手动刷新、开关自动刷新、筛选、网格和双栏。打开电视操作栏时暂缓应用更新。模拟相同名称、长度和时间的另一份文件，确认旧操作不会作用于新的本机文件。
+- 在正式包上复现了先触控进入图片、再用方向键和返回键退出时，双文件目录偶发的无效行号。改用 `GridView.setSelection` 定位，再按实际行顶端的偏移对齐。新增用例覆盖触控模式首帧、触控切到方向键和数据集更新。相关系统实现可查阅 [GridView](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/master/core/java/android/widget/GridView.java) 与 [AbsListView](https://raw.githubusercontent.com/aosp-mirror/platform_frameworks_base/android16-release/core/java/android/widget/AbsListView.java)。
+- 升级后的签名正式包中，交替触控两张测试图片共四次，遥控返回后第一次按右键都打开了对应文件的操作栏。全选两张图片再批量收藏、取消后，星标数为 2 和 0。另一进程在目录前方插入两个文件，原有条目数从 33 增至 35，选中文件、横纵坐标保持一致。第二次插入发生在操作栏打开期间，关闭后更新。
+- 第二个 SMB 客户端修改隔离测试目录，验证通知、重新订阅、服务器接受订阅却未上报和明确拒绝订阅四种情况。同时测试独立本机窗口。SFTP、FTP、FTPS、WebDAV 测试用第二个会话新增和移除文件，再用原读取会话检查目录。
+- FTP 和显式 FTPS 的测试服务器报告文件为 64,123 字节，故意在第一次读取时只发送 16,007 字节。Android 用例检查重新连接标记、完整内容、进度计数和 SHA-256。另有单元测试覆盖前缀不符、元数据变化、连续中断、取消和重试上限。只在传输校验读到意外文件尾时尝试一次，不能绕过登录、证书或权限错误。
+- 看图测试包含本机 EXIF 旋转、切换到 SMB 图片、缩放、收藏、电视工具栏自动收起和重新进入。独立测试 APK 用不同应用身份打开本机与 SMB 的 WAV、MP3、FLAC、MP4 和 PDF。Android 媒体提取器可以跳转，PDF 渲染器绘制的页面颜色与原始样本一致，写入与访问相邻文件的尝试均被拒绝。
+- 以上网络和媒体测试均用合成文件及隔离服务器。它们不代表特定 NAS、路由器、第三方播放器或阅读器的兼容性与实测速度。
 
 ## 1.1.1 验证范围
 

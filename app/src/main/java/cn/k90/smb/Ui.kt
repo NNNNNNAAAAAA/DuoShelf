@@ -178,6 +178,13 @@ internal class Symbol(ctx: Context, private val kind: Glyph, symbolColor: Int) :
         strokeWidth = 1.8f
     }
 
+    fun starState(saved: Boolean, color: Int) {
+        isActivated = saved
+        pen.color = color
+        pen.style = if (saved) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) = with(canvas) {
         val dim = minOf(this@Symbol.width, this@Symbol.height)
         val scale = (if (dim <= context.dp(24)) dim else context.dp(23)) / 24f

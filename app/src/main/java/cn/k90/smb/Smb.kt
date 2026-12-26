@@ -40,7 +40,9 @@ class Login(val server: Server, val user: String, val domain: String, private va
 }
 
 data class Item(val name: String, val folder: Boolean, val size: Long, val modified: Long,
-                val unsafe: Boolean = false)
+                val unsafe: Boolean = false,
+                // Optional directory identity. Not a substitute for file content verification.
+                val fileId: Long = 0L)
 data class Listing(val items: List<Item>, val protocol: String)
 
 internal class Link private constructor(
@@ -93,7 +95,9 @@ internal class Link private constructor(
 }
 
 object Smb {
-    fun list(login: Login, share: String, path: String): Listing = Link.open(login).use { link ->
+    fun list(login: Login, share: String, path: String): Listing = Link.open(login).use { list(it, share, path) }
+
+    internal fun list(link: Link, share: String, path: String): Listing {
         val items = if (share.isEmpty()) {
             require(path.isEmpty())
             // Invoke only NetShareEnum level 1 on this already authenticated host.
@@ -108,10 +112,11 @@ object Smb {
                 .filter { validName(it.fileName) }
                 .map {
                     val folder = it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L
-                    Item(it.fileName, folder, it.endOfFile, it.lastWriteTime.toEpochMillis())
+                    Item(it.fileName, folder, it.endOfFile, it.lastWriteTime.toEpochMillis(),
+                        fileId = it.fileId.takeUnless { id -> id == -1L } ?: 0L)
                 }
         }
-        Listing(items.sortedWith(compareByDescending<Item> { it.folder }
+        return Listing(items.sortedWith(compareByDescending<Item> { it.folder }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }), link.protocol)
     }
 

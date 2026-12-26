@@ -30,7 +30,10 @@ internal class PreviewIcon(ui: Ui, glyph: Glyph, color: Int) : FrameLayout(ui.ct
         addView(ui.token(glyph, color), LayoutParams(MATCH, MATCH))
         addView(image, LayoutParams(MATCH, MATCH))
     }
-    fun bind(item: Item, file: File, video: Boolean) = LocalPreview.bind(image, item, file, video)
+    fun bind(item: Item, file: File?, video: Boolean) {
+        if (file != null) LocalPreview.bind(image, item, file, video)
+        else { image.tag = null; image.setImageDrawable(null) }
+    }
 }
 
 internal object LocalPreview {

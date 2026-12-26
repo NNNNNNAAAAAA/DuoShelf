@@ -42,9 +42,8 @@ fun Context.canManage(): Boolean {
 
 /** Narrow, temporary, per-file read grants for ACTION_VIEW and ACTION_SEND. */
 class OpenFiles : ContentProvider() {
-    private data class Handle(val item: Item, val local: File?, val remote: Remote?, val profile: String?)
     companion object {
-        private val handles = linkedMapOf<String, Handle>()
+        private val handles = linkedMapOf<String, ViewerFile>()
 
         internal fun revoke(profile: String) = synchronized(handles) {
             handles.entries.removeAll { it.value.profile == profile }
@@ -55,7 +54,7 @@ class OpenFiles : ContentProvider() {
             val token = UUID.randomUUID().toString()
             synchronized(handles) {
                 if (handles.size >= 64) handles.remove(handles.keys.first())
-                handles[token] = Handle(item, file, remote, profile)
+                handles[token] = ViewerFile(item, file, remote, profile)
             }
             val uri = Uri.Builder().scheme("content").authority(context.packageName + ".open")
                 .appendPath(token).appendPath(item.name).build()
@@ -65,12 +64,13 @@ class OpenFiles : ContentProvider() {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 clipData = android.content.ClipData.newRawUri("文件", uri)
             } else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+            if (action.clipData == null) action.clipData = android.content.ClipData.newRawUri("文件", uri)
             return action.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
     override fun onCreate() = true
-    private fun resolve(uri: Uri): Handle {
+    private fun resolve(uri: Uri): ViewerFile {
         val segments = uri.pathSegments
         if (segments.size != 2) throw FileNotFoundException()
         return synchronized(handles) { handles[segments[0]]?.takeIf { it.item.name == segments[1] } }
@@ -81,24 +81,22 @@ class OpenFiles : ContentProvider() {
                        selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
         val info = resolve(uri).item
         val cursor = MatrixCursor(projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE))
-        cursor.newRow().add(OpenableColumns.DISPLAY_NAME, info.name).add(OpenableColumns.SIZE, info.size)
+        cursor.addRow(cursor.columnNames.map { column ->
+            when (column) {
+                OpenableColumns.DISPLAY_NAME, "title" -> info.name
+                OpenableColumns.SIZE -> info.size
+                "mime_type" -> mediaType(info.name)
+                "date_modified" -> info.modified / 1000
+                else -> null
+            }
+        })
         return cursor
     }
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
         if (mode != "r") throw FileNotFoundException("仅允许读取")
         val app = requireNotNull(context)
         val item = resolve(uri)
-        item.local?.let { f ->
-            val file = LocalFiles(app.volumes()).checked(f, false)
-            if (!file.isFile) throw FileNotFoundException()
-            return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-        }
-        val id = item.profile ?: throw FileNotFoundException()
-        val remote = item.remote ?: throw FileNotFoundException()
-        val connections = Connections(app)
-        return openRemoteDescriptor(app, id, remote) {
-            connections.ready(id) && runCatching { resolve(uri) === item }.getOrDefault(false)
-        }
+        return item.open(app) { runCatching { resolve(uri) === item }.getOrDefault(false) }
     }
     override fun insert(uri: Uri, values: ContentValues?): Uri? = throw UnsupportedOperationException()
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?): Int =

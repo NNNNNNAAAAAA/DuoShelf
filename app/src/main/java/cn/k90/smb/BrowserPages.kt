@@ -161,7 +161,8 @@ internal fun MainActivity.windowButton(tab: Tab) = with(ui) {
     }
 }
 
-internal fun MainActivity.header(tab: Tab, title: String, back: Boolean = false, extra: View? = null) = with(ui) {
+internal fun MainActivity.header(tab: Tab, title: String, back: Boolean = false, extra: View? = null,
+                                 favorite: View? = null) = with(ui) {
     row().apply {
         if (back) put(iconButton(Glyph.BACK, "返回") { workspace.select(tab); back() }, 43, 43)
         flex(label(title, if (workspace.pair != null) 21 else 25, ink, true).apply {
@@ -173,6 +174,7 @@ internal fun MainActivity.header(tab: Tab, title: String, back: Boolean = false,
                 press { workspace.select(tab); render() }
             }
         }, if (back) 10 else 1)
+        if (favorite != null) put(favorite, 43, 43, left = 4)
         if (extra != null) put(extra, 43, 43, left = 6)
         put(windowButton(tab), 43, 43, left = 7)
     }

@@ -43,6 +43,7 @@ class Scratch : INTFileStore {
                 if (items.Count >= 256 || path.Length > 1024 || !items.ContainsKey(Parent(path))) return No;
                 entry = new Node { Name=path, Directory=(options & CreateOptions.FILE_DIRECTORY_FILE)!=0, Id=next++ };
                 items.Add(path,entry);
+                Changed(path);
                 status = FileStatus.FILE_CREATED;
             }
             handle = new Handle { Entry=entry };
@@ -53,7 +54,7 @@ class Scratch : INTFileStore {
     public NTStatus CloseFile(object handle) {
         lock(items) {
             var h = (Handle)handle;
-            if (h.Delete) items.Remove(h.Entry.Name);
+            if (h.Delete && items.Remove(h.Entry.Name)) Changed(h.Entry.Name);
             return Ok;
         }
     }
@@ -153,6 +154,8 @@ class Scratch : INTFileStore {
                     items.Add(e.Name,e);
                 }
             }
+            Changed(old);
+            Changed(dest);
             return Ok;
         }
     }
@@ -163,7 +166,52 @@ class Scratch : INTFileStore {
     public NTStatus UnlockFile(object h,long at,long len){return Unsupported;}
     public NTStatus GetFileSystemInformation(out FileSystemInformation r, FileSystemInformationClass k){r=null;return Unsupported;}
     public NTStatus GetSecurityInformation(out SecurityDescriptor r,object h,SecurityInformation i){r=null;return Unsupported;}
-    public NTStatus NotifyChange(out object req,object h,NotifyChangeFilter f,bool watch,int len,OnNotifyChangeCompleted cb,object context){req=null;return Unsupported;}
-    public NTStatus Cancel(object req){return Unsupported;}
+    // "watch" supports one-shot notifications. "quiet" accepts them but drops events.
+    // Other paths deliberately exercise fallback polling on the same session.
+    sealed class Subscription {
+        public OnNotifyChangeCompleted Done;
+        public object Context;
+    }
+    readonly List<Subscription> waiting = new List<Subscription>();
+    int subscriptions;
+    public NTStatus NotifyChange(out object req,object h,NotifyChangeFilter f,bool watch,int len,OnNotifyChangeCompleted cb,object context) {
+        lock(items) {
+            req=null;
+            if (((Handle)h).Entry.Name == "quiet" && !watch) {
+                const string key = @"quiet\armed.txt";
+                items[key] = new Node { Name=key, Id=next++ };
+                req = new Subscription { Done=cb, Context=context };
+                return NTStatus.STATUS_PENDING;
+            }
+            if (((Handle)h).Entry.Name != "watch" || watch) return Unsupported;
+            var subscription = new Subscription { Done=cb, Context=context };
+            req=subscription;
+            waiting.Add(subscription);
+            string marker = @"watch\subscription-" + (++subscriptions) + ".txt";
+            if (subscriptions <= 8) items.Add(marker, new Node { Name=marker, Id=next++ });
+            return NTStatus.STATUS_PENDING;
+        }
+    }
+    void Changed(string path) {
+        if (Parent(path) != "watch" || waiting.Count == 0) return;
+        byte[] name = System.Text.Encoding.Unicode.GetBytes(path.Substring(path.LastIndexOf('\\')+1));
+        byte[] data = new byte[12+name.Length];
+        BitConverter.GetBytes(1).CopyTo(data,4);
+        BitConverter.GetBytes(name.Length).CopyTo(data,8);
+        name.CopyTo(data,12);
+        foreach (var value in waiting) {
+            var subscription = value;
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate {
+                try { subscription.Done(Ok,data,subscription.Context); } catch (System.IO.IOException) {}
+            });
+        }
+        waiting.Clear();
+    }
+    public NTStatus Cancel(object req) {
+        lock(items) {
+            if (!waiting.Remove(req as Subscription)) return Unsupported;
+            return Ok;
+        }
+    }
     public NTStatus DeviceIOControl(object h,uint code,byte[] input,out byte[] output,int max){output=null;return Unsupported;}
 }

@@ -129,7 +129,7 @@ internal class TvFileActions(
             option(Glyph.PASTE, "粘贴 " + clip.items.size + " 项") { paste(tab) }
         }
         if (at.canSelect()) {
-            if (selected.isNotEmpty()) {
+            if (selected.isNotEmpty() && selected.none { it.shortcut != null }) {
                 option(Glyph.COPY, "复制") { copySelection(tab, false, selected) }
                 option(Glyph.MOVE, "剪切") { copySelection(tab, true, selected) }
             }
@@ -146,8 +146,19 @@ internal class TvFileActions(
                 option(Glyph.CLOSE, "退出多选") { tab.choosing = false; tab.selected.clear(); render() }
             }
         }
-        if (!tab.choosing && entry != null && at.canSelect() && entry.trash == null) {
+        if (!tab.choosing && entry != null && at.canSelect() && entry.trash == null && entry.shortcut == null) {
             option(Glyph.EDIT, "重命名") { renameEntry(at, entry) }
+        }
+        favoriteAction(tab, selected.mapNotNull { at.favorite(it) }) { label, action ->
+            option(Glyph.STAR, label, action = action)
+        }
+        if (!tab.choosing && entry != null && !entry.item.folder && entry.trash == null && entry.shortcut !is Favorite.Local) {
+            option(Glyph.APPS, "打开方式") { launchFile(tab, entry, choose = true) }
+        }
+        if (!tab.choosing && entry != null && at == Place.Favorites) {
+            favoriteParent(entry)?.let { parent ->
+                option(Glyph.UP, "打开所在目录") { go(tab, parent) }
+            }
         }
         if (!fromHere) switchPane()
         if (clip != null && !tab.choosing) {
@@ -160,13 +171,15 @@ internal class TvFileActions(
                 option(Glyph.REFRESH, "恢复到原目录") { restoreTrashed(trashed) }
                 option(Glyph.TRASH, "永久删除", true) { eraseTrashed(trashed) }
             } else {
-                if (entry.item.folder) option(Glyph.FOLDER, "在新标签打开") { openFolder(tab, entry, true) }
+                if (entry.item.folder) option(Glyph.FOLDER, "在新标签打开") {
+                    if (entry.shortcut != null) openShortcut(tab, entry.shortcut, true) else openFolder(tab, entry, true)
+                }
                 option(Glyph.MORE, "更多文件操作") { entryOptions(tab, entry) }
             }
         }
         if (!tab.choosing) option(Glyph.TUNE, "目录操作") { folderOptions(tab) }
         if (selected.isNotEmpty() && selected.all { it.file != null && it.trash == null }) {
-            option(Glyph.TRASH, "移入回收站", true) { confirmTrash(selected.map { requireNotNull(it.file) }) }
+            option(Glyph.TRASH, "移入回收站", true) { confirmTrash(selected) }
         }
     }
 
@@ -221,8 +234,9 @@ internal fun MainActivity.bindRemoteKeys(grid: GridView, tab: Tab, target: View 
                 TvFileActions(this, tab, grid, null, -1, target).show()
             return@setOnKeyListener true
         }
-        val index = grid.selectedItemPosition
-        if (index !in 0 until grid.count) return@setOnKeyListener false
+        val index = grid.selectedItemPosition.takeIf { it in 0 until grid.count }
+            ?: tab.focusIndex.takeIf { it in grid.firstVisiblePosition..grid.lastVisiblePosition && it < grid.count }
+            ?: return@setOnKeyListener false
         if (tab.grid && !tab.choosing && grid.numColumns > 1 &&
             (index + 1) % grid.numColumns != 0 && index < grid.count - 1) return@setOnKeyListener false
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)

@@ -15,7 +15,6 @@ import android.provider.DocumentsContract.Root
 import android.provider.DocumentsProvider
 import android.system.ErrnoException
 import android.system.OsConstants
-import android.webkit.MimeTypeMap
 import java.io.FileNotFoundException
 import java.util.Base64
 
@@ -23,10 +22,6 @@ fun child(parent: String, name: String): String {
     require(validName(name))
     return if (parent.isEmpty()) name else parent + "\\" + name
 }
-
-fun mediaType(name: String): String =
-    MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
-        ?: "application/octet-stream"
 
 internal data class DocumentKey(val mount: String, val path: String) {
     init {

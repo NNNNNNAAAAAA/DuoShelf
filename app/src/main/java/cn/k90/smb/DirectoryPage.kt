@@ -1,15 +1,18 @@
 package cn.k90.smb
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.InputType
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AbsListView
 import android.widget.BaseAdapter
+import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -40,6 +43,69 @@ private fun MainActivity.pathMenu(tab: Tab, parents: List<Place>) = actions("跳
     }
 }
 
+/** GridView's inherited setSelectionFromTop can try to lay out row -1 in touch mode,
+ * particularly when a new grid is built before it is attached. Use GridView's own
+ * setSelection (which handles touch mode) and align the actual row in that layout. */
+internal open class DirectoryGrid(context: Context) : GridView(context) {
+    private var anchor = INVALID_POSITION
+    private var offset = 0
+
+    override fun setSelection(position: Int) {
+        anchor = INVALID_POSITION
+        super.setSelection(position)
+    }
+
+    override fun setSelectionFromTop(position: Int, y: Int) {
+        anchor = position
+        offset = y
+        super.setSelection(position)
+    }
+
+    override fun layoutChildren() {
+        super.layoutChildren()
+        val target = anchor
+        if (target == INVALID_POSITION || height == 0) return
+        anchor = INVALID_POSITION
+        if (target !in 0 until count) return
+        // A data change or a switch from touch to D-pad can replace the pending
+        // selection during the first pass. Resolve it once against the new rows.
+        if (target !in firstVisiblePosition..lastVisiblePosition ||
+            !isInTouchMode && selectedItemPosition != target) {
+            super.setSelection(target)
+            super.layoutChildren()
+        }
+        val row = getChildAt(target - firstVisiblePosition) ?: return
+        val delta = row.top - paddingTop - offset
+        if (delta != 0) scrollListBy(delta)
+    }
+}
+
+private data class EntryViews(val preview: PreviewIcon?, val labels: LinearLayout, val star: Symbol)
+
+private fun MainActivity.favoriteButton(tab: Tab): View? = with(ui) {
+    if (tab.loading || tab.error.isNotEmpty()) return null
+    val current = !tab.choosing
+    val items = if (current) listOfNotNull(tab.at.favorite())
+        else tab.selected.mapNotNull { tab.at.favorite(it) }
+    if (items.isEmpty()) return null
+    val star = iconButton(Glyph.STAR, "添加收藏") {
+        workspace.select(tab)
+        val saved = favorites.snapshot()
+        changeFavorites(tab, items, items.any { it !in saved })
+    }
+    fun update() {
+        val saved = favorites.snapshot()
+        val on = items.all { it in saved }
+        star.starState(on, if (on) orange else ink)
+        star.contentDescription = if (current) {
+            if (on) "取消收藏此目录" else "收藏此目录"
+        } else if (on) "取消收藏" else "添加收藏"
+    }
+    update()
+    favoriteObservers.add(::update)
+    star
+}
+
 internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     val page = page()
     val at = tab.at
@@ -52,7 +118,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     val focused = workspace.current == tab
     fun focus() { workspace.select(tab) }
     page.put(header(tab, if (tab.choosing) "已选 " + tab.selected.size + " 项" else title(at), true,
-        iconButton(Glyph.MORE, "目录操作") { focus(); folderOptions(tab) }))
+        iconButton(Glyph.MORE, "目录操作") { focus(); folderOptions(tab) }, favoriteButton(tab)))
     val head = row()
     val parents = if (tab.choosing) emptyList() else parentsOf(at)
     if (parents.isNotEmpty()) head.put(iconButton(Glyph.UP, "上一级") {
@@ -69,9 +135,21 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             v.name + local.folder.path.removePrefix(v.root.path).replace("/", "  /  ")
         }.getOrDefault(local.folder.path)
         at == Place.Bin -> "长按可永久删除"
+        at == Place.Favorites -> "本机与远程收藏"
         at is Place.Kind && at.type == Category.RECENT -> "最近修改的 100 个本机文件"
         else -> "本机文件"
     }
+    val count = label("", 12, muted)
+    fun showCount(warning: String = "") {
+        val message = if (warning.isNotEmpty()) warning else tab.rows.size.toString() + " 项" +
+            if (tv && (!tab.grid || tab.choosing)) "    → 文件操作" else ""
+        if (count.text != message) {
+            count.text = message
+            count.setTextColor(if (warning.isEmpty()) muted else ui.error)
+        }
+        count.visibility = if (tab.rows.isEmpty() && warning.isEmpty()) View.GONE else View.VISIBLE
+    }
+    showCount()
     head.flex(column().apply {
         if (parents.isNotEmpty()) {
             contentDescription = "目录层级 · $breadcrumb"
@@ -85,12 +163,16 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.START
         })
-        if (tab.rows.isNotEmpty()) put(label(tab.rows.size.toString() + " 项" +
-            if (tv && (!tab.grid || tab.choosing)) "    → 文件操作" else "", 12, muted), top = 3)
+        put(count, top = 3)
     })
     if (mountable && !tab.choosing && !tab.loading && tab.error.isBlank()) {
         val exists = book.mounts().any { it.profile == remote.id && it.share == remote.share && it.path == remote.path }
         head.put(link(if (exists) "卸载" else "挂载") { focus(); mountFolder(tab, remote) }, WRAP)
+    }
+    var selectButton: TextView? = null
+    fun selectTitle(): String {
+        val all = tab.rows.isNotEmpty() && tab.rows.all { !it.item.name.contains(tab.query.trim(), true) || it in tab.selected }
+        return if (all) "取消全选" else "全选"
     }
     if (!tab.choosing) {
         head.put(iconButton(Glyph.SEARCH, "搜索") {
@@ -105,8 +187,8 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             render()
         }, 42, 42, left = 6)
     } else {
-        val all = tab.rows.isNotEmpty() && tab.rows.all { !it.item.name.contains(tab.query.trim(), true) || it in tab.selected }
-        head.put(link(if (all) "取消全选" else "全选") { focus(); selectAll(tab) }, WRAP)
+        selectButton = link(selectTitle()) { focus(); selectAll(tab) }
+        head.put(selectButton, WRAP)
         head.put(link("完成") { focus(); back() }, WRAP)
     }
     page.put(head, top = 10)
@@ -128,7 +210,19 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         return@with page
     }
 
-    val grid = GridView(ctx).apply {
+    var scrolling = false
+    var touching = false
+    val grid = object : DirectoryGrid(ctx) {
+        override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> touching = true
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> touching = false
+            }
+            return super.dispatchTouchEvent(event).also {
+                if (!it && event.actionMasked == MotionEvent.ACTION_DOWN) touching = false
+            }
+        }
+    }.apply {
         numColumns = if (tab.grid) GridView.AUTO_FIT else 1
         if (tab.grid) columnWidth = dp(105)
         stretchMode = GridView.STRETCH_COLUMN_WIDTH
@@ -149,18 +243,28 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     }
     val empty = column().apply {
         gravity = Gravity.CENTER
-        put(token(if (at == Place.Bin) Glyph.TRASH else Glyph.FOLDER, muted), 52, 52)
+        val emptyIcon = when (at) {
+            Place.Bin -> Glyph.TRASH
+            Place.Favorites -> Glyph.STAR
+            else -> Glyph.FOLDER
+        }
+        put(token(emptyIcon, muted), 52, 52)
         put(label(when (at) {
             Place.Bin -> "回收站为空"
-            Place.Favorites -> "长按本机文件或文件夹即可收藏"
+            Place.Favorites -> when {
+                tab.query.isNotBlank() -> "没有匹配的收藏"
+                tv -> "选中文件或文件夹，按右键选择「添加收藏」"
+                else -> "点星标或长按文件、文件夹即可收藏"
+            }
             else -> if (root) "没有列出可用共享" else "没有匹配的项目"
-        }, 14, muted), WRAP, top = 12)
+        }, 14, muted).apply { gravity = Gravity.CENTER }, WRAP, top = 12)
         if (root) put(link("手动填写共享名") { manualShare(tab, profile) }, WRAP)
     }
     val date = SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.ROOT)
     val staged = workspace.clip?.takeIf { it.from(at) }
     val marked = staged?.items?.mapTo(hashSetOf()) { it.item.name }.orEmpty()
     var shown = tab.rows.arranged(tab.order, tab.reverse, tab.query)
+    val touchStars = !tv && !tab.grid && !tab.choosing && at != Place.Bin
     val adapter = object : BaseAdapter() {
         override fun getCount() = shown.size
         override fun getItem(position: Int) = shown[position]
@@ -208,42 +312,135 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 }
                 val thumbnail = if (preview && (category == Category.PICTURES || category == Category.VIDEO))
                     PreviewIcon(ui, glyph, color) else token(glyph, color)
+                val star = icon(Glyph.STAR, muted)
+                if (touchStars) star.background = ripple(Color.TRANSPARENT, 15)
                 val view = if (tab.grid) column().apply {
                     pad(5, 6)
                     layoutParams = AbsListView.LayoutParams(MATCH, dp(133))
                     gravity = Gravity.CENTER_HORIZONTAL
-                    put(thumbnail, 50, 50, top = 6)
+                    put(FrameLayout(ctx).apply {
+                        addView(thumbnail, FrameLayout.LayoutParams(MATCH, MATCH))
+                        star.background = shape(card, 11)
+                        addView(star, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.BOTTOM or Gravity.END))
+                    }, 50, 50, top = 6)
                     put(text, top = 8)
                 } else row().apply {
                     pad(12, 12)
                     minimumHeight = dp(69)
                     put(thumbnail, 42, 42)
                     flex(text, 11)
-                    if (type == 1) put(icon(Glyph.NEXT, muted), 17, 17, left = 6)
+                    if (touchStars) put(star, 45, 45, left = 3)
+                    else {
+                        put(star, 18, 18, left = 6)
+                        if (type == 1) put(icon(Glyph.NEXT, muted), 17, 17, left = 6)
+                    }
                 }
+                view.tag = EntryViews(thumbnail as? PreviewIcon, text, star)
                 if (type == 0) view.background = shape(mint, 14)
                 view
             }
-            if (data.file != null) (tile.getChildAt(0) as? PreviewIcon)?.bind(item, data.file, type == Category.VIDEO.ordinal + 3)
-            val texts = tile.getChildAt(1) as LinearLayout
+            val (thumbnail, texts, star) = tile.tag as EntryViews
+            thumbnail?.bind(item, data.file, type == Category.VIDEO.ordinal + 3)
+            val favorite = at.favorite(data)
+            val saved = favorite != null && favorite in favorites.snapshot()
+            star.visibility = if (saved || touchStars && favorite != null) View.VISIBLE else View.GONE
+            if (star.visibility == View.VISIBLE && favorite != null) {
+                star.starState(saved, if (saved) orange else muted)
+                if (touchStars) {
+                    star.contentDescription = (if (saved) "取消收藏 · " else "添加收藏 · ") + item.name
+                    star.setOnClickListener {
+                        focus()
+                        changeFavorites(tab, listOf(favorite), !saved)
+                    }
+                } else star.contentDescription = "已收藏"
+            }
             (texts.getChildAt(0) as TextView).text = item.name
             val pending = item.name in marked && !tab.choosing
             tile.alpha = if (pending && staged?.move == true) 0.62f else 1f
             val note = if (!pending) "" else if (staged?.move == true) "待移动   ·   " else "待复制   ·   "
             (texts.getChildAt(1) as TextView).text = note + when {
+                data.origin.isNotEmpty() -> data.origin
                 root -> "共享文件夹"
                 item.folder -> "文件夹"
                 else -> formatSize(item.size)
-            } + if (item.modified > 0 && !tab.grid) "   ·   " + date.format(Date(item.modified)) else ""
+            } + if (item.modified > 0 && !tab.grid && data.origin.isEmpty()) "   ·   " + date.format(Date(item.modified)) else ""
             return tile
         }
     }
 
     grid.adapter = adapter
+    favoriteObservers.add { grid.invalidateViews() }
     grid.emptyView = empty
-    grid.setSelection(tab.index.coerceAtMost((shown.size - 1).coerceAtLeast(0)))
+    val generation = tab.generation
+    val order = tab.order
+    val reverse = tab.reverse
+    var query = tab.query
+    var displayed = tab.rows
+    fun savePosition() {
+        if (tab.generation != generation || tab.at != at || tab.order != order || tab.reverse != reverse ||
+            tab.query != query || tab.rows !== displayed || !grid.isAttachedToWindow || grid.childCount == 0) return
+        val first = grid.firstVisiblePosition
+        // A tap clears GridView's selection. Preserve the tapped row, including when a
+        // remote-control key later takes the picture viewer out of touch mode.
+        val keys = if (tv && grid.hasFocus() && !grid.isInTouchMode) grid.selectedItemPosition else -1
+        val anchor = when {
+            keys in first..grid.lastVisiblePosition -> keys
+            tab.focusIndex in first..grid.lastVisiblePosition -> tab.focusIndex
+            else -> first
+        }
+        val child = grid.getChildAt(anchor - first) ?: return
+        tab.index = first
+        tab.focusIndex = anchor
+        tab.position = DirectoryPosition.capture(shown, anchor, child.top - grid.paddingTop)
+    }
+    fun restorePosition() {
+        if (shown.isEmpty()) {
+            tab.index = 0
+            tab.focusIndex = 0
+            tab.position = null
+            return
+        }
+        val saved = tab.position
+        if (saved != null) {
+            val position = saved.resolve(shown)
+            tab.focusIndex = position
+            grid.setSelectionFromTop(position, saved.offset)
+        } else {
+            grid.setSelection((if (tv) tab.focusIndex else tab.index).coerceIn(0, shown.lastIndex))
+        }
+    }
+    restorePosition()
+    if (at is Place.Device || at is Place.Share) {
+        directories.views[tab] = DirectoryView(::savePosition,
+            { touching || scrolling || grid.isPressed || grid.hasFocus() && grid.selectedView?.isPressed == true }
+        ) { snapshot, warning ->
+            if (snapshot != null) {
+                val rows = snapshot.rows
+                val wasEmpty = shown.isEmpty()
+                val oldCount = tab.selected.size
+                savePosition()
+                tab.replaceRows(rows)
+                shown = snapshot.shown
+                if (oldCount != tab.selected.size || tv && workspace.pasteBar(tab) != null && wasEmpty != shown.isEmpty()) {
+                    // Selection controls or the empty-folder paste target must be rebuilt too.
+                    render()
+                } else {
+                    displayed = rows
+                    selectButton?.text = selectTitle()
+                    grid.isFastScrollEnabled = rows.size > 200 && !tv
+                    adapter.notifyDataSetChanged()
+                    if (wasEmpty && shown.isNotEmpty() && tv && workspace.current == tab && !tab.searching)
+                        grid.requestFocus()
+                    restorePosition()
+                }
+            }
+            showCount(warning)
+        }
+    }
     grid.setOnScrollListener(object : AbsListView.OnScrollListener {
-        override fun onScrollStateChanged(view: AbsListView, state: Int) {}
+        override fun onScrollStateChanged(view: AbsListView, state: Int) {
+            scrolling = state != AbsListView.OnScrollListener.SCROLL_STATE_IDLE
+        }
         override fun onScroll(view: AbsListView, first: Int, visible: Int, total: Int) {
             if (visible > 0 && view.isAttachedToWindow && tab.at == at) tab.index = first
         }
@@ -253,15 +450,15 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         grid.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus -> if (hasFocus) focus() }
         grid.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (grid.hasFocus() && tab.at == at) tab.focusIndex = position
+                if (grid.hasFocus() && !grid.isInTouchMode && tab.at == at) tab.focusIndex = position
             }
             override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
         }
         if (focused && !tab.searching && shown.isNotEmpty()) {
-            val position = tab.focusIndex.coerceIn(0, shown.lastIndex)
             grid.post { if (grid.isAttachedToWindow && tab == workspace.current && tvDrawer == null) {
-                grid.requestFocus()
-                grid.setSelection(position)
+                // After a mouse or touch open, the first D-pad key must act on this row.
+                grid.requestFocusFromTouch()
+                restorePosition()
             } }
         }
     }
@@ -277,12 +474,14 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 render()
             }
             entry.trash != null -> entryOptions(tab, entry)
+            entry.shortcut != null -> openShortcut(tab, entry.shortcut)
             item.folder -> openFolder(tab, entry)
             else -> launchFile(tab, entry)
         }
     }
     grid.setOnItemLongClickListener { _, _, index, _ ->
         focus()
+        tab.focusIndex = index
         val entry = shown[index]
         if (tv) TvFileActions(this@directoryPage, tab, grid, entry, index).show()
         else if (tab.choosing) grid.performItemClick(null, index, index.toLong())
@@ -294,6 +493,9 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         search.watch {
             tab.query = it
+            query = it
+            tab.position = null
+            tab.focusIndex = 0
             shown = tab.rows.arranged(tab.order, tab.reverse, it)
             adapter.notifyDataSetChanged()
             grid.setSelection(0)
@@ -305,9 +507,15 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     page.put(empty, MATCH, 0, 1f, 10)
     if (tab.choosing) {
         page.put(row().apply {
-            flex(button("复制", false) { copySelection(tab, false) })
-            flex(button("剪切", false) { copySelection(tab, true) }, 7)
-            if (remote == null) flex(button("移走", false, true) { trashSelected(tab) }, 7)
+            if (tab.selected.any { it.shortcut != null }) {
+                flex(button("取消收藏", false) {
+                    changeFavorites(tab, tab.selected.mapNotNull { at.favorite(it) }, false)
+                })
+            } else {
+                flex(button("复制", false) { copySelection(tab, false) })
+                flex(button("剪切", false) { copySelection(tab, true) }, 7)
+                if (remote == null) flex(button("移走", false, true) { trashSelected(tab) }, 7)
+            }
         }, top = 9)
     } else if (at.canPaste()) {
         workspace.pasteBar(tab)?.let { clip ->

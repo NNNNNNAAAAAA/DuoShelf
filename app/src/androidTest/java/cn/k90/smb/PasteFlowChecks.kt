@@ -80,6 +80,93 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         runner.waitForIdleSync()
     }
 
+    private fun exerciseFavorites(profile: Profile, login: Login, source: File, local: File) {
+        val prefs = FavoriteStore(context)
+        val server = Place.Share(profile.id, "sample", "")
+        val folder = server.copy(path = "资料")
+        fun longPress(name: String) {
+            ui {
+                val list = screen.frame.all().filterIsInstance<GridView>().single()
+                val position = (0 until list.count).single { (list.getItemAtPosition(it) as Entry).item.name == name }
+                check(list.onItemLongClickListener!!.onItemLongClick(list,
+                    list.getChildAt(position - list.firstVisiblePosition),position,position.toLong()))
+            }
+            runner.waitForIdleSync()
+        }
+        go(Place.Device(source))
+        longPress(local.name)
+        click("添加收藏")
+        check(Favorite.Local(local) in prefs.snapshot())
+        longPress("图片")
+        click("添加收藏")
+        fun renameFolder(from: String, to: String) {
+            longPress(from)
+            click("重命名")
+            ui {
+                WindowInspector.getGlobalWindowViews().asSequence().flatMap { it.all() }
+                    .filterIsInstance<android.widget.EditText>().single { it.isShown }.setText(to)
+            }
+            click("确定")
+            waitFor("favorites follow rename") {
+                screen.workspace.localProgress == null && !tab.loading && tab.rows.any { it.item.name == to }
+            }
+            check(Favorite.Local(File(source, to)) in prefs.snapshot() &&
+                Favorite.Local(File(source, from)) !in prefs.snapshot())
+        }
+        renameFolder("图片", "影集")
+        renameFolder("影集", "图片")
+        note("Local long-press rename kept the favorite on the right folder")
+        go(server)
+        longPress("资料")
+        click("添加收藏")
+        go(folder)
+        val name = tab.rows.single().item.name
+        val file = folder.favorite(tab.rows.single())!!
+        longPress(name)
+        click("添加收藏")
+        val expected = setOf(Favorite.Local(local),Favorite.Local(File(source,"图片")),folder.favorite()!!,file)
+        check(FavoriteStore(context).snapshot() == expected)
+        if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
+            try {
+                app.privateVolume = null
+                go(Place.Favorites)
+                check(tab.rows.count { it.shortcut is Favorite.Network } == 2 && tab.rows.none { it.file != null })
+                val entry = tab.rows.single { it.shortcut == folder.favorite() }
+                ui { screen.openShortcut(tab, requireNotNull(entry.shortcut)) }
+                waitFor("remote favorite without storage permission") { tab.at == folder && !tab.loading }
+                check(tab.rows.single().item.name == name)
+                note("No local storage permission: remote favorites and direct folder open passed")
+            } finally { app.privateVolume = source.parentFile }
+        }
+        go(Place.Favorites)
+        longPress(name)
+        click("打开所在目录")
+        waitFor("remote parent") { tab.at == folder && !tab.loading }
+        check(tab.rows.single().item.name == name)
+        go(Place.Favorites)
+        screen.book.disconnect(profile.id)
+        waitFor("signed-out bookmarks") { !tab.loading && tab.rows.count { it.origin.startsWith("待登录") } == 2 }
+        check(FavoriteStore(context).snapshot() == expected)
+        screen.book.remember(profile,login)
+        waitFor("signed-in bookmarks") { !tab.loading && tab.rows.none { it.origin.startsWith("待登录") } }
+        longPress(name)
+        click("取消收藏")
+        waitFor("single remote unstar") { !tab.loading && tab.rows.size == 3 }
+        check(file !in prefs.snapshot() && Smb.list(login,"sample","资料").items.single().name == name)
+        screen.book.disconnect(profile.id, true)
+        waitFor("remove saved connection") { !tab.loading && tab.rows.size == 2 }
+        check(prefs.snapshot().all { it is Favorite.Local })
+        longPress(local.name)
+        click("取消收藏")
+        waitFor("single local unstar") { !tab.loading && tab.rows.size == 1 }
+        longPress("图片")
+        click("取消收藏")
+        waitFor("all unstarred") { !tab.loading && tab.rows.isEmpty() }
+        check(prefs.snapshot().isEmpty() && local.isFile && File(source,"图片").isDirectory)
+        screen.book.remember(profile, login)
+        note("Phone long press on local/SMB files and folders, open parent, logout, reconnect, removal and unstar passed")
+    }
+
     fun run(login: Login) {
         require(login.server.host in setOf("127.0.0.1","10.0.2.2") && login.user == "fixture")
         val profile = Profile(UUID.randomUUID().toString(),"测试共享",login.server,login.user)
@@ -101,6 +188,7 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             screen = runner.startActivitySync(Intent(context,MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             waitFor("activity") { screen.active && screen.frame.width > 0 }
+            exerciseFavorites(profile, login, source, bin)
             go(Place.Device(source))
             ctrl(KeyEvent.KEYCODE_A)
             check(tab.selected.size == 2)
@@ -141,6 +229,7 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             go(Place.Transfers)
             waitFor("transfer center") { screen.frame.all().filterIsInstance<TextView>().any { it.text == "传输中心" } }
             note("Long-press copy, single SMB fast paste and digest passed without setup page")
+            exerciseExternalApps(runner, screen, profile, privateRoot, note)
             File(context.filesDir,"paste-report.txt").writeText("PASS")
         } finally {
             if (::screen.isInitialized) ui { screen.finish() }
@@ -149,6 +238,7 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             runner.waitForIdleSync()
             app.privateVolume = null
             book.disconnect(profile.id,true)
+            FavoriteStore(context).set(listOf(Favorite.Local(bin), Favorite.Local(folder), Favorite.Local(File(source,"影集"))), false)
             book.clearTestProfiles(context)
             history.clear()
             check(privateRoot.parentFile == context.filesDir.canonicalFile && privateRoot.name.startsWith("qa-"))

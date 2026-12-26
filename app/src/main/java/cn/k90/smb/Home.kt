@@ -159,6 +159,12 @@ internal fun MainActivity.preferences() = actions("文件管理设置") {
         settings.edit().putBoolean("hidden", !hidden).apply()
         refreshAll()
     }
+    option(Glyph.REFRESH, if (liveRefresh) "关闭目录自动刷新" else "开启目录自动刷新",
+        if (liveRefresh) "已开启 · 仅在前台检查当前目录，保留定位" else "已关闭 · 可在目录菜单手动刷新") {
+        settings.edit().putBoolean("liveRefresh", !liveRefresh).apply()
+        directories.sync()
+        toast(if (liveRefresh) "已开启目录自动刷新" else "已关闭目录自动刷新")
+    }
     val preview = settings.getBoolean("thumbnails",true)
     option(Glyph.IMAGE, if (preview) "关闭本机缩略图" else "显示本机缩略图",
         "图片与视频预览只在本机生成") {

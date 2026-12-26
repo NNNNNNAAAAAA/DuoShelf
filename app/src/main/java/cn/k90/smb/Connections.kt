@@ -134,6 +134,9 @@ class Connections(context: Context) {
             OpenFiles.revoke(p.id)
         }
         check(prefs.edit().putString("profile." + p.id, objectValue.toString()).commit())
+        if (old != null && (!old.aad.contentEquals(p.aad) || old.root != p.root)) {
+            FavoriteStore(app).prune(p.id, p.takeIf { old.aad.contentEquals(p.aad) })
+        }
         sessions.put(p.id, login.duplicate())?.close()
         rootsChanged()
     }
@@ -147,8 +150,10 @@ class Connections(context: Context) {
         val key = "profile.$id"
         val obj = saved(key) ?: return
         obj.remove("box")
-        if (remove) prefs.edit().remove(key).apply()
-        else prefs.edit().putString(key, obj.toString()).apply()
+        if (remove) {
+            prefs.edit().remove(key).apply()
+            FavoriteStore(app).prune(id)
+        } else prefs.edit().putString(key, obj.toString()).apply()
         rootsChanged()
     }
 

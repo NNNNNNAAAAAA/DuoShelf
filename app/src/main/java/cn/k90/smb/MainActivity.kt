@@ -20,8 +20,13 @@ class MainActivity : Screen() {
     internal lateinit var workspace: Workspace
     internal var tvDrawer: TvFileActions? = null
     internal val settings by lazy { getSharedPreferences("manager", MODE_PRIVATE) }
+    internal val favorites by lazy { FavoriteStore(this) }
+    internal val favoriteObservers = mutableListOf<() -> Unit>()
+    private var favoriteVersion = FavoriteStore.revision
     internal val files get() = LocalFiles(volumes())
     internal val primaryRoot get() = volumes().first().root
+    internal val directories = DirectoryUpdates(this)
+    internal val liveRefresh get() = settings.getBoolean("liveRefresh", true)
     internal val hidden get() = settings.getBoolean("hidden", false)
     internal val spread get() = wide && workspace.pair == null && resources.configuration.screenWidthDp >= 820
     private var progressText: TextView? = null
@@ -68,6 +73,7 @@ class MainActivity : Screen() {
 
     override fun onStop() {
         tvDrawer?.close(false)
+        directories.stop()
         workspace.redraw = null
         handler.removeCallbacks(tick)
         super.onStop()
@@ -126,6 +132,7 @@ class MainActivity : Screen() {
         override fun run() {
             if (!active) return
             val job = TransferService.current
+            if (favoriteVersion != FavoriteStore.revision) syncFavorites()
             if (reconcileConnections() || revision != FileClipboard.revision) refreshAll()
             else if ((updateVersion != Updates.revision && workspace.visible().any { it.at == Place.Home }) ||
                 clipboardVersion != FileClipboard.version ||
@@ -147,6 +154,7 @@ class MainActivity : Screen() {
             }
             lastJob = job
             lastRunning = job?.running == true
+            directories.sync()
             handler.postDelayed(this, 600)
         }
     }
@@ -175,6 +183,7 @@ class MainActivity : Screen() {
                 tab.enter(last.at, false)
                 tab.index = last.index
                 tab.focusIndex = last.focus
+                tab.position = last.position
                 tab.query = last.query
                 tab.searching = tab.query.isNotEmpty()
                 refresh(tab)
@@ -200,11 +209,12 @@ class MainActivity : Screen() {
             return
         }
         if (target == Place.Home) tab.history.clear()
+        directories.views[tab]?.save?.invoke()
         tab.enter(target, remember && target != Place.Home)
         refresh(tab)
     }
 
-    private fun Place.localOnly() = this is Place.Device || this is Place.Kind || this == Place.Bin || this == Place.Favorites
+    private fun Place.localOnly() = this is Place.Device || this is Place.Kind || this == Place.Bin
 
     internal fun requestStorage(target: Place) {
         val reason = if (Build.VERSION.SDK_INT < 29) "读取和管理本机文件、保存文件需要设备的存储权限。"
@@ -234,7 +244,8 @@ class MainActivity : Screen() {
 
     internal fun refresh(tab: Tab, draw: Boolean = true) {
         val place = tab.at
-        if (place is Place.Share || place.localOnly()) {
+        if (place is Place.Share || place.localOnly() || place == Place.Favorites) {
+            directories.views[tab]?.save?.invoke()
             val version = ++tab.generation
             tab.loading = true
             tab.error = ""
@@ -243,27 +254,24 @@ class MainActivity : Screen() {
                 if (place.localOnly() && !canManage()) throw LocalFailure("请先允许管理本机文件")
                 var detail = ""
                 val rows = when (place) {
-                    is Place.Device -> files.list(place.folder, showHidden).map { it.entry() }
+                    is Place.Device -> localDirectory(place, showHidden)
                     is Place.Kind -> categoryFiles(place.type, showHidden)
                     is Place.Share -> book.login(place.id).use {
                         val listing = Network.list(it, place.share, place.path)
                         detail = listing.protocol
-                        listing.items.filter { file -> showHidden || !file.name.startsWith('.') }.map { file -> Entry(file) }
+                        listing.items.entries(showHidden)
                     }
                     Place.Bin -> files.recycled().map { r ->
                         Entry(Item(r.original.name, r.entry.isDirectory, r.entry.length(), r.date), r.entry, r)
                     }
-                    Place.Favorites -> favorites().mapNotNull { f ->
-                        runCatching { files.checked(f).takeIf { it.exists() }?.entry() }.getOrNull()
-                    }
+                    Place.Favorites -> favoriteRows()
                     else -> emptyList()
                 }
                 rows to detail
             }) { result ->
                 if (tab.generation != version) return@async
                 tab.loading = false
-                tab.rows = result.getOrNull()?.first.orEmpty()
-                if (tab.choosing) tab.selected.retainAll(tab.rows.toSet())
+                tab.replaceRows(result.getOrNull()?.first.orEmpty())
                 tab.protocol = result.getOrNull()?.second.orEmpty()
                 tab.error = result.exceptionOrNull()?.explain().orEmpty()
                 if (tab in workspace.visible()) render()
@@ -275,9 +283,10 @@ class MainActivity : Screen() {
 
     internal fun showFiles(tab: Tab, target: Place.Share, listing: Listing) {
         workspace.select(tab)
+        directories.views[tab]?.save?.invoke()
         tab.enter(target)
         tab.protocol = listing.protocol
-        tab.rows = listing.items.filter { hidden || !it.name.startsWith('.') }.map { Entry(it) }
+        tab.rows = listing.items.entries(hidden)
         render()
     }
 
@@ -331,6 +340,8 @@ class MainActivity : Screen() {
         revision = FileClipboard.revision
         taskText = null
         progressText = null
+        directories.beforeLayout()
+        favoriteObservers.clear()
         val body = ui.column()
         val outer = if (wide) ui.row() else null
         val tabs = workspace.visible()
@@ -375,15 +386,14 @@ class MainActivity : Screen() {
             body.put(bottomBar())
             display(body)
         }
+        directories.sync()
     }
 
-    internal fun favorites() = settings.getStringSet("favorites", emptySet()).orEmpty().map { File(it) }
-    internal fun toggleFavorite(file: File) {
-        val storage = favorites().map { it.absolutePath }.toMutableSet()
-        val added = storage.add(file.absolutePath)
-        if (!added) storage.remove(file.absolutePath)
-        settings.edit().putStringSet("favorites", storage).apply()
-        toast(if (added) "已加入收藏" else "已取消收藏")
-        refreshAll()
+    internal fun syncFavorites(forceRender: Boolean = false) {
+        favoriteVersion = FavoriteStore.revision
+        val tabs = workspace.tabs.filter { it.at == Place.Favorites }
+        tabs.forEach { refresh(it, false) }
+        if (forceRender || workspace.visible().any { it in tabs || it.choosing }) render()
+        else favoriteObservers.forEach { it() }
     }
 }

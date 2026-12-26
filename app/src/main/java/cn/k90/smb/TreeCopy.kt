@@ -30,17 +30,45 @@ internal data class Picked(val path: String, val item: Item) {
 
 internal data class Proof(val stamp: Stamp, val sha: String)
 
+/** Recover one early FTP data-channel EOF without trusting REST or appending
+ * bytes from a different version. Only replay a bounded prefix. No extra
+ * output or progress is emitted while comparing it with the original read. */
+private fun Reader.replayPrefix(before: Stamp, length: Long, buffer: ByteArray,
+                                digest: java.security.MessageDigest, control: Control) {
+    control.check()
+    if (stamp() != before) throw RemoteProblem("重新连接时源文件已变化，原件保留")
+    val expected = digest.digest() // Resets the running hash for the fresh stream.
+    val check = sha256()
+    var offset = 0L
+    while (offset < length) {
+        control.check()
+        val want = minOf(buffer.size.toLong(), length - offset).toInt()
+        val n = read(offset, buffer, 0, want)
+        if (n !in 1..want) throw RemoteProblem("重新连接后读取仍然中断，原件保留")
+        check.update(buffer, 0, n)
+        digest.update(buffer, 0, n)
+        offset += n
+    }
+    if (!expected.contentEquals(check.digest())) throw RemoteProblem("重读内容不一致，原件保留")
+}
+
 internal fun Reader.digest(length: Long, control: Control, output: OutputStream? = null,
                            progress: (Int) -> Unit = {}): Proof {
     val before = stamp()
     if (before.size != length) throw RemoteProblem("文件长度已变化，原件保留")
     val buffer = ByteArray(minOf(maxRead, 512 * KIB).coerceAtLeast(1))
     val digest = sha256()
+    var replayed = false
     var offset = 0L
     while (offset < length) {
         control.check()
         val want = minOf(buffer.size.toLong(), length - offset).toInt()
         val n = read(offset, buffer, 0, want)
+        if (n == -1 && !replayed && offset <= 8L * MIB && this is StreamReader && replayEarlyEof) {
+            replayed = true
+            replayPrefix(before, offset, buffer, digest, control)
+            continue
+        }
         if (n !in 1..want) throw RemoteProblem("读取中断或文件提前结束，原件保留")
         output?.write(buffer, 0, n)
         digest.update(buffer, 0, n)
@@ -115,7 +143,8 @@ internal class TreeCopy(
             for (entry in entries) {
                 val now = actual[entry.item.name]
                 val item = entry.item
-                if (now == null || now.unsafe || now.folder != item.folder || !item.folder && (now.size != item.size ||
+                if (now == null || now.unsafe || item.replacedBy(now) ||
+                    now.folder != item.folder || !item.folder && (now.size != item.size ||
                         item.modified > 0 && now.modified > 0 && now.modified / 1000 != item.modified / 1000)) {
                     throw RemoteProblem("所选项目已变化，请刷新后重新选择")
                 }

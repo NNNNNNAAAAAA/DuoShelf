@@ -22,6 +22,9 @@ class RemoteProblem(message: String) : IOException(message)
 class HostIdentity(val fingerprint: String, val changed: Boolean) :
     IOException(if (changed) "SSH 主机密钥已变化，已拒绝连接。请先核对服务器。" else "请核对 SSH 主机指纹")
 
+internal fun List<Item>.sortedFiles() = filter { validName(it.name) }
+    .sortedWith(compareByDescending<Item> { it.folder }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
 object Network {
     fun list(login: Login, share: String, path: String): Listing {
         require(path.isEmpty() || path.split('\\').all(::validName)) { "目录路径无效" }
@@ -33,9 +36,7 @@ object Network {
             Protocol.FTP, Protocol.FTPS -> FtpSession(login).use { it.list(unix) }
             Protocol.DAV, Protocol.DAVS -> Dav(login).list(unix)
         }
-        return Listing(items.filter { validName(it.name) }
-            .sortedWith(compareByDescending<Item> { it.folder }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }),
-            server.protocol.title)
+        return Listing(items.sortedFiles(), server.protocol.title)
     }
 
     fun open(login: Login, remote: Remote): Reader {
@@ -56,6 +57,8 @@ internal abstract class StreamReader : Reader {
     private var offset = -1L
     override val maxRead = 512 * KIB
 
+    // Opt in only when stamp() closes the old stream and the next read opens a new one.
+    open val replayEarlyEof: Boolean get() = false
     protected abstract fun streamAt(position: Long): InputStream
     protected fun resetStream() {
         val old = stream
@@ -233,6 +236,7 @@ internal class FtpSession(login: Login) : Closeable {
 }
 
 private class FtpReader(private val login: Login, private val path: String) : StreamReader() {
+    override val replayEarlyEof get() = true
     private var data: FtpSession? = null
     override fun stamp(): Stamp {
         resetStream()

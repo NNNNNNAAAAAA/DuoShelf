@@ -45,15 +45,22 @@ internal fun Place.parents(volume: Volume? = null, profile: Profile? = null): Li
 
 internal enum class Category(val title: String, val icon: Glyph, vararg val extensions: String) {
     RECENT("最近文件", Glyph.CLOCK),
-    PICTURES("图片", Glyph.IMAGE, "jpg", "jpeg", "png", "webp", "heic", "gif", "avif", "bmp", "tiff"),
-    VIDEO("视频", Glyph.MOVIE, "mkv", "avi", "mp4", "webm", "mov", "m4v", "flv", "ts", "m2ts", "wmv"),
-    AUDIO("音频", Glyph.MUSIC, "flac", "wav", "opus", "m4a", "aac", "mp3", "ogg", "ape", "dsf", "dff"),
+    PICTURES("图片", Glyph.IMAGE, "jpg", "jpeg", "jpe", "jfif", "png", "webp", "heic", "heif", "avif", "gif", "bmp", "tiff"),
+    VIDEO("视频", Glyph.MOVIE, "mp4", "mkv", "avi", "mov", "m4v", "ts", "webm", "3gp", "mts", "m2ts", "wmv", "flv", "rmvb", "rm", "mpg", "mpeg", "vob"),
+    AUDIO("音频", Glyph.MUSIC, "mp3", "m4a", "flac", "aac", "wav", "opus", "ogg", "ape", "m4b", "alac", "oga", "wma", "mka", "aiff", "aif", "dsf", "dff", "wv", "mid", "midi", "mp2", "adts"),
     DOCS("文档", Glyph.FILE, "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "epub", "csv", "rtf", "odt"),
     ARCHIVES("压缩包", Glyph.ARCHIVE, "zip", "rar", "tar", "7z", "gz", "xz", "bz2", "iso"),
     PACKAGES("安装包", Glyph.APPS, "apk", "apks", "xapk", "apkm")
 }
 
-internal data class Entry(val item: Item, val file: File? = null, val trash: Trashed? = null)
+internal data class Entry(
+    val item: Item,
+    val file: File? = null,
+    val trash: Trashed? = null,
+    // Shortcuts have no live directory listing. Never feed their cached display data to a transfer.
+    val shortcut: Favorite? = null,
+    val origin: String = ""
+)
 internal enum class Order(val title: String) { NAME("名称"), MODIFIED("时间"), SIZE("大小"), EXT("类型") }
 
 internal fun List<Entry>.arranged(order: Order, reverse: Boolean, query: String): List<Entry> {
@@ -69,7 +76,8 @@ internal fun List<Entry>.arranged(order: Order, reverse: Boolean, query: String)
         .thenBy(String.CASE_INSENSITIVE_ORDER) { it.item.name })
 }
 
-internal data class Previous(val at: Place, val index: Int, val query: String, val focus: Int)
+internal data class Previous(val at: Place, val index: Int, val query: String, val focus: Int,
+                             val position: DirectoryPosition? = null)
 internal class Tab(start: Place = Place.Home) {
     var at = start
     val history = ArrayDeque<Previous>()
@@ -77,6 +85,7 @@ internal class Tab(start: Place = Place.Home) {
     var loading = false
     var error = ""
     var protocol = ""
+    var position: DirectoryPosition? = null
     var index = 0
     var focusIndex = 0
     var query = ""
@@ -92,8 +101,9 @@ internal class Tab(start: Place = Place.Home) {
             order = Order.MODIFIED
             reverse = false
         }
-        if (at != target && remember) history.addLast(Previous(at, index, query, focusIndex))
+        if (at != target && remember) history.addLast(Previous(at, index, query, focusIndex, position))
         at = target
+        position = null
         index = 0
         focusIndex = 0
         query = ""
@@ -149,6 +159,26 @@ internal fun File.entry(): Entry {
     val folder = isDirectory
     return Entry(Item(name, folder, if (folder) 0 else length(), lastModified()), this)
 }
+
+internal fun File.directoryEntry(): Entry {
+    val info = try { android.system.Os.lstat(absolutePath) } catch (_: android.system.ErrnoException) { null }
+    val folder = if (info != null) android.system.OsConstants.S_ISDIR(info.st_mode) else isDirectory
+    return Entry(Item(name, folder, if (folder) 0 else info?.st_size ?: length(),
+        lastModified(), fileId = info?.st_ino ?: 0L), this)
+}
+
+/** Metadata guards are checked again after a modal action or time spent on the clipboard.
+ * They complement the stream and digest checks used during transfers. */
+internal fun Item.checkLocal(file: File): File {
+    val now = file.directoryEntry().item
+    val changed = if (fileId != 0L) fileId != now.fileId || modified != now.modified && !folder
+        else !folder && modified > 0L && modified / 1000 != now.modified / 1000
+    if (!file.exists() || file.name != name || now.folder != folder || !folder && size != now.size || changed)
+        throw LocalFailure("项目已变化，请刷新后重新选择")
+    return file
+}
+
+internal fun Item.replacedBy(now: Item) = fileId != 0L && now.fileId != 0L && fileId != now.fileId
 
 internal fun Context.categoryFiles(kind: Category, hidden: Boolean): List<Entry> {
     val recent = kind == Category.RECENT

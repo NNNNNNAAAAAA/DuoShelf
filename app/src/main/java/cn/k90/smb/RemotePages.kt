@@ -86,7 +86,7 @@ internal fun MainActivity.connectionRow(tab: Tab, p: Profile): View = with(ui) {
             confirm("退出登录？", "保留服务器地址和用户名。正在读取的任务请先暂停。", "退出登录") { forget(p, false) }
         }
         option(Glyph.TRASH, "移除连接", "不会修改服务器文件", error) {
-            confirm("移除连接？", "将同时移除该连接的密码和系统挂载。", "移除") { forget(p, true) }
+            confirm("移除连接？", "将同时移除该连接的密码、系统挂载和收藏。服务器文件不受影响。", "移除") { forget(p, true) }
         }
     }
     row().apply {

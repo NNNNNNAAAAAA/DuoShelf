@@ -160,8 +160,23 @@ def serve_ssh():
     return listener.getsockname()[1]
 
 def serve_ftp(encrypted):
+    base = samples("ftps" if encrypted else "ftp")
+    short = base / root / "short-once.bin"
+    short.write_bytes(data[:64123])
+    interrupted = False
+
     class Handler(TLS_FTPHandler if encrypted else FTPHandler):
-        pass
+        def ftp_RETR(self, file):
+            nonlocal interrupted
+            if Path(file) == short:
+                if not interrupted:
+                    interrupted = True
+                    # Advertise the real size but end the first data connection early.
+                    self.push_dtp_data(data[:16007], cmd="RETR")
+                    return file
+                (base / root / "reopened.txt").touch()
+            return super().ftp_RETR(file)
+
     if sys.argv[1:] == ["--emulator"]:
         # Keep individual writes small on the emulator's NAT path. This is a
         # correctness fixture, not a throughput test. ADB and host runs are unpaced.
@@ -174,7 +189,7 @@ def serve_ftp(encrypted):
     elif len(sys.argv) > 1:
         Handler.passive_ports = [int(p) for p in sys.argv[1:]]
     Handler.authorizer = DummyAuthorizer()
-    Handler.authorizer.add_user("fixture", secret, str(samples("ftps" if encrypted else "ftp")), perm="elradfmw")
+    Handler.authorizer.add_user("fixture", secret, str(base), perm="elradfmw")
     if encrypted:
         Handler.certfile = tls
         Handler.tls_control_required = Handler.tls_data_required = True

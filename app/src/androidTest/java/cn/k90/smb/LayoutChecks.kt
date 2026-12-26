@@ -16,6 +16,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.GridView
@@ -24,12 +25,12 @@ import java.io.File
 import java.util.UUID
 
 /** Render only this test app's decor in its own display and private folder. */
-internal class LayoutChecks(private val runner: Instrumentation, private val note: (String) -> Unit) {
+internal class LayoutChecks(internal val runner: Instrumentation, internal val note: (String) -> Unit) {
     private val context = runner.targetContext
     private val app = context.applicationContext as PrivateApp
-    private lateinit var screen: MainActivity
-    private lateinit var viewHost: Presentation
-    private fun <T : Screen> create(clazz: Class<T>, intent: Intent): T {
+    internal lateinit var screen: MainActivity
+    internal lateinit var viewHost: Presentation
+    internal fun <T : Screen> create(clazz: Class<T>, intent: Intent): T {
         val info = context.packageManager.getActivityInfo(intent.component!!,0)
         val activity = clazz.cast(runner.newActivity(clazz, viewHost.context, Binder(), app,
             intent, info, "DuoShelf", null, null, null))!!
@@ -40,17 +41,17 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         viewHost.setContentView(activity.frame)
         return activity
     }
-    private fun release(activity: Screen) {
+    internal fun release(activity: Screen) {
         runner.callActivityOnStop(activity)
         runner.callActivityOnDestroy(activity)
     }
-    private fun ui(work: () -> Unit) {
+    internal fun ui(work: () -> Unit) {
         var failure: Throwable? = null
         runner.runOnMainSync { try { work() } catch (e: Throwable) { failure = e } }
         failure?.let { throw it }
     }
 
-    private fun waitFor(label: String = "screen", condition: () -> Boolean) {
+    internal fun waitFor(label: String = "screen", condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 18000
         var ok = false
         while (!ok) {
@@ -61,10 +62,10 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         runner.waitForIdleSync()
     }
 
-    private fun ready() = waitFor {
+    internal fun ready() = waitFor {
         screen.active && screen.frame.width > 0 && screen.workspace.visible().none { it.loading }
     }
-    private fun View.all(): Sequence<View> = sequence {
+    internal fun View.all(): Sequence<View> = sequence {
         yield(this@all)
         if (this@all is ViewGroup) for (i in 0 until childCount) yieldAll(getChildAt(i).all())
     }
@@ -76,7 +77,7 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         return view
     }
 
-    private fun key(code: Int, ctrl: Boolean = false) {
+    internal fun key(code: Int, ctrl: Boolean = false) {
         val now = SystemClock.uptimeMillis()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             val event = KeyEvent(now,now,action,code,0,if (ctrl) KeyEvent.META_CTRL_ON else 0)
@@ -88,7 +89,7 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         }
     }
 
-    private fun frame(name: String, activity: Screen = screen) {
+    internal fun frame(name: String, activity: Screen = screen) {
         runner.waitForIdleSync()
         SystemClock.sleep(180)
         lateinit var b: Bitmap
@@ -168,6 +169,13 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         }
         burst(0)
         burst(68)
+        ui {
+            key(KeyEvent.KEYCODE_DPAD_RIGHT)
+            repeat(5) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+        }
+        action("打开方式")
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        note("TV file action chooser and return passed")
         focusOn(68)
         ui {
             val list = grid()
@@ -233,6 +241,105 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         note("TV 121 items: right at last/middle row, up/down actions, left exact scroll return, multi-select and cut passed")
     }
 
+    /** Dispatch touches to the list itself so a star cannot swallow taps on the rest of the row. */
+    private fun tapRow(list: GridView, view: View) {
+        val point = IntArray(2)
+        val parent = IntArray(2)
+        view.getLocationInWindow(point)
+        list.getLocationInWindow(parent)
+        val x = point[0] - parent[0] + view.width / 2f
+        val y = point[1] - parent[1] + view.height / 2f
+        check(x in 0f..list.width.toFloat() && y in 0f..list.height.toFloat())
+        val start = SystemClock.uptimeMillis()
+        for (code in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(start, start + code * 50, code, x, y, 0)
+            try { check(list.dispatchTouchEvent(event)) } finally { event.recycle() }
+        }
+    }
+
+    private fun exerciseFavorites(tab: Tab, profile: Profile, source: File, local: File) {
+        val folder = tab.at as Place.Share
+        val share = folder.copy(path = "")
+        val host = share.copy(share = "")
+        val remoteFile = folder.favorite(tab.rows.single()) as Favorite.Network
+        val legacy = Favorite.Local(source)
+        val expected = setOf(legacy, Favorite.Local(local), share.favorite()!!, folder.favorite()!!, remoteFile)
+        fun grid() = screen.frame.all().filterIsInstance<GridView>().single()
+        fun jump(at: Place) {
+            ui { screen.go(tab, at) }
+            ready()
+            check(tab.at == at && tab.error.isBlank()) { "Cannot open " + at + " " + tab.error }
+        }
+        fun star(name: String, ref: Favorite, downs: Int) {
+            var index = -1
+            ui {
+                val list = grid()
+                index = (0 until list.count).single { (list.getItemAtPosition(it) as Entry).item.name == name }
+                check(list.requestFocusFromTouch())
+                list.setSelection(index)
+            }
+            waitFor("position before favorite") { grid().selectedItemPosition == index && grid().selectedView != null }
+            if (screen.tv) {
+                ui {
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    repeat(downs) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+                }
+                waitFor("TV favorite action") { screen.frame.findFocus()?.contentDescription == "添加收藏" }
+                if (ref == remoteFile) frame("favorite-menu")
+                ui { key(KeyEvent.KEYCODE_DPAD_CENTER) }
+            } else ui { tapRow(grid(), find("添加收藏 · " + name)) }
+            waitFor("add favorite " + name) {
+                ref in screen.favorites.snapshot() && screen.tvDrawer == null &&
+                    (!screen.tv || grid().hasFocus() && grid().selectedItemPosition == index)
+            }
+            check(!tab.loading && !tab.choosing && screen.workspace.clip == null)
+        }
+        check(screen.favorites.snapshot() == setOf(legacy))
+        ui { check(find("收藏此目录").performClick()) }
+        waitFor("folder star") { folder.favorite() in screen.favorites.snapshot() }
+        star(tab.rows.single().item.name, remoteFile, 4)
+        frame("starred")
+        jump(host)
+        star("sample", share.favorite()!!, 0)
+        jump(Place.Device(source))
+        ui { check(find("取消收藏此目录").isActivated) }
+        star(local.name, Favorite.Local(local), 4)
+        check(FavoriteStore(context).snapshot() == expected) { "A fresh store lost or duplicated a bookmark" }
+        jump(Place.Favorites)
+        check(tab.rows.size == expected.size && tab.rows.all { it.origin.isNotBlank() })
+        check(tab.rows.single { it.shortcut == remoteFile }.item.name == remoteFile.target.path.substringAfterLast('\\'))
+        frame("favorites")
+        val item = tab.rows.single { it.shortcut == folder.favorite() }
+        val index = tab.rows.arranged(tab.order,tab.reverse,"").indexOf(item)
+        ui {
+            val list = grid()
+            val row = list.getChildAt(index - list.firstVisiblePosition)
+            if (screen.tv) check(list.performItemClick(row,index,index.toLong())) else tapRow(list,row)
+        }
+        waitFor("favorite folder direct open") { tab.at == folder && !tab.loading }
+        check(tab.rows.single().item.name == remoteFile.target.path.substringAfterLast('\\'))
+        val uri = requireNotNull(screen.favoriteFile(remoteFile,profile).intent(screen).data)
+        val service = context.contentResolver
+        service.openFileDescriptor(uri, "r")!!.use { pfd ->
+            check(pfd.statSize == 24L * MIB + 137)
+            val block = ByteArray(4096)
+            check(android.system.Os.pread(pfd.fileDescriptor, block, 0, block.size, 0) == block.size)
+            check(block.indices.all { i -> block[i] == (i * 37 + (i shr 7) + (i shr 14) * 29).toByte() })
+        }
+        ui { screen.back() }
+        ready()
+        check(tab.at == Place.Favorites)
+        ui { key(KeyEvent.KEYCODE_A, true) }
+        ready()
+        check(tab.selected.size == expected.size)
+        ui { check(find("取消收藏").performClick()) }
+        waitFor("favorites cleared") { !tab.loading && !tab.choosing && tab.rows.isEmpty() }
+        check(FavoriteStore(context).snapshot().isEmpty() && source.isDirectory && local.isFile)
+        jump(folder)
+        check(tab.rows.single().item.size == 24L * MIB + 137)
+        note("Favorites: legacy local folder, local file, SMB share, subfolder and file, reopen, read and multi-unstar passed")
+    }
+
     fun test(login: Login, television: Boolean) {
         History(context).clear()
         val book = Connections(context)
@@ -248,6 +355,10 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         if (television) repeat(120) { i ->
             File(source, "旅行记录 " + (i + 1).toString().padStart(3, '0') + ".txt").writeText("双栖文件")
         }
+        check(context.packageName == "cn.k90.smb.qa")
+        val settings = context.getSharedPreferences("manager", Context.MODE_PRIVATE)
+        val oldPaths = settings.getStringSet("favorites", emptySet()).orEmpty().toSet()
+        check(settings.edit().putStringSet("favorites", setOf(source.absolutePath)).commit())
         app.privateVolume = root
         app.television = television
         val w = if (television) 1920 else 1080
@@ -419,6 +530,11 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             ready()
             check(first.at == Place.Share(profile.id,"sample","资料"))
             note("Parent navigation to SMB share and return to subdirectory verified")
+            exerciseFavorites(first, profile, source, src)
+            val live = runCatching { exerciseChanges(first, profile, source) }
+            live.exceptionOrNull()?.let { note("Change test failure " + it.message) }
+            exercisePhotos(profile, source)
+            live.getOrThrow()
             lateinit var detail: TransferActivity
             ui {
                 val entry = first.rows.single()
@@ -454,6 +570,7 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
                 if (::screen.isInitialized) release(screen)
             }
             book.disconnect(profile.id, true)
+            check(settings.edit().putStringSet("favorites", oldPaths).commit())
             context.getSharedPreferences("connections",Context.MODE_PRIVATE).edit().commit()
             runner.waitForIdleSync()
             display.release()

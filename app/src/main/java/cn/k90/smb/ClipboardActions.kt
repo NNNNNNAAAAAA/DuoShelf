@@ -68,6 +68,7 @@ internal fun MainActivity.clipboardKey(event: KeyEvent): Boolean {
 
 internal fun MainActivity.copySelection(tab: Tab, move: Boolean, entries: List<Entry> = tab.selected.toList()) {
     if (!tab.at.canSelect() || entries.isEmpty()) { toast("请先选择项目"); return }
+    if (entries.any { it.shortcut != null }) { toast("请先从收藏打开所在目录再操作"); return }
     val clip = try {
         val storage = storage(tab.at)
         val parent = tab.at.folderPath()
@@ -98,6 +99,7 @@ internal fun MainActivity.paste(tab: Tab) {
             localWork(clip.verb, clip) { progress ->
                 val start = System.nanoTime()
                 var size = 0L
+                clip.items.forEach { it.item.checkLocal(File(it.path)) }
                 val saved = fs.paste(paths, at.folder, clip.move) { name, bytes ->
                     size += bytes
                     progress(name, bytes)
@@ -229,10 +231,11 @@ internal fun MainActivity.remoteRename(at: Place.Share, item: Item, name: String
             remoteTree(login, storage.share).use { tree ->
                 val entries = tree.children(parent)
                 val now = entries.singleOrNull { it.name == item.name }
-                if (now == null || now.unsafe || now.folder != item.folder || !item.folder &&
+                if (now == null || now.unsafe || item.replacedBy(now) || now.folder != item.folder || !item.folder &&
                     (now.size != item.size || now.modified != item.modified)) throw RemoteProblem("项目已变化，请刷新后重试")
                 if (entries.any { it.name.equals(name, true) }) throw RemoteProblem("目标名称已被占用")
                 tree.rename(path,target,item.folder)
+                favorites.rename(Favorite.Network(at.copy(path = child(at.path, item.name)), item.folder), name)
             }
         }
     }) { result ->

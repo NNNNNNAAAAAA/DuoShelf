@@ -13,7 +13,7 @@ import javax.net.ssl.X509TrustManager
 
 /** The certificate belongs only to the loopback server and lives for one test process. */
 internal class AndroidProtocols(private val note: (String) -> Unit) {
-    fun test(args: Bundle, root: java.io.File) {
+    fun test(args: Bundle, root: java.io.File, context: android.content.Context) {
         val ports = args.getString("ports")!!.split(",").map { it.toInt() }
         val token = args.getString("token")!!.toCharArray()
         args.remove("token")
@@ -72,6 +72,44 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
                         check(stamp == input.stamp())
                         check(input.fingerprint(item.size,Control()) == sample)
                         note("$kind listing, seeks and SHA-256 passed, bytes=" + stamp.size)
+                    }
+                    if (kind == Protocol.FTP || kind == Protocol.FTPS) {
+                        val interrupted = Remote(server,kind.name,child(dir.name,"short-once.bin"))
+                        val output = java.io.ByteArrayOutputStream()
+                        var total = 0
+                        val proof = Network.open(login,interrupted).use {
+                            it.digest(64123L,Control(),output) { n -> total += n }
+                        }
+                        check(total == 64123 && list(dir.name).any { it.name == "reopened.txt" })
+                        val original = ByteArray(64123) { (it % 251).toByte() }
+                        check(output.toByteArray().contentEquals(original))
+                        check(proof.sha == sha256().digest(original).hex())
+                        note("$kind early EOF: new connection, prefix comparison, unique output and digest passed")
+                    }
+                    if (kind != Protocol.DAVS) {
+                        // This watcher uses the production trust store. The DAVS fixture uses its
+                        // own per-test CA and is exercised separately through its injected client.
+                        val book = Connections(context)
+                        val profile = Profile(java.util.UUID.randomUUID().toString(), "临时目录", server, login.user, pin = pin)
+                        book.remember(profile, login)
+                        try {
+                            val name = "arrival-" + java.util.UUID.randomUUID().toString().take(6)
+                            val place = Place.Share(profile.id, kind.name, dir.name)
+                            RemoteChanges(place,book).use { watch ->
+                                check(watch.read().none { it.name == name })
+                                remoteTree(login,kind.name).use { writer ->
+                                    val path = dir.name + "/" + name
+                                    val folder = kind != Protocol.DAV
+                                    if (folder) writer.mkdir(path) else writer.write(path,4,{}) { it.write(byteArrayOf(1,2,3,4)) }
+                                    check(watch.read().any { it.name == name && it.folder == folder })
+                                    writer.remove(path,folder,null,Control())
+                                    check(watch.read().none { it.name == name })
+                                }
+                            }
+                            note("$kind reusable directory reader saw create and removal from second session")
+                        } finally {
+                            book.disconnect(profile.id,true)
+                        }
                     }
                     TransferChecks.exercise(login,root,kind.name,dav)
                     note("$kind bidirectional file and directory operations passed")

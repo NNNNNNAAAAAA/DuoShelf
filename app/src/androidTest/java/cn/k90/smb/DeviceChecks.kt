@@ -100,7 +100,7 @@ class DeviceChecks : Instrumentation() {
                 return
             }
             if (args.getString("mode") == "protocols") {
-                AndroidProtocols(::note).test(args,targetContext.cacheDir)
+                AndroidProtocols(::note).test(args,targetContext.cacheDir,targetContext)
                 result.putString("stream", "\nDUOSHELF_QA_PASS\n")
                 targetContext.stopService(android.content.Intent(targetContext, VerificationService::class.java))
                 finish(Activity.RESULT_OK, result)

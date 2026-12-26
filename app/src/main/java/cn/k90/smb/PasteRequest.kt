@@ -61,6 +61,10 @@ internal class PasteRequest(
     val target get() = destination.display(folder)
 
     fun run(control: Control, meter: Meter) {
+        if (clip.source.local) clip.items.forEach {
+            control.check()
+            if (it.item.fileId != 0L) it.item.checkLocal(java.io.File(it.path))
+        }
         clip.source.tree(files, input).use { from ->
             if (clip.directMove(destination)) {
                 TreeCopy(from, from, control, meter).run(clip.items, folder, true)
