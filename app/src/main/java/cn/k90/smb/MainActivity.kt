@@ -74,7 +74,7 @@ class MainActivity : Screen() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (tvDrawer != null) return super.dispatchKeyEvent(event)
+        tvDrawer?.let { return it.dispatch(event) || super.dispatchKeyEvent(event) }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
             if (clipboardKey(event)) return true
             when {

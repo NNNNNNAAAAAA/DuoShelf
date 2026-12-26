@@ -80,7 +80,8 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         val now = SystemClock.uptimeMillis()
         for (action in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
             val event = KeyEvent(now,now,action,code,0,if (ctrl) KeyEvent.META_CTRL_ON else 0)
-            val consumed = if (ctrl) screen.dispatchKeyEvent(event) else viewHost.dispatchKeyEvent(event)
+            val consumed = if (ctrl || screen.tvDrawer != null) screen.dispatchKeyEvent(event)
+                else viewHost.dispatchKeyEvent(event)
             // Direct dispatch omits ViewRootImpl's fallback focus traversal.
             if (!consumed && action == KeyEvent.ACTION_DOWN && code == KeyEvent.KEYCODE_DPAD_DOWN)
                 screen.frame.findFocus()?.focusSearch(View.FOCUS_DOWN)?.requestFocus(View.FOCUS_DOWN)
@@ -149,6 +150,34 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             }
         }
         check(tab.rows.size >= 100)
+        fun burst(index: Int) {
+            focusOn(index)
+            ui {
+                // All keys arrive before the first frame of the drawer. No idle or layout between them.
+                key(KeyEvent.KEYCODE_DPAD_RIGHT)
+                check(screen.tvDrawer != null && !grid().requestFocus())
+                key(KeyEvent.KEYCODE_DPAD_DOWN)
+                key(KeyEvent.KEYCODE_DPAD_DOWN)
+            }
+            action("多选")
+            ui {
+                key(KeyEvent.KEYCODE_DPAD_UP)
+                key(KeyEvent.KEYCODE_DPAD_LEFT)
+            }
+            waitFor("burst return") { grid().hasFocus() && screen.tvDrawer == null && grid().selectedItemPosition == index }
+        }
+        burst(0)
+        burst(68)
+        focusOn(68)
+        ui {
+            val list = grid()
+            check(list.onItemLongClickListener!!.onItemLongClick(list, list.selectedView, 68, 68L))
+            screen.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
+            check(screen.workspace.clip == null && screen.tvDrawer != null)
+        }
+        action("复制")
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        note("TV burst Right/Down/Down, blocked background focus and unmatched long-press key-up passed")
         verify(tab.rows.lastIndex)
         verify(56)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)

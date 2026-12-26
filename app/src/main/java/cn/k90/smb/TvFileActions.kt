@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.GridView
 
@@ -24,10 +25,52 @@ internal class TvFileActions(
     private val oldTop = grid.selectedView?.top
     private val oldFirst = grid.firstVisiblePosition
 
+    private val page = screen.frame.getChildAt(0) as? ViewGroup
+    private val focusMode = page?.descendantFocusability
+    private val accessibilityMode = page?.importantForAccessibility
+    private var cursor = 0
+    private var confirmKey = KeyEvent.KEYCODE_UNKNOWN
+
+    private fun focusAction() {
+        if (screen.tvDrawer === this && !buttons[cursor].isFocused) buttons[cursor].requestFocus()
+    }
+
+    /** Handle a burst of remote keys even before the first layout pass can focus a row. */
+    fun dispatch(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        val down = event.action == KeyEvent.ACTION_DOWN
+        when (key) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_TAB -> if (down) {
+                val up = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_TAB && event.isShiftPressed
+                cursor = (cursor + buttons.size + if (up) -1 else 1) % buttons.size
+                confirmKey = KeyEvent.KEYCODE_UNKNOWN
+                focusAction()
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE,
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BUTTON_Y -> {
+                if (down && event.repeatCount == 0) close()
+            }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> Unit
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER,
+            KeyEvent.KEYCODE_SPACE, KeyEvent.KEYCODE_BUTTON_A -> {
+                // A long press may have opened us. Its unmatched key-up must not activate Copy.
+                if (down && event.repeatCount == 0) confirmKey = key
+                if (event.action == KeyEvent.ACTION_UP && key == confirmKey) {
+                    confirmKey = KeyEvent.KEYCODE_UNKNOWN
+                    if (!event.isCanceled) buttons[cursor].performClick()
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
     fun close(restore: Boolean = true) {
         if (screen.tvDrawer !== this) return
         screen.tvDrawer = null
         screen.frame.removeView(overlay)
+        if (focusMode != null) page?.descendantFocusability = focusMode
+        if (accessibilityMode != null) page?.importantForAccessibility = accessibilityMode
         if (!restore || !returnTo.isAttachedToWindow || tab.at != at) return
         if (returnTo !== grid) returnTo.requestFocus()
         else if (position in 0 until grid.count) {
@@ -42,9 +85,9 @@ internal class TvFileActions(
 
     private fun option(glyph: Glyph, name: String, danger: Boolean = false, action: () -> Unit) {
         val color = if (danger) ui.error else ui.accent
-        val index = buttons.size
         val line = ui.row().apply {
             isFocusable = true
+            isFocusableInTouchMode = true
             minimumHeight = screen.dp(44)
             contentDescription = name
             pad(12, 6)
@@ -58,24 +101,6 @@ internal class TvFileActions(
                     else ui.ripple(Color.TRANSPARENT, 12)
                 text.setTextColor(if (focused || danger) color else ui.ink)
                 hint.visibility = if (focused) View.VISIBLE else View.INVISIBLE
-            }
-            setOnKeyListener { _, code, event ->
-                when (code) {
-                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (event.action == KeyEvent.ACTION_DOWN) {
-                            val delta = if (code == KeyEvent.KEYCODE_DPAD_UP) -1 else 1
-                            buttons[(index + delta + buttons.size) % buttons.size].requestFocus()
-                        }
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE,
-                    KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BUTTON_B -> {
-                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) close()
-                        true
-                    }
-                    KeyEvent.KEYCODE_DPAD_RIGHT -> true
-                    else -> false
-                }
             }
             setOnClickListener {
                 if (screen.tvDrawer === this@TvFileActions) {
@@ -162,11 +187,12 @@ internal class TvFileActions(
                 singleLineEnd()
             }, top = 5)
             put(View(this@with).apply { setBackgroundColor(ui.line) }, h = 1, top = 12)
-            put(scroll(menu), MATCH, 0, 1f, 5)
+            put(scroll(menu).apply { isFocusable = false }, MATCH, 0, 1f, 5)
             put(ui.label("← 返回列表      ↑↓ 选择      确认", 12, ui.muted, true).apply {
                 gravity = Gravity.CENTER
             }, top = 8)
             setOnClickListener { }
+            isFocusable = false
         }
         overlay.setBackgroundColor(0x55000000)
         overlay.setOnClickListener { close() }
@@ -177,7 +203,12 @@ internal class TvFileActions(
         })
         tvDrawer = this@TvFileActions
         frame.addView(overlay, FrameLayout.LayoutParams(MATCH,MATCH))
-        buttons.first().requestFocusFromTouch()
+        page?.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        page?.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        focusAction()
+        // The user may already be on the second or third action. Never reset to the first.
+        overlay.post { focusAction() }
+        overlay.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> focusAction() }
     }
 }
 
