@@ -76,7 +76,13 @@ class Control {
     private val action = AtomicReference<Stop?>()
     val reason: Stop? get() = action.get()
     fun stop(reason: Stop) { action.compareAndSet(null, reason) }
-    fun check() { if (reason != null) throw Stopped() }
+    @Volatile var holding = false
+        private set
+    fun toggleHold() { holding = !holding }
+    fun check() {
+        while (holding && reason == null) Thread.sleep(100)
+        if (reason != null) throw Stopped()
+    }
 }
 
 interface Reader : Closeable {

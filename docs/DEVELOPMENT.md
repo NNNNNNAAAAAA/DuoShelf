@@ -24,7 +24,7 @@ Windows 推荐 PowerShell 7。脚本将本机 Gradle 缓存和 Android 用户目
 
 ## 回环集成测试
 
-测试不会读写真实共享。下面的步骤在 Windows 上执行，使用 .NET Framework 4 编译器、Python 和 PowerShell 7。SMB 测试服务器从 NuGet 获取固定版本的 SMBLibrary 并核对 SHA-256。Python 测试服务器的数据、用户凭据、主机密钥和测试证书均为临时生成。测试证书只用于隔离测试进程，不导入系统。
+测试不会读写真实共享。下面的步骤在 Windows 上执行，使用 .NET Framework 4 编译器、Python 和 PowerShell 7。SMB 测试服务器从 NuGet 获取固定版本的 SMBLibrary 并核对 SHA-256。SMB 的只读 sample 提供合成字节，scratch 共享仅在内存中接收文件。Python 回环服务器仅使用项目 .local 下独立的临时目录，用户凭据、主机密钥和测试证书均为临时生成。测试证书只用于隔离测试进程，不导入系统。
 
 ```powershell
 .\qa\build-fixture.ps1
@@ -33,7 +33,7 @@ py -m venv .local\protocol-test
 .\build.ps1 :app:testQaUnitTest :app:assembleQa :app:assembleQaAndroidTest :app:lintDebug
 ```
 
-未准备可选回环服务时，相应集成用例会标记为跳过。若先前运行过不带服务的测试，可加 `--rerun-tasks`。JUnit 报告在 `app/build/reports/tests/testQaUnitTest/index.html`。测试覆盖偏移乱序、短读、尾块、超过 4 GiB 的位置、暂停恢复、校验失败、远端变更、重试、路径边界、窗口状态以及更新元数据。
+未准备可选回环服务时，相应集成用例会标记为跳过。若先前运行过不带服务的测试，可加 `--rerun-tasks`。JUnit 报告在 `app/build/reports/tests/testQaUnitTest/index.html`。测试覆盖偏移乱序、短读、尾块、超过 4 GiB 的位置、暂停恢复、校验失败、远端变更、重试、路径边界、窗口状态、更新元数据、双向复制、剪切、文件夹、同名竞争、取消、目标损坏、源文件变化，以及两个独立服务器间的 SMB → WebDAV → SMB 转发。
 
 ## 指定 Android 测试设备
 
@@ -46,6 +46,7 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 .\qa\device-checks.ps1 -Dialect 3
 .\qa\device-checks.ps1 -Mode destination
 .\qa\device-checks.ps1 -Mode large
+.\qa\device-checks.ps1 -Mode paste
 .\qa\device-checks.ps1 -Mode ui
 .\qa\device-checks.ps1 -Mode tv
 .\qa\network-checks.ps1
@@ -53,14 +54,16 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 ```
 
 - 默认测试通过临时定向的 ADB reverse 连接仅监听回环的服务端，验证 SMB 共享枚举、中文目录、4 GiB 偏移、Android Keystore、只读文档提供程序、MediaStore 发布、同名保护、暂停续传和取消。
+- 对于已核对的 Android 模拟器，`ui`、`tv`、`paste`、`large`、`destination` 和网络协议测试默认通过模拟器的 `10.0.2.2` 访问宿主机回环服务，避免大流量与 ADB 控制共用隧道。网络协议测试也支持 `-UseAdbReverse`。各协议分别使用独立的临时目录。
 - `destination` 与 `large` 运行真实传输服务，将合成内容写入 QA 自己的测试目录并核对独立摘要。大样本为 402,653,221 字节。ADB 隧道吞吐不能用于评价 NAS 速度。
-- `ui` 和 `tv` 在测试应用拥有的虚拟显示和目录中绘制真实 View，验证文件操作、焦点移动、双栏和传输界面。它们不截取其他应用或设备桌面。测试不等同于各品牌实体电视适配认证。
-- 网络测试覆盖 SFTP、FTP、显式 FTPS 和 HTTP / HTTPS WebDAV 的列表、定位读取和内容摘要。TLS 测试包含拒绝不受信任证书的分支。
+- `paste` 在专用测试设备前台打开 QA 应用，验证本机到 SMB 多选复制、剪切回本机、单文件并发粘贴及传输记录。目录限于 QA 私有目录和回环内存共享。
+- `ui` 和 `tv` 在测试应用拥有的虚拟显示和目录中绘制真实 View，验证文件操作、焦点移动、双栏和传输界面。它们不截取其他应用或设备桌面。`tv` 还在有 121 项的列表中检查中间行和末行的右键操作、上下移动、左键原位返回、网格换列、多选剪切、右键切换双栏、空目录和目标栏粘贴。测试不等同于各品牌实体电视适配认证。
+- 网络测试覆盖 SFTP、FTP、显式 FTPS 和 HTTP / HTTPS WebDAV 的列表、定位读取、写入、目录、同名保护、双向剪切和内容摘要，并在 FTP / FTPS 上传中断后核对临时文件清理。模拟器 NAT 路径下的 FTP 测试服务会限制每次写入的字节数，主机和 ADB 反向隧道用例不限制。TLS 测试包含拒绝不受信任证书的分支。
 - `recover` 仅清理本测试应用匹配的合成数据，供异常中断后使用。正式应用不含验证服务和测试数据。
 
 ## 复测单文件速度
 
-使用同一台服务器、同一个稳定且足够大的文件、相同网络和位置，暂停其他大流量任务。在下载设置中点「开始测速」，查看每组并发数、实际请求大小与 MB/s。记录推荐值后点「按推荐设置下载」。单独记录复制阶段平均速度、校验用时和最终文件 SHA-256。必要时在服务器独立计算 SHA-256 并在下载前填入。分别记录只读测速和完整落盘结果，注意 Wi-Fi 波动、服务器缓存及手机温度。
+使用同一台服务器、同一个稳定且足够大的文件、相同网络和位置，暂停其他大流量任务。长按远端文件，在「高级传输选项」中点「开始测速」，查看每组并发数、实际请求大小与 MB/s。记录推荐值后点「按推荐设置复制」。单独记录复制阶段平均速度、校验用时和最终文件 SHA-256。必要时在服务器独立计算 SHA-256 并在复制前填入。分别记录只读测速和完整落盘结果，注意 Wi-Fi 波动、服务器缓存及手机温度。
 
 ## 生成正式包
 
@@ -72,6 +75,14 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。Windows ADB 的标准输入可能改变 CRLF 字节，当前测试脚本以 Base64 流式传入测试包私有目录，在设备上还原并再次核对 SHA-256。
 5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-x.y.z.apk`、对应的 `.apk.sha256` 与 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
 6. 发行后运行 `.\qa\device-checks.ps1 -Mode release -ExpectedSigner 预期证书的64位十六进制摘要`，由 Android 端读取公开发行页并回下载验证。该验证不会发起系统安装。
+
+## 1.1.0 验证范围
+
+- Windows 上 53 项单元与集成测试通过，未跳过。Android Lint 有 32 条警告，未发现错误。
+- Android TV 36 模拟器通过手机和电视布局测试。121 项列表的中间行和末行都能从右侧操作栏原位返回，实际验证了上下选择、左键及返回键、复制、剪切、多选、重命名入口、网格换列、双栏切换及空目录粘贴。
+- SMB 2.1 / 3.0 的独立测试覆盖读写、同名保护、共享内移动、单文件并发粘贴、断点恢复、4 GiB 以上偏移与只读文档提供程序。402,653,221 字节合成文件按 8 路落盘后回读一致。模拟器和回环隧道的速度不能代表真实 NAS 吞吐。
+- SFTP、FTP、显式 FTPS 和两种 WebDAV 在模拟器直连回环及 ADB 反向隧道上均通过双向测试。FTPS 验证正常传输、取消后释放并清理临时文件，并拒绝本次测试进程未信任的证书。所有写入和移除仅针对独立测试数据。
+- 正式包已在 Android 手机及电视模拟器从 1.0.0 原地升级到 1.1.0，检查了安装包摘要、应用 ID、首次安装时间和数据目录标识。电视模拟器从桌面启动成功并已注册每日检查更新任务。未在实体电视上安装或授予文件访问权限。
 
 ## 初版验证范围
 

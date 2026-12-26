@@ -39,15 +39,18 @@ class Login(val server: Server, val user: String, val domain: String, private va
     @Synchronized override fun close() { closed = true; password.fill('\u0000') }
 }
 
-data class Item(val name: String, val folder: Boolean, val size: Long, val modified: Long)
+data class Item(val name: String, val folder: Boolean, val size: Long, val modified: Long,
+                val unsafe: Boolean = false)
 data class Listing(val items: List<Item>, val protocol: String)
 
-private class Link private constructor(
+internal class Link private constructor(
     private val client: SMBClient,
     private val connection: Connection,
     val session: Session
 ) : Closeable {
     val serverId: String get() = connection.connectionContext.serverGuid.toString()
+    val maxWrite = minOf(connection.negotiatedProtocol.maxWriteSize,
+        if (connection.connectionContext.supportsMultiCredit()) 512 * KIB else 64 * KIB)
     val maxRead = minOf(connection.negotiatedProtocol.maxReadSize,
         if (connection.connectionContext.supportsMultiCredit()) 2 * MIB else 64 * KIB)
     val protocol: String get() = connection.negotiatedProtocol.dialect.name
@@ -130,11 +133,11 @@ object Smb {
     }
 }
 
-private class SmbReader(private val link: Link, private val file: SmbFile) : Reader {
+internal class SmbReader(private val link: Link, private val file: SmbFile, private val ownsLink: Boolean = true) : Reader {
     override val maxRead = link.maxRead
     override fun stamp(): Stamp {
         val info = file.fileInformation
-        require(!info.standardInformation.isDirectory) { "只能下载单个文件" }
+        require(!info.standardInformation.isDirectory) { "只能读取普通文件" }
         val basic = info.basicInformation
         return Stamp(info.standardInformation.endOfFile, basic.lastWriteTime.windowsTimeStamp,
             basic.changeTime.windowsTimeStamp, basic.creationTime.windowsTimeStamp,
@@ -145,7 +148,7 @@ private class SmbReader(private val link: Link, private val file: SmbFile) : Rea
         file.read(buffer, at, start, minOf(length, maxRead))
 
     override fun close() {
-        try { runCatching { file.close() } } finally { link.close() }
+        try { runCatching { file.close() } } finally { if (ownsLink) link.close() }
     }
 }
 
@@ -198,8 +201,10 @@ fun Throwable.explain(): String {
     return when (status) {
         "STATUS_LOGON_FAILURE", "STATUS_WRONG_PASSWORD", "STATUS_NO_SUCH_USER" -> "登录失败，请检查用户名、域和密码。请使用账户密码，不能使用 PIN。"
         "STATUS_ACCOUNT_LOCKED_OUT", "STATUS_ACCOUNT_DISABLED" -> "账户已被锁定或禁用，请检查 Windows 账户状态"
-        "STATUS_ACCESS_DENIED" -> "没有读取权限，请核对共享名和 Windows 访问权限"
+        "STATUS_ACCESS_DENIED" -> "没有所需的访问权限，请核对共享和文件权限"
         "STATUS_OBJECT_NAME_NOT_FOUND", "STATUS_OBJECT_PATH_NOT_FOUND" -> "文件或路径已不存在，请刷新目录"
+        "STATUS_OBJECT_NAME_COLLISION" -> "目标已存在，未覆盖"
+        "STATUS_DISK_FULL" -> "服务器剩余空间不足"
         "STATUS_SHARING_VIOLATION" -> "文件可能正在写入，请等待写入结束后重试"
         "STATUS_BAD_NETWORK_NAME" -> "未找到该共享，请核对共享名"
         null -> when (this) {

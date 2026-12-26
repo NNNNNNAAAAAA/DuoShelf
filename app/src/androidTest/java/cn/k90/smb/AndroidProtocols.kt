@@ -13,11 +13,13 @@ import javax.net.ssl.X509TrustManager
 
 /** The certificate belongs only to the loopback server and lives for one test process. */
 internal class AndroidProtocols(private val note: (String) -> Unit) {
-    fun test(args: Bundle) {
+    fun test(args: Bundle, root: java.io.File) {
         val ports = args.getString("ports")!!.split(",").map { it.toInt() }
         val token = args.getString("token")!!.toCharArray()
         args.remove("token")
         val expected = args.getString("digest")!!
+        val direct = args.getString("emulatorLoopback") == "true"
+        if (direct) check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
         val cert = CertificateFactory.getInstance("X.509").generateCertificate(
             ByteArrayInputStream(Base64.getDecoder().decode(args.getString("cert"))))
         val trusted = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
@@ -34,7 +36,7 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
         val failures = mutableListOf<Throwable>()
         try {
             for ((i, kind) in protocols.withIndex()) try {
-                val server = Server("localhost",ports[i],kind)
+                val server = Server(if (direct) "10.0.2.2" else "localhost",ports[i],kind)
                 val pin = if (kind == Protocol.SFTP) {
                     fun rejected(pin: String) = runCatching {
                         Login(server,"fixture","",token.clone(),pin).use { Network.list(it,kind.name,"") }
@@ -57,7 +59,7 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
                     fun list(path: String) = dav?.list("/" + path) ?: Network.list(login,kind.name,path).items
                     val dir = list("").single()
                     check(dir.name == "样本" && dir.folder)
-                    val item = list(dir.name).single()
+                    val item = list(dir.name).single { it.name == "read + 01.bin" }
                     check(item.name == "read + 01.bin" && !item.folder)
                     val remote = Remote(server,kind.name,child(dir.name,item.name))
                     (dav?.reader("/" + dir.name + "/" + item.name) ?: Network.open(login,remote)).use { input ->
@@ -71,10 +73,12 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
                         check(input.fingerprint(item.size,Control()) == sample)
                         note("$kind listing, seeks and SHA-256 passed, bytes=" + stamp.size)
                     }
+                    TransferChecks.exercise(login,root,kind.name,dav)
+                    note("$kind bidirectional file and directory operations passed")
                 }
             } catch (e: Throwable) {
                 failures.add(e)
-                note(kind.name + " failed " + generateSequence(e) { it.cause }.take(4).joinToString(" > ") { it.javaClass.name })
+                note(kind.name + " failed " + e.stackTraceToString().take(2100))
             } finally { SSLContext.setDefault(oldSSL) }
         } finally {
             token.fill('\u0000')

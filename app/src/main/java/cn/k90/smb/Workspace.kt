@@ -85,7 +85,7 @@ internal class Tab(start: Place = Place.Home) {
     var order = Order.NAME
     var reverse = false
     var generation = 0
-    val selected = mutableSetOf<File>()
+    val selected = linkedSetOf<Entry>()
     var choosing = false
     fun enter(target: Place, remember: Boolean = true) {
         if (target is Place.Kind && target.type == Category.RECENT && at != target) {
@@ -108,15 +108,11 @@ internal class Tab(start: Place = Place.Home) {
     }
 }
 
-internal data class LocalClip(val files: List<File>, val move: Boolean)
-internal data class RemoteClip(val profileId: String, val remote: Remote, val size: Long)
-
 internal class Workspace {
     val tabs = mutableListOf(Tab())
     var current = tabs.first()
     var pair: Pair<Tab, Tab>? = null
-    var cut: LocalClip? by FileClipboard::local
-    var download: RemoteClip? by FileClipboard::remote
+    var clip: FileClip? by FileClipboard::value
     var pending: Record? = null
     var broken = false
     var permissionTarget: Place? = null

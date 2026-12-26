@@ -24,6 +24,16 @@ private fun Ui.fileCard(remote: Remote, size: Long, folder: String = "") = row()
     }, 12)
 }
 
+private fun Ui.requestCard(request: TransferRequest) = when (request) {
+    is Request -> fileCard(request.remote, request.size, request.folder)
+    is PasteRequest -> panel().apply {
+        put(badge(request.clip.verb + "   ·   " + request.route), WRAP)
+        put(label(request.name, 16, ink, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, top = 10)
+        put(label("从  " + request.clip.origin, 13, muted), top = 9)
+        put(label("到  " + request.target, 13, accent, true), top = 4)
+    }
+}
+
 private fun Ui.stat(name: String, data: String, dark: Boolean = false) = column().apply {
     put(label(name, 12, if (dark) pale else muted))
     put(label(data, 16, if (dark) Color.WHITE else ink, true), top = 5)
@@ -44,7 +54,7 @@ private fun TransferActivity.columns(root: LinearLayout): Pair<LinearLayout, Lin
 internal fun TransferActivity.selectionPage(selection: Selection): View = with(ui) {
     val pending = this@selectionPage.pending?.takeIf { it.remote == selection.remote }
     val root = page()
-    root.put(heading(if (pending == null) "下载设置" else "继续下载", selection.remote.share + "  ·  " + selection.remote.server))
+    root.put(heading(if (pending == null) "高级传输选项" else "继续传输", selection.remote.share + "  ·  " + selection.remote.server))
     root.put(fileCard(selection.remote, selection.size, selection.folder), top = 18)
     pending?.let { root.put(label("已保存 " + formatSize(it.completed()) + "，续传前会重新校验", 13, accent), top = 11) }
     val (left,right) = columns(root)
@@ -122,7 +132,7 @@ internal fun TransferActivity.selectionPage(selection: Selection): View = with(u
     } else hash.watch { selection.expected = it }
     integrity.put(hash, top = 10)
     right.put(integrity, top = 13)
-    right.put(button(if (pending != null) "校验断点并继续" else if (tv) "下载到本机" else "下载到手机") { start(selection, false) }, top = 16)
+    right.put(button(if (pending != null) "校验断点并继续" else "复制到本机") { start(selection, false) }, top = 16)
     if (pending != null) right.put(link("丢弃断点", ui.error) { confirmDiscard() })
     else right.put(label("同名文件将自动改名保存", 12, muted).apply { gravity = Gravity.CENTER }, top = 10)
     root.gap(12)
@@ -166,6 +176,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
     private val details = ui.label("", 16, ui.ink, true)
     private val bar = ClipDrawable(ui.shape(ui.bright, 4), Gravity.START, ClipDrawable.HORIZONTAL)
     private val controls = ui.row()
+    private val pause = ui.button("暂停", false) { job.pause(); update(job.view()) }
     val root: View
 
     init {
@@ -176,7 +187,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
                 put(link("返回浏览") { activity.finish() }, WRAP)
             })
             val (left, right) = activity.columns(page)
-            if (!activity.split) page.put(fileCard(job.request.remote, job.request.size, job.request.folder), top = 12)
+            if (!activity.split) page.put(requestCard(job.request), top = 12)
             left.put(panel(hero).apply {
                 put(rateLabel)
                 put(row().apply {
@@ -191,37 +202,40 @@ internal class ProgressView(private val activity: TransferActivity, private val 
                 put(View(ctx).apply { background = shape(0x33FFFFFF, 5); foreground = bar }, h = 7, top = 11)
                 put(amount, top = 12)
             }, top = 13)
-            if (activity.split) right.put(fileCard(job.request.remote, job.request.size, job.request.folder), top = 13)
+            if (activity.split) right.put(requestCard(job.request), top = 13)
             right.put(panel().apply {
                 put(details)
                 put(info, top = 8)
             }, top = 13)
             if (!job.request.benchmark) {
-                controls.flex(button("暂停", false) { job.control.stop(Stop.PAUSE); update(job.meter.view()) })
+                controls.flex(pause)
             }
-            controls.flex(button(if (job.request.benchmark) "停止测速" else "取消下载", false, true) {
+            controls.flex(button(if (job.request.benchmark) "停止测速" else "取消传输", false, true) {
                 if (job.request.benchmark) job.control.stop(Stop.CANCEL)
-                else AlertDialog.Builder(ctx).setTitle("取消下载？").setMessage("会删除这次下载的临时分片。想稍后继续，可以选择暂停。")
-                    .setPositiveButton("取消下载") { _, _ -> job.control.stop(Stop.CANCEL) }
+                else AlertDialog.Builder(ctx).setTitle("取消传输？").setMessage(
+                    if (job.request is PasteRequest) "停止传输并尝试清理临时项目，已经保存的项目会保留。"
+                    else "会删除本次传输的临时分片。想稍后继续，可以选择暂停。")
+                    .setPositiveButton("取消传输") { _, _ -> job.control.stop(Stop.CANCEL) }
                     .setNegativeButton("保留任务", null).show()
             }, if (job.request.benchmark) 0 else 10)
             right.put(controls, top = 16)
             root = activity.scroll(page)
-            update(job.meter.view())
+            update(job.view())
         }
     }
 
     fun update(p: Progress) {
         val stop = job.control.reason
+        pause.text = if (job.control.holding) "继续" else "暂停"
         title.text = when (stop) {
             Stop.PAUSE -> "正在保存断点…"
             Stop.CANCEL -> "正在停止…"
             else -> p.phase.title
         }
         rateLabel.text = when (p.phase) {
-            Phase.VERIFYING, Phase.CHECKPOINT -> "本地校验速度"
+            Phase.VERIFYING, Phase.CHECKPOINT -> "校验速度"
             Phase.PROBING -> "只读测速  ·  第 " + (p.trials.size + 1) + " 组"
-            else -> "实时下载速度"
+            else -> "实时传输速度"
         }
         speed.text = cn.k90.smb.speed(p.rate)
         plot.push(p.rate)
@@ -229,20 +243,20 @@ internal class ProgressView(private val activity: TransferActivity, private val 
         amount.text = formatSize(p.done) + "  /  " + formatSize(p.total)
         bar.level = (p.fraction * 10000).toInt()
         remaining.text = if (p.total > 0) "剩余 " + eta(p.total - p.done, p.rate) else ""
-        details.text = p.plan.toString() + if (p.connections > 0) "   ·   " + p.connections + " 个连接" else ""
+        details.text = if (job.request is PasteRequest) job.request.route else p.plan.toString() + if (p.connections > 0) "   ·   " + p.connections + " 个连接" else ""
         info.text = p.info.ifEmpty { when (p.phase) {
-            Phase.CHECKPOINT -> "检查已保存的分片，损坏部分将重新下载"
+            Phase.CHECKPOINT -> "检查已保存的分片，损坏部分将重新读取"
             Phase.VERIFYING -> "回读本机文件，比对分段摘要并计算 SHA-256"
             Phase.PROBING -> "同一文件、同一偏移，仅读取，不写盘"
             Phase.COPYING -> "本轮平均 " + cn.k90.smb.speed(p.average) + " MB/s   ·   重试 " + p.retries + " 次"
             else -> "正在准备传输…"
         } }
-        controls.visibility = if (stop != null || p.phase == Phase.PUBLISHING) View.INVISIBLE else View.VISIBLE
+        controls.visibility = if (stop != null || p.phase == Phase.PUBLISHING || p.phase == Phase.REMOVING) View.INVISIBLE else View.VISIBLE
     }
 }
 
 internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
-    val p = job.meter.view()
+    val p = job.view()
     val root = page()
     val current = this@resultPage.selection
     fun settings() {
@@ -253,8 +267,27 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
         TransferService.dismiss()
         finish()
     }
-    root.put(heading(p.phase.title, job.request.remote.name))
+    val batch = job.request as? PasteRequest
+    val title = if (batch != null && p.phase == Phase.COMPLETE) batch.clip.verb + "完成" else p.phase.title
+    root.put(heading(title, job.request.name))
     val (left,right) = columns(root)
+    if (batch != null) {
+        left.put(requestCard(batch), top = 16)
+        right.put(panel().apply {
+            put(label(p.info, 15, if (p.phase == Phase.FAILED || p.phase == Phase.RETAINED) ui.error else ink, true))
+            put(label(formatSize(p.done) + " / " + formatSize(p.total), 14, muted), top = 10)
+            if (p.hash.isNotEmpty()) put(label("SHA-256\n" + p.hash, 13, muted).apply { setTextIsSelectable(true) }, top = 9)
+        }, top = 14)
+        if (p.phase == Phase.FAILED || p.phase == Phase.CANCELLED) {
+            right.put(button("重新放入剪贴板", false) {
+                FileClipboard.value = batch.clip
+                toast("请核对源目录后重新粘贴")
+                files()
+            }, top = 14)
+        }
+        right.put(button("返回文件列表") { files() }, top = 14)
+        return@with scroll(root)
+    }
     when (p.phase) {
         Phase.COMPLETE -> {
             left.put(panel(hero).apply {
@@ -262,12 +295,12 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
                 put(label(p.filename, 21, Color.WHITE, true), top = 11)
                 put(row().apply {
                     flex(stat("文件大小", formatSize(p.total), true))
-                    flex(stat("本轮下载均速", speed(p.average) + " MB/s", true), 10)
+                    flex(stat("本轮复制均速", speed(p.average) + " MB/s", true), 10)
                 }, top = 22)
                 put(label(p.plan.toString() + "   ·   本轮 " + speed(p.duration) + " 秒", 13, pale), top = 14)
             }, top = 18)
             right.put(panel().apply {
-                put(badge(if (job.request.expected.isNotEmpty()) "分片与源摘要均匹配" else "所有分片回读一致"), WRAP)
+                put(badge(if ((job.request as Request).expected.isNotEmpty()) "分片与源摘要均匹配" else "所有分片回读一致"), WRAP)
                 put(label("本地 SHA-256", 14, ink, true), top = 17)
                 put(label(p.hash, 13, muted).apply { setTextIsSelectable(true) }, top = 7)
                 put(link("复制校验值") {
@@ -284,7 +317,7 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
                 put(label(speed(p.average) + " MB/s   ·   单次读取上限 " + formatSize(p.ceiling.toLong()), 13, bright), top = 10)
             }, top = 15)
             right.put(trialPanel(p), top = 12)
-            if (current != null) left.put(button("按推荐设置下载") { start(current, false) }, top = 15)
+            if (current != null) left.put(button("按推荐设置复制") { start(current, false) }, top = 15)
             left.put(link("返回调整参数") { settings() })
         }
         else -> {
@@ -296,11 +329,11 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
                 put(label(p.plan.toString(), 13, muted), top = 10)
             }, top = 16)
             if (current != null && p.phase != Phase.CANCELLED) {
-                right.put(button(if (job.request.benchmark) "重新测速" else if (p.phase == Phase.PAUSED) "继续下载" else "重试") {
+                right.put(button(if (job.request.benchmark) "重新测速" else if (p.phase == Phase.PAUSED) "继续传输" else "重试") {
                     start(current, job.request.benchmark)
                 }, top = 16)
             }
-            right.put(button("返回下载设置", false) { settings() }, top = 10)
+            right.put(button("高级传输选项", false) { settings() }, top = 10)
             right.put(link("返回文件列表") { files() })
             if (this@resultPage.pending != null) right.put(link("丢弃断点", ui.error) { confirmDiscard() })
         }

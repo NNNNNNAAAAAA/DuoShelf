@@ -7,6 +7,16 @@ import android.net.Uri
 import android.provider.MediaStore
 import java.io.File
 
+private fun Server.fixtureHost() = host == "127.0.0.1" ||
+    host == "10.0.2.2" && android.os.Build.HARDWARE in setOf("ranchu", "goldfish")
+
+internal fun Connections.clearTestProfiles(context: Context) {
+    check(context.packageName == "cn.k90.smb.qa")
+    profiles().filter { it.user == "fixture" && it.server.fixtureHost() }.forEach { disconnect(it.id, true) }
+    // A previous instrumentation process can be killed before an asynchronous write reaches disk.
+    check(context.getSharedPreferences("connections", MODE_PRIVATE).edit().commit())
+}
+
 /** Recover only our signed QA package's own synthetic entries after an interrupted run. */
 internal fun recoverFixtures(context: Context) {
     check(context.packageName == "cn.k90.smb.qa")
@@ -14,7 +24,7 @@ internal fun recoverFixtures(context: Context) {
     val store = DownloadStore(context)
     val record = store.load()
     if (record != null) {
-        check(record.remote.server.host == "127.0.0.1" && record.remote.share == "sample")
+        check(record.remote.server.fixtureHost() && record.remote.share == "sample")
         if (Uri.parse(record.uri).scheme == "file") {
             val root = File(record.localFolder()).canonicalFile.parentFile!!
             check(root.parentFile == app.filesDir.canonicalFile && root.name.matches(Regex("qa-[a-f0-9-]{36}")))
@@ -27,9 +37,7 @@ internal fun recoverFixtures(context: Context) {
             root.parentFile.canonicalFile == app.filesDir.canonicalFile && !java.nio.file.Files.isSymbolicLink(root.toPath()))
             root.deleteRecursively()
     }
-    val book = Connections(context)
-    book.profiles().filter { it.server.host == "127.0.0.1" }.forEach { book.disconnect(it.id,true) }
-    context.getSharedPreferences("connections",MODE_PRIVATE).edit().commit()
+    Connections(context).clearTestProfiles(context)
     val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     val resolver = context.contentResolver
     val ids = mutableListOf<Long>()

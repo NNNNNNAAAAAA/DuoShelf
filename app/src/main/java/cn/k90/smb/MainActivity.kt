@@ -18,6 +18,7 @@ import java.io.IOException
 
 class MainActivity : Screen() {
     internal lateinit var workspace: Workspace
+    internal var tvDrawer: TvFileActions? = null
     internal val settings by lazy { getSharedPreferences("manager", MODE_PRIVATE) }
     internal val files get() = LocalFiles(volumes())
     internal val primaryRoot get() = volumes().first().root
@@ -26,6 +27,7 @@ class MainActivity : Screen() {
     private var progressText: TextView? = null
     private var taskText: TextView? = null
     private var lastRunning = false
+    private var lastJob: TransferJob? = null
     private var updateVersion = 0L
     private var clipboardVersion = 0L
     private var revision = 0L
@@ -65,13 +67,16 @@ class MainActivity : Screen() {
     }
 
     override fun onStop() {
+        tvDrawer?.close(false)
         workspace.redraw = null
         handler.removeCallbacks(tick)
         super.onStop()
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (tvDrawer != null) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            if (clipboardKey(event)) return true
             when {
                 event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_T -> { workspace.newTab(); render(); return true }
                 event.isCtrlPressed && event.keyCode == KeyEvent.KEYCODE_W -> { workspace.close(workspace.current); render(); return true }
@@ -111,9 +116,8 @@ class MainActivity : Screen() {
             if (gone(tab.at)) tab.enter(Place.NetworkHome, false)
             tab.history.removeAll { gone(it.at) }
         }
-        workspace.download?.let { clip ->
-            if (profiles[clip.profileId]?.server != clip.remote.server || !book.ready(clip.profileId))
-                workspace.download = null
+        workspace.clip?.source?.profile?.let { p ->
+            if (profiles[p.id] != p || !book.ready(p.id)) workspace.clip = null
         }
         return true
     }
@@ -129,10 +133,19 @@ class MainActivity : Screen() {
                 (job?.running == true) != (taskText != null)) render()
             progressText?.text = workspace.localProgress
             if (job?.running == true) {
-                val p = job.meter.view()
+                val p = job.view()
                 taskText?.text = p.phase.title + "   " + (p.fraction * 100).toInt() + "%   ·   " +
-                    speed(p.rate) + " MB/s"
-            } else if (lastRunning) readPending()
+                    speed(p.rate) + " MB/s   ·   " + job.request.route
+            } else if (lastRunning || job != null && job !== lastJob) {
+                readPending()
+                val p = job?.view()
+                if (p != null && p.phase != Phase.TUNED) {
+                    if (p.phase == Phase.FAILED || p.phase == Phase.RETAINED) {
+                        confirm(p.phase.title, p.info, "查看任务") { go(workspace.current, Place.Transfers) }
+                    } else toast(p.phase.title + if (p.filename.isEmpty()) "" else " · " + p.filename)
+                }
+            }
+            lastJob = job
             lastRunning = job?.running == true
             handler.postDelayed(this, 600)
         }
@@ -152,6 +165,7 @@ class MainActivity : Screen() {
     }
 
     override fun back() {
+        tvDrawer?.let { it.close(); return }
         val tab = workspace.current
         when {
             tab.choosing -> { tab.selected.clear(); tab.choosing = false; render() }
@@ -193,8 +207,8 @@ class MainActivity : Screen() {
     private fun Place.localOnly() = this is Place.Device || this is Place.Kind || this == Place.Bin || this == Place.Favorites
 
     internal fun requestStorage(target: Place) {
-        val reason = if (Build.VERSION.SDK_INT < 29) "读取和管理本机文件、保存下载需要设备的存储权限。"
-            else "查看本机存储、复制和移动文件需要系统的文件访问权限。只浏览远程共享或下载到 Download 可以不授权。"
+        val reason = if (Build.VERSION.SDK_INT < 29) "读取和管理本机文件、保存文件需要设备的存储权限。"
+            else "查看本机存储、复制和移动文件需要系统的文件访问权限。浏览远程共享、将单个文件复制到 Download 可以不授权。"
         confirm("允许管理本机文件", reason, "去授权") {
             workspace.permissionTarget = target
             try {
@@ -249,6 +263,7 @@ class MainActivity : Screen() {
                 if (tab.generation != version) return@async
                 tab.loading = false
                 tab.rows = result.getOrNull()?.first.orEmpty()
+                if (tab.choosing) tab.selected.retainAll(tab.rows.toSet())
                 tab.protocol = result.getOrNull()?.second.orEmpty()
                 tab.error = result.exceptionOrNull()?.explain().orEmpty()
                 if (tab in workspace.visible()) render()
@@ -273,7 +288,7 @@ class MainActivity : Screen() {
         catch (_: Exception) { workspace.newTab(); render() }
     }
 
-    internal fun localWork(title: String, consume: LocalClip? = null, work: ((String, Long) -> Unit) -> Unit) {
+    internal fun localWork(title: String, consume: FileClip? = null, work: ((String, Long) -> Unit) -> Unit) {
         val state = workspace
         if (state.localProgress != null) { toast("已有本机操作正在执行"); return }
         state.localProgress = title
@@ -292,7 +307,7 @@ class MainActivity : Screen() {
                 state.localProgress = null
                 FileClipboard.filesChanged()
                 if (result.isSuccess) {
-                    if (consume != null && state.cut === consume) state.cut = null
+                    if (consume != null && state.clip === consume) state.clip = null
                     state.tabs.forEach { it.choosing = false; it.selected.clear() }
                 }
                 val failure = result.exceptionOrNull()
@@ -310,6 +325,7 @@ class MainActivity : Screen() {
 
     internal fun render() {
         if (!active || isFinishing) return
+        tvDrawer?.close(false)
         updateVersion = Updates.revision
         clipboardVersion = FileClipboard.version
         revision = FileClipboard.revision
@@ -329,7 +345,7 @@ class MainActivity : Screen() {
         if (TransferService.current?.running == true) body.put(ui.row().apply {
             pad(14, 3)
             background = ui.ripple(ui.mint, 14)
-            taskText = ui.label("查看传输进度", 14, ui.accent, true)
+            taskText = ui.label("查看传输进度", 14, ui.accent, true).apply { singleLineEnd() }
             flex(taskText!!)
             put(ui.icon(Glyph.NEXT), 20, 20)
             minimumHeight = dp(45)

@@ -3,7 +3,6 @@ package cn.k90.smb
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -29,15 +28,38 @@ internal class History(context: Context) {
     }.getOrDefault(emptyList())
 
     fun add(job: TransferJob) {
-        val result = job.meter.view()
+        val result = job.view()
+        val paste = job.request as? PasteRequest
         val entry = JSONObject().put("name", result.filename).put("size", result.total).put("rate", result.average)
             .put("hash", result.hash).put("time", System.currentTimeMillis()).put("folder", job.request.folder)
-            .put("protocol", job.request.remote.server.protocol.title).put("plan", result.plan.toString())
+            .put("protocol", job.request.route).put("plan", when {
+                paste == null -> result.plan.toString()
+                paste.clip.directMove(paste.destination) -> "共享内移动"
+                else -> "逐项回读校验"
+            })
+            .put("operation", if (result.phase == Phase.RETAINED) "已复制，需核对原件" else paste?.clip?.verb ?: "复制")
+        if (paste != null) {
+            entry.put("destination", paste.target).put("profile", paste.destination.profile?.id.orEmpty())
+                .put("share", paste.destination.share).put("note", result.info)
+        }
+        append(entry)
+    }
+
+    fun addLocal(clip: FileClip, saved: List<File>, folder: File, bytes: Long, elapsed: Double) {
+        val size = if (clip.move) clip.items.sumOf { if (it.item.folder) 0 else it.item.size } else bytes
+        val rate = if (clip.move) 0.0 else size / elapsed / 1e6
+        append(JSONObject().put("name", saved.singleOrNull()?.name ?: clip.name)
+            .put("operation", clip.verb).put("protocol", "本机 → 本机")
+            .put("size", size).put("rate", rate).put("time", System.currentTimeMillis())
+            .put("folder", folder.path).put("plan", "本机" + clip.verb))
+    }
+    private fun append(entry: JSONObject) = synchronized(lock) {
         val array = JSONArray().put(entry)
         entries().take(29).forEach { array.put(it) }
         prefs.edit().putString("log", array.toString()).apply()
     }
-    fun clear() { prefs.edit().remove("log").apply() }
+    private companion object { val lock = Any() }
+    fun clear() = synchronized(lock) { prefs.edit().remove("log").apply() }
     fun plan(p: Profile): Plan {
         if (!p.isSmb) return Plan(1)
         return Plan(prefs.getInt("workers." + p.id, 8), prefs.getInt("block." + p.id, 512 * KIB))
@@ -83,7 +105,7 @@ class TransferActivity : Screen() {
             val id = intent.getStringExtra("profile")
             val p = id?.let { book.profile(it) }
             val job = TransferService.current
-            if (job != null) {
+            if (job?.request is Request) {
                 val r = job.request
                 selection = Selection(r.profileId, r.remote, r.size, r.plan, r.expected, r.folder)
             } else if (p != null) {
@@ -93,7 +115,7 @@ class TransferActivity : Screen() {
                     intent.getStringExtra("hash").orEmpty(), intent.getStringExtra("folder").orEmpty())
             }
         }
-        if (selection == null) finish()
+        if (selection == null && TransferService.current?.request !is PasteRequest) finish()
     }
     override fun onRetainNonConfigurationInstance(): Any? = selection
     override fun onStart() {
@@ -107,7 +129,7 @@ class TransferActivity : Screen() {
 
     override fun back() {
         val job = TransferService.current
-        if (job != null && !job.running && job.meter.view().phase != Phase.COMPLETE) {
+        if (job != null && !job.running && job.request is Request && job.view().phase != Phase.COMPLETE) {
             TransferService.dismiss()
             render()
         } else {
@@ -118,7 +140,7 @@ class TransferActivity : Screen() {
 
     internal fun confirmDiscard() {
         val record = pending ?: return
-        confirm("丢弃断点？", "仅删除本次下载的临时分片。远端和已完成的文件会保留。", "丢弃") {
+        confirm("丢弃断点？", "仅删除本次传输的临时分片。远端和已完成的文件会保留。", "丢弃") {
             if (TransferService.current?.running == true) return@confirm
             async({ store.discard(record) }) {
                 it.onSuccess { TransferService.dismiss(); finish() }.onFailure { toast(it.explain()) }
@@ -130,7 +152,7 @@ class TransferActivity : Screen() {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == 91) {
             if (canManage()) selection?.let { start(it, false) }
-            else toast("此版本的 Android 需要存储权限才能保存下载")
+            else toast("此版本的 Android 需要存储权限才能保存文件")
         }
     }
 
@@ -165,12 +187,7 @@ class TransferActivity : Screen() {
                 return@async
             }
             render()
-            if (!probe && Build.VERSION.SDK_INT >= 33 &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
-                !getPreferences(MODE_PRIVATE).getBoolean("asked", false)) {
-                getPreferences(MODE_PRIVATE).edit().putBoolean("asked", true).apply()
-                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 90)
-            }
+            if (!probe) askForNotices()
         }
     }
 
@@ -182,7 +199,7 @@ class TransferActivity : Screen() {
                 render()
                 return
             }
-            screen?.update(job.meter.view())
+            screen?.update(job.view())
             handler.postDelayed(this, 350)
         }
     }
@@ -201,14 +218,18 @@ class TransferActivity : Screen() {
             handler.post(poll)
             return
         }
+        if (job?.request is PasteRequest) {
+            display(resultPage(job), compact = !split)
+            return
+        }
         if (!loaded || job != null && seen !== job) {
             if (busy) return
             busy = true
             seen = job
-            if (job != null && job.meter.view().phase == Phase.TUNED) {
+            if (job != null && job.view().phase == Phase.TUNED) {
                 selection?.let {
-                    it.tested = job.meter.view()
-                    it.plan = job.meter.view().plan
+                    it.tested = job.view()
+                    it.plan = job.view().plan
                     History(this).remember(it.profile, it.plan)
                 }
             }

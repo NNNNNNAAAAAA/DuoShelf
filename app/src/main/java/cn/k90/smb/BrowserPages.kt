@@ -85,7 +85,7 @@ internal fun Screen.actions(title: String, build: Actions.() -> Unit) = Actions(
 
 internal fun MainActivity.title(place: Place) = when (place) {
     Place.Home -> "首页"
-    Place.Transfers -> "传输任务"
+    Place.Transfers -> "传输中心"
     Place.NetworkHome -> "远程连接"
     Place.Favorites -> "我的收藏"
     Place.Bin -> "回收站"

@@ -85,9 +85,10 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.START
         })
-        if (tab.rows.isNotEmpty()) put(label(tab.rows.size.toString() + " 项", 12, muted), top = 3)
+        if (tab.rows.isNotEmpty()) put(label(tab.rows.size.toString() + " 项" +
+            if (tv && (!tab.grid || tab.choosing)) "    → 文件操作" else "", 12, muted), top = 3)
     })
-    if (mountable && !tab.loading && tab.error.isBlank()) {
+    if (mountable && !tab.choosing && !tab.loading && tab.error.isBlank()) {
         val exists = book.mounts().any { it.profile == remote.id && it.share == remote.share && it.path == remote.path }
         head.put(link(if (exists) "卸载" else "挂载") { focus(); mountFolder(tab, remote) }, WRAP)
     }
@@ -104,10 +105,8 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             render()
         }, 42, 42, left = 6)
     } else {
-        head.put(link("全选") {
-            tab.selected.addAll(tab.rows.filter { it.item.name.contains(tab.query.trim(), true) }.mapNotNull { it.file })
-            render()
-        }, WRAP)
+        val all = tab.rows.isNotEmpty() && tab.rows.all { !it.item.name.contains(tab.query.trim(), true) || it in tab.selected }
+        head.put(link(if (all) "取消全选" else "全选") { focus(); selectAll(tab) }, WRAP)
         head.put(link("完成") { focus(); back() }, WRAP)
     }
     page.put(head, top = 10)
@@ -159,6 +158,8 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         if (root) put(link("手动填写共享名") { manualShare(tab, profile) }, WRAP)
     }
     val date = SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.ROOT)
+    val staged = workspace.clip?.takeIf { it.from(at) }
+    val marked = staged?.items?.mapTo(hashSetOf()) { it.item.name }.orEmpty()
     var shown = tab.rows.arranged(tab.order, tab.reverse, tab.query)
     val adapter = object : BaseAdapter() {
         override fun getCount() = shown.size
@@ -167,7 +168,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         override fun getViewTypeCount() = Category.entries.size + 3
         override fun getItemViewType(position: Int): Int {
             val row = getItem(position)
-            if (row.file != null && tab.selected.contains(row.file)) return 0
+            if (row in tab.selected) return 0
             if (row.item.folder) return 1
             val ext = row.item.name.substringAfterLast('.', "").lowercase()
             val n = Category.entries.indexOfFirst { it.extensions.contains(ext) }
@@ -219,7 +220,6 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                     put(thumbnail, 42, 42)
                     flex(text, 11)
                     if (type == 1) put(icon(Glyph.NEXT, muted), 17, 17, left = 6)
-                    else if (remote != null) put(icon(Glyph.DOWNLOAD, muted), 18, 18, left = 6)
                 }
                 if (type == 0) view.background = shape(mint, 14)
                 view
@@ -227,7 +227,10 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             if (data.file != null) (tile.getChildAt(0) as? PreviewIcon)?.bind(item, data.file, type == Category.VIDEO.ordinal + 3)
             val texts = tile.getChildAt(1) as LinearLayout
             (texts.getChildAt(0) as TextView).text = item.name
-            (texts.getChildAt(1) as TextView).text = when {
+            val pending = item.name in marked && !tab.choosing
+            tile.alpha = if (pending && staged?.move == true) 0.62f else 1f
+            val note = if (!pending) "" else if (staged?.move == true) "待移动   ·   " else "待复制   ·   "
+            (texts.getChildAt(1) as TextView).text = note + when {
                 root -> "共享文件夹"
                 item.folder -> "文件夹"
                 else -> formatSize(item.size)
@@ -246,6 +249,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         }
     })
     if (tv) {
+        bindRemoteKeys(grid, tab)
         grid.onFocusChangeListener = View.OnFocusChangeListener { _, hasFocus -> if (hasFocus) focus() }
         grid.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -255,7 +259,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         }
         if (focused && !tab.searching && shown.isNotEmpty()) {
             val position = tab.focusIndex.coerceIn(0, shown.lastIndex)
-            grid.post { if (grid.isAttachedToWindow && tab == workspace.current) {
+            grid.post { if (grid.isAttachedToWindow && tab == workspace.current && tvDrawer == null) {
                 grid.requestFocus()
                 grid.setSelection(position)
             } }
@@ -268,20 +272,20 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         val entry = shown[index]
         val item = entry.item
         when {
-            tab.choosing && entry.file != null -> {
-                if (!tab.selected.add(entry.file)) tab.selected.remove(entry.file)
+            tab.choosing -> {
+                if (!tab.selected.add(entry)) tab.selected.remove(entry)
                 render()
             }
             entry.trash != null -> entryOptions(tab, entry)
             item.folder -> openFolder(tab, entry)
-            remote != null && profile != null -> download(profile, Remote(profile.server, remote.share, child(remote.path, item.name)), item.size)
-            entry.file != null -> launchFile(tab, entry)
+            else -> launchFile(tab, entry)
         }
     }
     grid.setOnItemLongClickListener { _, _, index, _ ->
         focus()
         val entry = shown[index]
-        if (tab.choosing) grid.performItemClick(null, index, index.toLong())
+        if (tv) TvFileActions(this@directoryPage, tab, grid, entry, index).show()
+        else if (tab.choosing) grid.performItemClick(null, index, index.toLong())
         else entryOptions(tab, entry)
         true
     }
@@ -301,16 +305,33 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     page.put(empty, MATCH, 0, 1f, 10)
     if (tab.choosing) {
         page.put(row().apply {
-            flex(button("复制", false) { localClipboard(tab, false) })
-            flex(button("剪切", false) { localClipboard(tab, true) }, 7)
-            flex(button("移走", false, true) { trashSelected(tab) }, 7)
+            flex(button("复制", false) { copySelection(tab, false) })
+            flex(button("剪切", false) { copySelection(tab, true) }, 7)
+            if (remote == null) flex(button("移走", false, true) { trashSelected(tab) }, 7)
         }, top = 9)
-    } else if (local != null && (workspace.cut != null || workspace.download != null)) {
-        page.put(row().apply {
-            val name = if (workspace.download != null) "下载到此处" else "粘贴 " + workspace.cut!!.files.size + " 项"
-            flex(button(name) { focus(); paste(tab, local.folder) })
-            put(link("取消") { workspace.cut = null; workspace.download = null; render() }, WRAP, left = 7)
-        }, top = 9)
+    } else if (at.canPaste()) {
+        workspace.pasteBar(tab)?.let { clip ->
+            val same = clip.from(at)
+            page.put(row().apply {
+                background = shape(mint, 16)
+                pad(10, 7)
+                flex(column().apply {
+                    put(label(clip.verb + " · " + clip.name, 14, accent, true).apply { singleLineEnd() })
+                    put(label(if (same) "请选择目标目录" else "来自 " + clip.source.label, 12, muted).apply { singleLineEnd() }, top = 2)
+                })
+                val target = if (same) button("选位置", false) { focus(); chooseDestination(tab) }
+                    else button("粘贴 " + clip.items.size + " 项") { focus(); paste(tab) }
+                put(target, WRAP, left = 6)
+                if (tv && shown.isEmpty() && !tab.searching && !tab.loading) {
+                    bindRemoteKeys(grid, tab, target)
+                    if (focused) target.post {
+                        if (target.isAttachedToWindow && tab == workspace.current && tvDrawer == null)
+                            target.requestFocus()
+                    }
+                }
+                put(iconButton(Glyph.CLOSE, "取消粘贴") { workspace.clip = null; render() }, 40, 42, left = 4)
+            }, top = 9)
+        }
     }
     page
 }

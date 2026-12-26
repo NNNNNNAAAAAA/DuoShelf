@@ -95,17 +95,39 @@ class ManagerTest {
     @Test fun clipboardSharedWithoutSharingNavigation() {
         val left = Workspace()
         val right = Workspace()
-        val source = LocalClip(listOf(File("one")),false)
-        left.cut = source
+        val source = FileClip(Storage(), listOf(Picked("/one", Item("one",false,4,0))),false)
+        left.clip = source
         try {
-            assertSame(source,right.cut)
+            assertSame(source,right.clip)
             right.newTab(Place.Favorites)
             assertEquals(1,left.tabs.size)
-            val pick = RemoteClip("id", Remote(Server("nas"),"share","data.bin"),512)
-            right.download = pick
-            assertNull(left.cut)
-            assertSame(pick,left.download)
-        } finally { left.cut = null; right.download = null }
+            val pick = FileClip(Storage(Profile("id","test",Server("nas"),"user"), "share"),
+                listOf(Picked("/data.bin",Item("data.bin",false,512,0))),true)
+            right.clip = pick
+            assertTrue(left.clip!!.move)
+            assertSame(pick,left.clip)
+        } finally { left.clip = null }
+    }
+
+    @Test fun pasteGoesToReceivingPaneAndNeverDuplicatesActionOnSource() {
+        val ws = Workspace()
+        val remote = ws.current
+        remote.enter(Place.Share("nas","shared","photos"))
+        val local = ws.newTab(Place.Device(File("target")))
+        ws.dual()
+        val item = Item("img",false,123,0)
+        val profile = Profile("nas","home",Server("nas"),"test")
+        try {
+            ws.clip = FileClip(Storage(profile,"shared"),listOf(Picked("/photos/img",item)),false)
+            assertNull(ws.pasteBar(remote))
+            assertSame(ws.clip,ws.pasteBar(local))
+            ws.clip = FileClip(Storage(),listOf(Picked(joinPath((local.at as Place.Device).folder.portablePath,"img"),item)),true)
+            assertNull(ws.pasteBar(local))
+            assertSame(ws.clip,ws.pasteBar(remote))
+            remote.enter(Place.Share("nas","",""))
+            assertNull(ws.pasteBar(remote))
+            assertSame(ws.clip,ws.pasteBar(local))
+        } finally { ws.clip = null }
     }
 
     @Test fun keepsWindowsAcrossRecreationButNotSelectionOrDirectoryData() {
@@ -118,7 +140,7 @@ class ManagerTest {
         tab.order = Order.EXT
         tab.grid = true
         tab.rows = listOf(Entry(Item("not retained",false,0,0)))
-        tab.selected.add(File("/private"))
+        tab.selected.add(Entry(Item("private", false, 1, 0), File("/private")))
         ws.newTab(Place.Kind(Category.AUDIO))
         ws.dual()
         val bytes = WorkspaceState.save(ws)!!

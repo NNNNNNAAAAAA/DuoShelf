@@ -19,6 +19,11 @@ class Fixture : SMBServer {
         share.AccessRequested += (s,e) => e.Allow = e.RequestedAccess == System.IO.FileAccess.Read;
         var list = new SMBShareCollection();
         list.Add(share);
+        if (args.Length == 3 && args[2] == "scratch") {
+            var scratch = new FileSystemShare("scratch", new Scratch());
+            scratch.AccessRequested += (s,e) => e.Allow = true;
+            list.Add(scratch);
+        }
         var server = new Fixture(list, new GSSProvider(provider));
         if (Environment.GetEnvironmentVariable("DUOSHELF_FIXTURE_LOG") == "1") {
             server.LogEntryAdded += (s,e) => {

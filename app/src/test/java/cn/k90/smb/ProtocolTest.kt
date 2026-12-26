@@ -60,7 +60,7 @@ class ProtocolTest {
                 Login(server, "fixture", "", key.toCharArray(), pin).use { login ->
                     val dir = Network.list(login, kind.name, "").items.single()
                     assertEquals("样本", dir.name)
-                    val item = Network.list(login, kind.name, dir.name).items.single()
+                    val item = Network.list(login, kind.name, dir.name).items.single { it.name == "read + 01.bin" }
                     assertEquals("read + 01.bin", item.name)
                     val remote = Remote(server, kind.name, child(dir.name, item.name))
                     Network.open(login, remote).use { input ->
@@ -74,6 +74,8 @@ class ProtocolTest {
                         assertEquals(sample, input.fingerprint(stamp.size, Control()))
                         println("$kind $sample bytes=" + stamp.size)
                     }
+                    TransferChecks.exercise(login,File("../.local"),kind.name)
+                    println("$kind bidirectional file and directory operations OK")
                 }
             }
         } finally {

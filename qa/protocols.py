@@ -3,17 +3,17 @@ import base64
 import datetime
 import hashlib
 import http.server
-import io
+import ipaddress
+import os
 import logging
 import socket
 import ssl
-import stat
 import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urlsplit
 
 import paramiko
 from cryptography import x509
@@ -34,9 +34,13 @@ data = bytes(range(251)) * 9667 + b"duoshelf-tail"
 servers = []
 tmp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / ".local")
 directory = Path(tmp.name)
-content = directory / "data"
-(content / root).mkdir(parents=True)
-(content / root / leaf).write_bytes(data)
+def samples(kind):
+    dest = directory / kind
+    (dest / root).mkdir(parents=True)
+    (dest / root / leaf).write_bytes(data)
+    return dest
+
+content = samples("sftp")
 server_key = paramiko.RSAKey.generate(2048)
 
 def thread(fn):
@@ -50,7 +54,7 @@ def cert():
         .public_key(key.public_key()).serial_number(x509.random_serial_number())
         .not_valid_before(now - datetime.timedelta(minutes=1))
         .not_valid_after(now + datetime.timedelta(hours=1))
-        .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), False)
+        .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("10.0.2.2"))]), False)
         .sign(key, hashes.SHA256()))
     path = directory / "loopback.pem"
     path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM) +
@@ -71,37 +75,71 @@ class Ssh(paramiko.ServerInterface):
     def check_channel_request(self, kind, chanid):
         return paramiko.OPEN_SUCCEEDED if kind == "session" else paramiko.OPEN_FAILED_ADMINISTRATIVELY_PROHIBITED
 
-def attr(name, folder):
-    item = paramiko.SFTPAttributes()
-    item.filename = name
-    item.st_mode = stat.S_IFDIR | 0o555 if folder else stat.S_IFREG | 0o444
-    item.st_size = 0 if folder else len(data)
-    item.st_mtime = item.st_atime = 1700000000
-    return item
+def fixture_path(path, base=content):
+    if not path.startswith("/") or "\\" in path or ":" in path:
+        raise PermissionError("Invalid fixture path")
+    target = (base / path.lstrip("/")).resolve()
+    if not target.is_relative_to(base) or target.is_reserved():
+        raise PermissionError("Outside test root")
+    return target
 
-class ReadOnlySftp(paramiko.SFTPServerInterface):
+def sftp_result(fn):
+    def call(self, *args):
+        try:
+            return fn(self, *args)
+        except OSError as err:
+            return paramiko.SFTPServer.convert_errno(err.errno or 13)
+    return call
+
+class ScratchSftp(paramiko.SFTPServerInterface):
+    @sftp_result
     def list_folder(self, path):
-        if path == "/": return [attr(root, True)]
-        if path.rstrip("/") == "/" + root: return [attr(leaf, False)]
-        return paramiko.SFTP_NO_SUCH_FILE
+        return [paramiko.SFTPAttributes.from_stat(f.stat(), f.name) for f in fixture_path(path).iterdir()]
 
+    @sftp_result
     def stat(self, path):
-        if path == "/": return attr("", True)
-        if path == "/" + root: return attr(root, True)
-        if path == "/" + root + "/" + leaf: return attr(leaf, False)
-        return paramiko.SFTP_NO_SUCH_FILE
+        f = fixture_path(path)
+        return paramiko.SFTPAttributes.from_stat(f.stat(), f.name)
 
     lstat = stat
+
+    @sftp_result
     def open(self, path, flags, attr):
-        if path != "/" + root + "/" + leaf: return paramiko.SFTP_NO_SUCH_FILE
-        handle = paramiko.SFTPHandle()
-        handle.readfile = io.BytesIO(data)
+        handle = paramiko.SFTPHandle(flags)
+        f = fixture_path(path)
+        if flags & (os.O_WRONLY | os.O_RDWR):
+            handle.writefile = f.open("xb")
+        else:
+            handle.readfile = f.open("rb")
         return handle
+
+    @sftp_result
+    def mkdir(self, path, attr):
+        fixture_path(path).mkdir()
+        return paramiko.SFTP_OK
+
+    @sftp_result
+    def rename(self, old, new):
+        dst = fixture_path(new)
+        if dst.exists():
+            return paramiko.SFTP_FAILURE
+        fixture_path(old).rename(dst)
+        return paramiko.SFTP_OK
+
+    @sftp_result
+    def remove(self, path):
+        fixture_path(path).unlink()
+        return paramiko.SFTP_OK
+
+    @sftp_result
+    def rmdir(self, path):
+        fixture_path(path).rmdir()
+        return paramiko.SFTP_OK
 
 def handle_ssh(sock):
     transport = paramiko.Transport(sock)
     transport.add_server_key(server_key)
-    transport.set_subsystem_handler("sftp", paramiko.SFTPServer, ReadOnlySftp)
+    transport.set_subsystem_handler("sftp", paramiko.SFTPServer, ScratchSftp)
     try:
         transport.start_server(server=Ssh())
         channel = transport.accept(15)
@@ -124,10 +162,19 @@ def serve_ssh():
 def serve_ftp(encrypted):
     class Handler(TLS_FTPHandler if encrypted else FTPHandler):
         pass
-    if len(sys.argv) > 1:
+    if sys.argv[1:] == ["--emulator"]:
+        # Keep individual writes small on the emulator's NAT path. This is a
+        # correctness fixture, not a throughput test. ADB and host runs are unpaced.
+        class Paced(Handler.dtp_handler):
+            ac_out_buffer_size = 8192
+            def send(self, data):
+                time.sleep(0.001)
+                return super().send(data)
+        Handler.dtp_handler = Paced
+    elif len(sys.argv) > 1:
         Handler.passive_ports = [int(p) for p in sys.argv[1:]]
     Handler.authorizer = DummyAuthorizer()
-    Handler.authorizer.add_user("fixture", secret, str(content), perm="elr")
+    Handler.authorizer.add_user("fixture", secret, str(samples("ftps" if encrypted else "ftp")), perm="elradfmw")
     if encrypted:
         Handler.certfile = tls
         Handler.tls_control_required = Handler.tls_data_required = True
@@ -137,28 +184,46 @@ def serve_ftp(encrypted):
     return s.socket.getsockname()[1]
 
 class Dav(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
     def log_message(self, fmt, *args): pass
+    def handle_one_request(self):
+        try: super().handle_one_request()
+        except (ConnectionResetError, BrokenPipeError): self.close_connection = True
     def allow(self):
         token = base64.b64encode(("fixture:" + secret).encode()).decode()
         if self.headers.get("Authorization") == "Basic " + token: return True
         self.send_error(401)
         return False
 
+    def target(self):
+        return fixture_path(unquote(urlsplit(self.path).path), self.server.share)
+
+    def status(self, code):
+        self.send_response(code)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def tag(self, path):
+        return '"' + hashlib.sha256(path.read_bytes()).hexdigest() + '"'
+
     def do_PROPFIND(self):
         if not self.allow(): return
-        path = unquote(self.path).rstrip("/")
+        self.rfile.read(int(self.headers.get('Content-Length', '0')))
+        path = self.target()
+        if not path.exists(): return self.send_error(404)
         items = [path]
-        if self.headers.get("Depth") == "1":
-            if path == "": items.append("/" + root)
-            elif path == "/" + root: items.append(path + "/" + leaf)
+        if self.headers.get("Depth") == "1" and path.is_dir():
+            items += list(path.iterdir())
         xml = '<D:multistatus xmlns:D="DAV:">'
-        for name in items:
-            folder = not name.endswith(leaf)
-            href = quote(name) + ("/" if folder else "")
+        for item in items:
+            folder = item.is_dir()
+            href = "/" if item == self.server.share else "/" + quote(item.relative_to(self.server.share).as_posix()) + ("/" if folder else "")
             xml += '<D:response><D:href>' + href + '</D:href><D:propstat><D:prop>'
             xml += '<D:resourcetype>' + ('<D:collection/>' if folder else '') + '</D:resourcetype>'
-            xml += '<D:getcontentlength>' + str(len(data)) + '</D:getcontentlength>'
-            xml += '<D:getetag>"v1"</D:getetag></D:prop></D:propstat></D:response>'
+            if not folder:
+                xml += '<D:getcontentlength>' + str(item.stat().st_size) + '</D:getcontentlength>'
+                xml += '<D:getetag>' + self.tag(item) + '</D:getetag>'
+            xml += '</D:prop></D:propstat></D:response>'
         encoded = (xml + "</D:multistatus>").encode()
         self.send_response(207)
         self.send_header("Content-Length", str(len(encoded)))
@@ -167,19 +232,56 @@ class Dav(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         if not self.allow(): return
-        if unquote(self.path) != "/" + root + "/" + leaf:
-            self.send_error(404)
-            return
+        path = self.target()
+        if not path.is_file(): return self.send_error(404)
+        if self.headers.get("If-Match") not in (None, self.tag(path)): return self.send_error(412)
+        payload = path.read_bytes()
         offset = int(self.headers.get("Range", "bytes=0-")[6:-1])
         self.send_response(206 if offset else 200)
-        if offset: self.send_header("Content-Range", "bytes %d-%d/%d" % (offset,len(data)-1,len(data)))
-        self.send_header("Content-Length", str(len(data) - offset))
+        if offset: self.send_header("Content-Range", "bytes %d-%d/%d" % (offset,len(payload)-1,len(payload)))
+        self.send_header("Content-Length", str(len(payload) - offset))
         self.end_headers()
-        try: self.wfile.write(data[offset:])
+        try: self.wfile.write(payload[offset:])
         except (BrokenPipeError, OSError): pass
+
+    def do_PUT(self):
+        if not self.allow(): return
+        path = self.target()
+        if path.exists() or self.headers.get("If-None-Match") != "*": return self.send_error(412)
+        size = int(self.headers.get("Content-Length", "-1"))
+        if size < 0 or size > 32*1024*1024: return self.send_error(413)
+        payload = self.rfile.read(size)
+        if len(payload) != size: return self.send_error(400)
+        with path.open("xb") as f: f.write(payload)
+        self.status(201)
+
+    def do_MKCOL(self):
+        if not self.allow(): return
+        path = self.target()
+        if path.exists(): return self.send_error(405)
+        path.mkdir()
+        self.status(201)
+
+    def do_MOVE(self):
+        if not self.allow(): return
+        dest = urlsplit(self.headers["Destination"])
+        if dest.netloc != self.headers["Host"]: return self.send_error(403)
+        target = fixture_path(unquote(dest.path), self.server.share)
+        if self.headers.get("Overwrite") != "F" or target.exists(): return self.send_error(412)
+        self.target().rename(target)
+        self.status(201)
+
+    def do_DELETE(self):
+        if not self.allow(): return
+        path = self.target()
+        if path.is_dir(): return self.send_error(403)
+        if self.headers.get("If-Match") != self.tag(path): return self.send_error(412)
+        path.unlink()
+        self.status(204)
 
 def serve_dav(encrypted):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Dav)
+    server.share = samples("davs" if encrypted else "dav")
     if encrypted:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(tls)

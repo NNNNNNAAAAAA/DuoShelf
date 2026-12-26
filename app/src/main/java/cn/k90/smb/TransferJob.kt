@@ -1,25 +1,45 @@
 package cn.k90.smb
 
-data class Request(
+internal data class Request(
     val login: Login,
     val remote: Remote,
     val size: Long,
-    val plan: Plan,
+    override val plan: Plan,
     val expected: String = "",
-    val benchmark: Boolean = false,
+    override val benchmark: Boolean = false,
     val profileId: String = "",
-    val folder: String = ""
-)
+    override val folder: String = ""
+) : TransferRequest {
+    override val name get() = remote.name
+    override val route get() = remote.server.protocol.title + " → 本机"
+    override fun uses(id: String) = profileId == id
+    override fun close() = login.close()
+}
 
-class TransferJob(val request: Request) {
+internal class TransferJob(val request: TransferRequest) {
     val control = Control()
     val meter = Meter(request.plan)
     @Volatile var running = true
         private set
     private var record: Record? = null
 
+    fun view(): Progress {
+        val progress = meter.view()
+        return if (!running || !control.holding || progress.phase.terminal) progress else
+            progress.copy(phase = Phase.HOLDING, rate = 0.0, info = "本次传输已暂停，继续时需要保持连接")
+    }
+
+    fun pause() {
+        if (request is PasteRequest) control.toggleHold() else control.stop(Stop.PAUSE)
+    }
+
     fun run(store: DownloadStore) {
         try {
+            if (request is PasteRequest) {
+                request.run(control, meter)
+                return
+            }
+            check(request is Request)
             withRetries(control, { attempt, seconds ->
                 meter.begin(Progress(Phase.RETRYING, request.size, record?.completed() ?: 0,
                     plan = request.plan, retries = attempt, info = "$seconds 秒后重新连接 · 第 $attempt / 3 次"))
@@ -27,7 +47,7 @@ class TransferJob(val request: Request) {
                 meter.begin(Progress(total = request.size, plan = request.plan, retries = attempt))
                 Sources { Network.open(request.login, request.remote) }.use { sources ->
                     if (request.benchmark) probe(sources, attempt)
-                    else download(store, sources, attempt)
+                    else download(request, store, sources, attempt)
                 }
             }
         } catch (e: Throwable) {
@@ -48,13 +68,13 @@ class TransferJob(val request: Request) {
                         done = persisted.completed(), info = "断点已保存，可重新选择并发和分块")
                 }
                 stopped == Stop.PAUSE -> current.copy(phase = Phase.PAUSED, info = "尚未写入文件，可重新开始")
-                else -> current.copy(phase = Phase.FAILED, total = request.size, done = pending?.completed() ?: 0,
+                else -> current.copy(phase = Phase.FAILED, total = (request as? Request)?.size ?: 0, done = pending?.completed() ?: 0,
                     info = e.explain())
             }
             meter.begin(final.copy(rate = 0.0))
             if (e is VirtualMachineError) throw e
         } finally {
-            request.login.close()
+            request.close()
             running = false
         }
     }
@@ -78,13 +98,13 @@ class TransferJob(val request: Request) {
             connections = minOf(pick.plan.workers, handles.size)))
     }
 
-    private fun download(store: DownloadStore, sources: Sources, attempt: Int) {
+    private fun download(request: Request, store: DownloadStore, sources: Sources, attempt: Int) {
         val primary = sources.obtain(1, control).first()
         val stamp = primary.stamp()
         val persisted = store.load()
         if (stamp.size != request.size) throw SourceChanged()
         if (persisted != null && persisted.remote != request.remote)
-            throw LocalFailure("请先处理另一个未完成的下载")
+            throw LocalFailure("请先处理另一个未完成的传输")
         if (persisted != null) primary.confirm(persisted, control)
         val handles = sources.obtain(minOf(request.plan.workers, partCount(stamp.size).coerceAtLeast(1)), control)
         val max = handles.minOf { it.maxRead }
@@ -95,7 +115,7 @@ class TransferJob(val request: Request) {
             control.check()
             store.create(request.remote, stamp, sample, request.plan, request.expected, request.folder, request.profileId)
         } else {
-            if (persisted.localFolder() != request.folder) throw LocalFailure("请从传输任务按原目录继续下载")
+            if (persisted.localFolder() != request.folder) throw LocalFailure("请从传输中心按原目录续传")
             if (persisted.expected.isNotEmpty() && persisted.expected != request.expected)
                 throw LocalFailure("已指定的 SHA-256 不可在续传时更改，请按原摘要继续或丢弃断点")
             persisted.copy(plan = request.plan, expected = request.expected, profileId = request.profileId)

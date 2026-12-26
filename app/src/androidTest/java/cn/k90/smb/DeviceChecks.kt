@@ -100,17 +100,20 @@ class DeviceChecks : Instrumentation() {
                 return
             }
             if (args.getString("mode") == "protocols") {
-                AndroidProtocols(::note).test(args)
+                AndroidProtocols(::note).test(args,targetContext.cacheDir)
                 result.putString("stream", "\nDUOSHELF_QA_PASS\n")
                 targetContext.stopService(android.content.Intent(targetContext, VerificationService::class.java))
                 finish(Activity.RESULT_OK, result)
                 return
             }
-            val server = Server("127.0.0.1", args.getString("port")!!.toInt())
+            val emulator = args.getString("emulatorLoopback") == "true"
+            if (emulator) check(android.os.Build.HARDWARE in setOf("ranchu","goldfish"))
+            val server = Server(if (emulator) "10.0.2.2" else "127.0.0.1", args.getString("port")!!.toInt())
             val secret = args.getString("token")!!.toCharArray()
             args.remove("token")
             Login(server, "fixture", "", secret).use { login ->
                 when (args.getString("mode")) {
+                    "paste" -> PasteFlowChecks(this, ::note).run(login)
                     "ui", "tv" -> LayoutChecks(this, ::note).test(login, args.getString("mode") == "tv")
                     "large" -> {
                         recoverFixtures(targetContext)
@@ -137,6 +140,8 @@ class DeviceChecks : Instrumentation() {
                 it.javaClass.name + " " + it.message.orEmpty().take(520) + "\n" +
                     it.stackTrace.take(7).joinToString("\n")
             }
+            if (args.getString("mode") == "paste") java.io.File(targetContext.filesDir,"paste-report.txt")
+                .writeText(summary.joinToString("\n") + "\n" + errors)
             result.putString("stream", "\nDUOSHELF_QA_FAILED\n$errors\n")
             targetContext.stopService(android.content.Intent(targetContext, VerificationService::class.java))
             finish(Activity.RESULT_CANCELED, result)
@@ -211,6 +216,8 @@ class DeviceChecks : Instrumentation() {
             }
             note("SMB offset 4294967296 + 11003 passed, read ceiling=" + reader.maxRead)
         }
+        TransferChecks.exercise(login,targetContext.cacheDir,"scratch")
+        note("SMB upload, directory, collision, verified move and SHA-256 passed")
         checkMount(login)
         val owned = mutableListOf<Uri>()
         try {

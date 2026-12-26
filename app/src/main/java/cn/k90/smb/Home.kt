@@ -131,7 +131,7 @@ internal fun MainActivity.homePage(tab: Tab): View = with(ui) {
     })
     val record = workspace.pending
     if (record != null && TransferService.current?.running != true) {
-        remote.put(actionRow(Glyph.CLOCK, "继续下载", record.remote.name, orange) { resume(record, tab) }
+        remote.put(actionRow(Glyph.CLOCK, "继续传输", record.remote.name, orange) { resume(record, tab) }
             .apply { background = ripple(card, 18) }, top = 12)
     }
     remote.put(row().apply {
@@ -143,7 +143,7 @@ internal fun MainActivity.homePage(tab: Tab): View = with(ui) {
             put(icon(Glyph.SPLIT), 21, 21)
             flex(label("遥控器操作", 15, ink, true), 9)
         })
-        put(label("方向键移动，确认键打开。长按确认或按菜单键查看文件操作，返回键回到上一级。", 13, muted), top = 9)
+        put(label("文件列表按右键打开操作栏，上下选择，确认执行。左键返回原来位置，菜单键也能打开操作栏。", 13, muted), top = 9)
         put(button("打开窗口管理", false) { showWindows() }, top = 12)
     }, top = 13)
     root.gap(12)
@@ -166,7 +166,7 @@ internal fun MainActivity.preferences() = actions("文件管理设置") {
         if (preview) LocalPreview.clear()
         render()
     }
-    option(Glyph.DRIVE, "本机文件权限", if (canManage()) "已允许管理本机文件" else if (android.os.Build.VERSION.SDK_INT < 29) "管理文件与下载需要授权" else "只下载到 Download 无需额外权限") {
+    option(Glyph.DRIVE, "本机文件权限", if (canManage()) "已允许管理本机文件" else if (android.os.Build.VERSION.SDK_INT < 29) "管理和保存文件需要授权" else "单文件复制到 Download 免授权") {
         if (!canManage()) requestStorage(Place.Device(primaryRoot))
         else startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
             android.net.Uri.parse("package:$packageName")))
@@ -175,9 +175,9 @@ internal fun MainActivity.preferences() = actions("文件管理设置") {
     option(Glyph.TABS, "多窗口与双栏") { showWindows() }
     val current = packageManager.getPackageInfo(packageName,0).versionName.orEmpty()
     option(Glyph.DOWNLOAD, "版本与更新", "当前 " + current + "   ·   GitHub Releases") { UpdateActivity.open(this@preferences) }
-    option(Glyph.INFO, "关于双栖文件", "远端只读   ·   本机管理") {
+    option(Glyph.INFO, "关于双栖文件", "本机和远端   ·   双向传输") {
         android.app.AlertDialog.Builder(this@preferences).setTitle("双栖文件")
-            .setMessage("支持 SMB 2 / 3、SFTP、FTP、FTPS 和 WebDAV。\n\n长按文件选择多个项目。窗口按钮可创建标签或开启双栏，在文件列表按遥控器菜单键可查看文件操作。\n\nSMB 挂载使用 Android 文档接口，支持按需读取。未选择保存的密码仅保留在进程内。")
+            .setMessage("支持 SMB 2 / 3、SFTP、FTP、FTPS 和 WebDAV。\n\n长按文件或目录可复制、剪切和多选。打开本机或远端目标目录后粘贴。窗口按钮可创建标签或开启双栏，电视列表按右键可直接操作，左键回到原行。\n\nSMB 挂载使用 Android 文档接口，支持按需读取。未选择保存的密码仅保留在进程内。")
             .setPositiveButton("知道了", null).show()
     }
 }
@@ -186,21 +186,26 @@ internal fun MainActivity.tasksPage(tab: Tab): View = with(ui) {
     val root = page()
     val history = History(this@tasksPage)
     val entries = history.entries()
-    root.put(header(tab, "传输任务", true))
+    root.put(header(tab, "传输中心", true))
     val job = TransferService.current
     val record = workspace.pending
-    if (job != null) root.put(actionRow(Glyph.DOWNLOAD, job.meter.view().phase.title, job.request.remote.name) {
-        TransferActivity.launch(this@tasksPage)
-    }.apply { background = ripple(card, 16) }, top = 14)
+    if (job != null && job.view().phase != Phase.COMPLETE) {
+        val p = job.view()
+        root.put(actionRow(Glyph.TASKS, p.phase.title + " · " + job.request.name,
+            job.request.route + if (p.phase.terminal) "   ·   " + p.info else "   ·   查看详情",
+            if (p.phase == Phase.FAILED || p.phase == Phase.RETAINED) orange else accent) {
+            TransferActivity.launch(this@tasksPage)
+        }.apply { background = ripple(card, 16) }, top = 14)
+    }
     if (record != null && job?.running != true) {
         root.put(panel().apply {
             put(badge("等待续传"), WRAP)
             put(label(record.remote.name, 16, ink, true), top = 13)
             put(label(formatSize(record.completed()) + " / " + formatSize(record.stamp.size), 14, muted), top = 9)
             put(row().apply {
-                flex(button("继续下载") { resume(record, tab) })
+                flex(button("继续传输") { resume(record, tab) })
                 flex(button("丢弃断点", false, true) {
-                    confirm("丢弃断点？", "仅移除本次未完成的下载文件。", "丢弃") {
+                    confirm("丢弃断点？", "仅移除本次未完成的临时文件。", "丢弃") {
                         if (TransferService.current?.running != true) async({ store.discard(record) }) {
                             it.onFailure { error -> toast(error.explain()) }.onSuccess { TransferService.dismiss(); readPending() }
                         }
@@ -215,31 +220,50 @@ internal fun MainActivity.tasksPage(tab: Tab): View = with(ui) {
         }
     }, top = 14)
     root.put(section("已完成", if (entries.isEmpty()) null else "清空记录") {
-        confirm("清空记录？", "下载的文件将保留。", "清空") { history.clear(); render() }
+        confirm("清空记录？", "源文件和目标文件都会保留。", "清空") { history.clear(); render() }
     }, top = 14)
     if (entries.isEmpty()) root.put(panel().apply {
         gravity = Gravity.CENTER
-        put(token(Glyph.DOWNLOAD), 50, 50)
-        put(label("还没有下载记录", 16, ink, true), WRAP, top = 12)
-        put(label("从远程连接中选择文件即可下载", 13, muted), WRAP, top = 7)
-        put(button("浏览远程文件", false) { go(tab, Place.NetworkHome) }, top = 18)
+        put(token(Glyph.TASKS), 50, 50)
+        put(label("还没有完成的传输", 16, ink, true), WRAP, top = 12)
+        put(label("长按复制或剪切，在本机或远端目录粘贴", 13, muted), WRAP, top = 7)
+        put(row().apply {
+            flex(button("本机文件", false) { go(tab, Place.Device(primaryRoot)) })
+            flex(button("远程连接", false) { go(tab, Place.NetworkHome) }, 8)
+        }, top = 18)
     })
     else root.put(column().apply {
         background = shape(card, 18)
         pad(4)
         for (row in entries) {
-            put(actionRow(Glyph.CHECK, row.getString("name"),
-                formatSize(row.getLong("size")) + "   ·   " + speed(row.getDouble("rate")) + " MB/s   ·   " +
-                    row.getString("protocol")) {
-                val hash = row.getString("hash")
-                val folder = row.optString("folder").ifEmpty { File(primaryRoot, "Download").path }
-                android.app.AlertDialog.Builder(ctx).setTitle(row.getString("name"))
-                    .setMessage(folder + "\n" + row.optString("plan") + "\n\nSHA-256\n" + hash)
-                    .setPositiveButton("打开目录") { _, _ -> go(tab, Place.Device(File(folder))) }
-                    .setNeutralButton("复制摘要") { _, _ ->
-                        getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
-                            android.content.ClipData.newPlainText("SHA-256", hash))
-                    }.setNegativeButton("关闭", null).show()
+            val operation = row.optString("operation", "复制")
+            val route = row.getString("protocol")
+            val size = row.getLong("size")
+            val caption = operation + "   ·   " + route + if (size == 0L && operation == "移动") "" else "   ·   " + formatSize(size)
+            val rate = row.getDouble("rate")
+            put(actionRow(if (operation.contains("核对")) Glyph.INFO else Glyph.CHECK, row.getString("name"), caption) {
+                val hash = row.optString("hash")
+                val profile = row.optString("profile")
+                val folder = row.optString("folder")
+                val local = File(folder.ifEmpty { File(primaryRoot, "Download").path })
+                val dest = row.optString("destination", local.path)
+                val details = listOf(
+                    caption, "保存到  " + dest,
+                    row.optString("plan") + if (rate > 0) "   ·   " + speed(rate) + " MB/s" else "",
+                    row.optString("note"),
+                    if (hash.isNotEmpty()) "SHA-256\n" + hash else ""
+                ).filter { it.isNotBlank() }.joinToString("\n\n")
+                val dialog = android.app.AlertDialog.Builder(ctx).setTitle(row.getString("name"))
+                    .setMessage(details)
+                    .setPositiveButton("打开目录") { _, _ ->
+                        if (profile.isEmpty()) go(tab, Place.Device(local))
+                        else go(tab, Place.Share(profile, row.getString("share"), folder.removePrefix("/").replace('/', '\\')))
+                    }.setNegativeButton("关闭", null)
+                if (hash.isNotEmpty()) dialog.setNeutralButton("复制摘要") { _, _ ->
+                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(
+                        android.content.ClipData.newPlainText("SHA-256", hash))
+                }
+                dialog.show()
             })
         }
     })
@@ -250,7 +274,7 @@ internal fun MainActivity.resume(record: Record, tab: Tab) {
     val candidates = book.profiles().filter { it.server == record.remote.server }
     val p = candidates.firstOrNull { it.id == record.profileId } ?: candidates.singleOrNull()
     if (p == null && candidates.size > 1) {
-        actions("选择原下载账户") {
+        actions("选择原连接账户") {
             for (account in candidates) option(Glyph.SERVER, account.name, account.user) {
                 resume(record.copy(profileId = account.id), tab)
             }

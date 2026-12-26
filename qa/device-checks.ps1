@@ -1,5 +1,5 @@
 param([switch]$Install,[ValidateSet(2,3)][int]$Dialect=3,
-    [ValidateSet('engine','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
+    [ValidateSet('engine','paste','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSigner)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\target.ps1"
@@ -60,7 +60,7 @@ $port = Get-Random -Minimum 30000 -Maximum 48000
 $token = [Guid]::NewGuid().ToString('N')
 $info = [System.Diagnostics.ProcessStartInfo]::new()
 $info.FileName = (Resolve-Path .local\fixture\Fixture.exe).Path
-$info.Arguments = "$port $Dialect"
+$info.Arguments = "$port $Dialect scratch"
 $info.UseShellExecute = $false
 $info.CreateNoWindow = $true
 $info.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
@@ -73,9 +73,16 @@ try {
     $process.StandardInput.Flush()
     if ($process.StandardOutput.ReadLine() -ne 'READY') {throw 'Failed to start loopback fixture'}
     $devicePort = $port
-    Invoke-CheckedAdb reverse --no-rebind "tcp:$devicePort" "tcp:$port"
-    $forward = $true
-    $log = & $adb -s $serial shell am instrument -w -e port $devicePort -e token $token -e mode $Mode cn.k90.smb.qa.test/cn.k90.smb.DeviceChecks
+    $extra = @()
+    if ($Mode -in 'ui','tv','paste','large','destination' -and $serial -match '^emulator-[0-9]+$' -and
+        (Invoke-CheckedAdb shell getprop ro.kernel.qemu | Out-String).Trim() -eq '1') {
+        # The Android emulator exposes the host's loopback at 10.0.2.2.
+        $extra = @('-e','emulatorLoopback','true')
+    } else {
+        Invoke-CheckedAdb reverse --no-rebind "tcp:$devicePort" "tcp:$port"
+        $forward = $true
+    }
+    $log = & $adb -s $serial shell am instrument -w -e port $devicePort -e token $token -e mode $Mode @extra cn.k90.smb.qa.test/cn.k90.smb.DeviceChecks
     $log | ForEach-Object {$_.Replace($token,'[temporary test token]')}
     if ($LASTEXITCODE -or (($log -join ' ') -notmatch 'DUOSHELF_QA_PASS')) {throw 'Device test failed'}
 } finally {

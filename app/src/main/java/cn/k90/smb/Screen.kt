@@ -26,9 +26,9 @@ abstract class Screen : Activity() {
     internal val book by lazy { Connections(this) }
     internal val handler = Handler(Looper.getMainLooper())
     internal val frame by lazy { FrameLayout(this) }
-    internal val tv get() = (applicationContext as? PrivateStorage)?.television == true ||
-        resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION ||
-        packageManager.hasSystemFeature("android.software.leanback")
+    internal val tv get() = (applicationContext as? PrivateStorage)?.takeIf { it.privateVolume != null }?.television
+        ?: (resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature("android.software.leanback"))
     internal val wide get() = resources.configuration.let {
         it.screenWidthDp >= 720 || (it.screenWidthDp >= 620 && (tv || it.orientation == Configuration.ORIENTATION_LANDSCAPE))
     }

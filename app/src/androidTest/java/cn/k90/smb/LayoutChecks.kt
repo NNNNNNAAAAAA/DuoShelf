@@ -50,13 +50,13 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         failure?.let { throw it }
     }
 
-    private fun waitFor(condition: () -> Boolean) {
+    private fun waitFor(label: String = "screen", condition: () -> Boolean) {
         val deadline = SystemClock.uptimeMillis() + 18000
         var ok = false
         while (!ok) {
             SystemClock.sleep(60)
             ui { ok = condition() }
-            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for screen" }
+            check(SystemClock.uptimeMillis() < deadline) { "Timed out waiting for $label · focus " + screen.frame.findFocus()?.contentDescription }
         }
         runner.waitForIdleSync()
     }
@@ -104,9 +104,110 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         b.recycle()
     }
 
+    private fun exerciseDrawer(tab: Tab) {
+        fun grid() = screen.frame.all().filterIsInstance<GridView>().single()
+        fun press(code: Int) { ui { key(code) }; runner.waitForIdleSync() }
+        fun focusOn(index: Int) {
+            ui {
+                val list = grid()
+                check(list.requestFocusFromTouch())
+                list.setSelection(index)
+            }
+            waitFor("position $index") { grid().selectedItemPosition == index && grid().selectedView != null }
+        }
+        fun action(label: String) {
+            waitFor("action " + label) {
+                val actual = screen.frame.findFocus()?.contentDescription
+                screen.tvDrawer != null && actual == label
+            }
+        }
+        fun verify(index: Int) {
+            focusOn(index)
+            var first = -1
+            var top = 0
+            ui { first = grid().firstVisiblePosition; top = grid().selectedView!!.top }
+            press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            action("复制")
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            action("剪切")
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            action("复制")
+            press(KeyEvent.KEYCODE_DPAD_UP)
+            action("移入回收站")
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            action("复制")
+            repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            action("重命名")
+            press(KeyEvent.KEYCODE_DPAD_LEFT)
+            ui {
+                val list = grid()
+                check(screen.tvDrawer == null && list.hasFocus() && list.selectedItemPosition == index &&
+                    list.firstVisiblePosition == first && list.selectedView!!.top == top) {
+                    "lost row " + index + ", now " + list.selectedItemPosition + ", scroll " + first + " → " +
+                        list.firstVisiblePosition
+                }
+            }
+        }
+        check(tab.rows.size >= 100)
+        verify(tab.rows.lastIndex)
+        verify(56)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        action("多选")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("first selection") { tab.choosing && tab.selected.size == 1 && grid().hasFocus() }
+        waitFor("keep row after selection") { grid().selectedItemPosition == 56 }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitFor("move to next item") { grid().selectedItemPosition == 57 }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("second selection") { tab.selected.size == 2 && grid().hasFocus() }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        action("复制")
+        frame("actions")
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        action("剪切")
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("cut result") { !tab.choosing && screen.workspace.clip?.let { it.move && it.items.size == 2 } == true }
+        waitFor("focus after cut") { grid().hasFocus() && grid().selectedItemPosition == 57 }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        action("选择目标位置")
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        ui {
+            screen.workspace.clip = null
+            tab.grid = true
+            tab.index = 0
+            tab.focusIndex = 0
+            screen.render()
+        }
+        waitFor("grid") { grid().hasFocus() && grid().numColumns >= 3 && grid().selectedView != null }
+        focusOn(0)
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        waitFor("next column") { screen.tvDrawer == null && grid().selectedItemPosition == 1 }
+        ui {
+            tab.choosing = true
+            tab.selected.add(grid().selectedItem as Entry)
+            screen.render()
+        }
+        waitFor("grid selection") { grid().hasFocus() && grid().selectedItemPosition == 1 }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        action("复制")
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor("grid back") { screen.tvDrawer == null && grid().hasFocus() && grid().selectedItemPosition == 1 }
+        ui {
+            tab.grid = false
+            tab.choosing = false
+            tab.selected.clear()
+            screen.render()
+        }
+        ready()
+        note("TV grid: normal Right changes column, selection Right opens actions, Back restores focus")
+        note("TV 121 items: right at last/middle row, up/down actions, left exact scroll return, multi-select and cut passed")
+    }
+
     fun test(login: Login, television: Boolean) {
+        History(context).clear()
         val book = Connections(context)
-        book.profiles().filter { it.server.host == "127.0.0.1" }.forEach { book.disconnect(it.id, true) }
+        book.clearTestProfiles(context)
         val profile = Profile(UUID.randomUUID().toString(), "家庭 NAS", login.server, login.user)
         val root = File(context.filesDir, "qa-" + UUID.randomUUID()).canonicalFile
         check(root.mkdir())
@@ -115,6 +216,9 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
         for (name in listOf("DCIM","Music","Movies","Pictures","Android","Podcasts","录音")) check(File(root,name).mkdir())
         val data = ByteArray(4099) { (it * 199).toByte() }
         val src = File(source,"测试文件.txt").apply { writeBytes(data) }
+        if (television) repeat(120) { i ->
+            File(source, "旅行记录 " + (i + 1).toString().padStart(3, '0') + ".txt").writeText("双栖文件")
+        }
         app.privateVolume = root
         app.television = television
         val w = if (television) 1920 else 1080
@@ -136,6 +240,14 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             check(screen.frame.display?.displayId == display.display.displayId)
             val cfg = screen.resources.configuration
             note("Private display " + cfg.screenWidthDp + "x" + cfg.screenHeightDp + "dp TV=" + screen.tv)
+            if (!television) ui {
+                val bitmap = Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+                val icon = context.packageManager.getApplicationIcon(context.applicationInfo)
+                icon.setBounds(0,0,256,256)
+                icon.draw(Canvas(bitmap))
+                File(context.filesDir,"ui-icon.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
+                bitmap.recycle()
+            }
             frame("home")
             ui {
                 val home = find("首页")
@@ -174,14 +286,14 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             }
             ready()
             check(first.at == Place.Device(source))
-            if (!television) frame("local")
+            if (!television) frame("local") else exerciseDrawer(first)
             ui {
                 check(first.rows.any { it.file == src })
             }
             ready()
             ui {
-                first.selected += src
-                screen.localClipboard(first,false)
+                first.selected += first.rows.single { it.file == src }
+                screen.copySelection(first,false)
                 key(KeyEvent.KEYCODE_T, true)
                 check(space.tabs.size == 2)
                 screen.go(space.current, Place.Device(target))
@@ -190,7 +302,17 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             }
             ready()
             check(space.visible().size == 2)
-            ui { check(find("粘贴 1 项").performClick()) }
+            if (television) {
+                ui { space.select(space.tabs.last()); screen.render() }
+                waitFor("paste focus in an empty folder") { find("粘贴 1 项").hasFocus() }
+                ui { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+                waitFor("empty folder menu") { screen.frame.findFocus()?.contentDescription == "粘贴 1 项" }
+                ui { key(KeyEvent.KEYCODE_DPAD_LEFT) }
+                waitFor("empty folder return") { screen.tvDrawer == null && find("粘贴 1 项").hasFocus() }
+                ui { key(KeyEvent.KEYCODE_DPAD_CENTER) }
+                waitFor("empty folder pasted") { space.clip == null }
+                note("TV empty folder focused Paste, Right/Left and center confirmed")
+            } else ui { check(find("粘贴 1 项").performClick()) }
             waitFor { space.localProgress == null && space.visible().none { it.loading } }
             val copied = File(target,src.name)
             check(copied.readBytes().contentEquals(data) && src.readBytes().contentEquals(data))
@@ -215,6 +337,46 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             check(first.rows.any { it.item.name == "资料" }) { first.error }
             frame("dual")
             ui {
+                space.select(first)
+                key(KeyEvent.KEYCODE_A, true)
+                check(first.selected.size == first.rows.size && first.selected.size > 1)
+            }
+            ready()
+            frame("selection")
+            ui {
+                key(KeyEvent.KEYCODE_C, true)
+                check(space.clip?.source?.profile == profile && space.clip?.move == false)
+            }
+            ready()
+            ui {
+                check(screen.frame.all().filterIsInstance<TextView>().count { it.text.toString().startsWith("粘贴 ") } == 1)
+            }
+            frame("clipboard")
+            if (television) {
+                waitFor("copied source") { screen.frame.all().filterIsInstance<GridView>().last().hasFocus() }
+                ui { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+                waitFor("switch target") { screen.frame.findFocus()?.contentDescription == "切换到另一栏" }
+                ui { key(KeyEvent.KEYCODE_DPAD_CENTER) }
+                waitFor("receiver") { screen.frame.all().filterIsInstance<GridView>().first().hasFocus() }
+                ui { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
+                waitFor("pane paste") { screen.frame.findFocus()?.contentDescription == "粘贴 4 项" }
+                ui { key(KeyEvent.KEYCODE_DPAD_LEFT) }
+                note("TV destination pane shows Paste first with one Right press")
+            }
+            ui {
+                check(find("取消粘贴").performClick())
+                check(space.clip == null)
+                val right = space.tabs.last()
+                space.select(right)
+                val music = right.rows.first { it.item.name == "Music" }
+                screen.copySelection(right,true,listOf(music))
+                check(space.clip?.source?.local == true && space.clip?.move == true)
+            }
+            ready()
+            ui { check(space.pasteBar(first) != null && space.pasteBar(space.tabs.last()) == null) }
+            frame("cut")
+            ui {
+                check(find("取消粘贴").performClick())
                 space.select(first)
                 space.dual()
                 screen.openFolder(first,first.rows.first { it.item.name == "资料" })
@@ -245,6 +407,9 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
                 viewHost.setContentView(screen.frame)
             }
             ready()
+            ui { screen.go(first, Place.Transfers) }
+            ready()
+            frame("center")
             ui { screen.go(first, Place.NetworkHome) }
             ready()
             frame("connections")
@@ -253,7 +418,7 @@ internal class LayoutChecks(private val runner: Instrumentation, private val not
             waitFor { updates.active && updates.frame.width > 0 && updates.frame.childCount > 0 }
             frame("updates",updates)
             ui { release(updates); viewHost.setContentView(screen.frame) }
-            note("No-share SMB login, share entry, directory and single-file settings passed")
+            note("No-share SMB, remote multi-selection, local cut, cross-pane paste controls and advanced settings passed")
         } finally {
             ui {
                 if (::viewHost.isInitialized) viewHost.dismiss()

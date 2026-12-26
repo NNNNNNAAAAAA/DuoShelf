@@ -12,15 +12,8 @@ internal object FileClipboard {
         private set
     var revision = 0L
         private set
-    var local: LocalClip? = null
+    var value: FileClip? = null
         set(value) {
-            if (value != null && remote != null) remote = null
-            field = value
-            version++
-        }
-    var remote: RemoteClip? = null
-        set(value) {
-            if (value != null && local != null) local = null
             field = value
             version++
         }

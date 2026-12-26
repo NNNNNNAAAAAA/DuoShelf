@@ -239,7 +239,7 @@ internal class Symbol(ctx: Context, private val kind: Glyph, symbolColor: Int) :
             Glyph.MOUNT -> { box(3,13,21,21); path(12,15,12,3); path(7,8,12,3,17,8);path(6,17,8,17) }
             Glyph.UP -> { path(12,21,12,4);path(5,11,12,4,19,11) }
             Glyph.MULTI -> { box(3,3,21,21);path(7,12,11,16,17,8) }
-            Glyph.TASKS -> { path(3,5,5,7,8,3);path(12,5,21,5);path(3,12,5,14,8,10);path(12,12,21,12);path(3,19,5,21,8,17);path(12,19,21,19) }
+            Glyph.TASKS -> { path(3,8,21,8,16,3); path(21,16,3,16,8,21) }
         }
     }
 }

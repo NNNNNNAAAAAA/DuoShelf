@@ -13,5 +13,5 @@ if (!(Test-Path -LiteralPath "$base\smbserver")) {
 $dir = Join-Path $PWD '.local\fixture'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Copy-Item -LiteralPath "$base\smbserver\lib\net40\SMBLibrary.dll" -Destination $dir -Force
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /optimize+ "/out:$dir\Fixture.exe" "/reference:$dir\SMBLibrary.dll" qa\Fixture.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /optimize+ "/out:$dir\Fixture.exe" "/reference:$dir\SMBLibrary.dll" qa\Fixture.cs qa\Scratch.cs
 if ($LASTEXITCODE) {throw 'Fixture compilation failed'}

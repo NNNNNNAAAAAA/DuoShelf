@@ -77,9 +77,9 @@ internal abstract class StreamReader : Reader {
     override fun close() = resetStream()
 }
 
-private class SftpSession(login: Login) : Closeable {
+internal class SftpSession(login: Login) : Closeable {
     private val session = JSch().getSession(login.user, login.server.host, login.server.port)
-    private val channel: ChannelSftp
+    val channel: ChannelSftp
     private val pin = login.pin
 
     init {
@@ -124,12 +124,12 @@ private class SftpSession(login: Login) : Closeable {
     }
 
     // JSch accepts glob patterns for ls/get. Treat server-provided names as literals.
-    private fun literal(path: String) = path.replace("*", "\\*").replace("?", "\\?")
+    fun literal(path: String) = path.replace("*", "\\*").replace("?", "\\?")
     fun list(path: String): List<Item> = channel.ls(literal(path)).mapNotNull { item ->
         if (item.attrs.isLink) return@mapNotNull null
         Item(item.filename, item.attrs.isDir, item.attrs.size, (item.attrs.mTime.toLong() and 0xffffffffL) * 1000)
     }
-    fun reader(path: String): Reader = object : StreamReader() {
+    fun reader(path: String, closeSession: Boolean = true): Reader = object : StreamReader() {
         override fun streamAt(position: Long): InputStream = channel.get(literal(path), null, position)
         override fun stamp(): Stamp {
             resetStream()
@@ -139,7 +139,7 @@ private class SftpSession(login: Login) : Closeable {
         }
         override fun close() {
             super.close()
-            this@SftpSession.close()
+            if (closeSession) this@SftpSession.close()
         }
     }
     override fun close() {
@@ -148,9 +148,51 @@ private class SftpSession(login: Login) : Closeable {
     }
 }
 
-private class FtpSession(login: Login) : Closeable {
+/** Require the protected data connection to use the authenticated server identity. */
+private class ProtectedFtp : FTPSClient(false, SSLContext.getDefault()) {
+    private var upload: javax.net.ssl.SSLSocket? = null
+
+    init { setEndpointCheckingEnabled(true) }
+
+    override fun _openDataConnection_(command: String, arg: String?): java.net.Socket? {
+        upload = null
+        val socket = super._openDataConnection_(command, arg) ?: return null
+        try {
+            val control = _socket_ as javax.net.ssl.SSLSocket
+            if (socket !is javax.net.ssl.SSLSocket ||
+                socket.session.peerCertificates.first() != control.session.peerCertificates.first()) {
+                throw javax.net.ssl.SSLHandshakeException("FTPS 数据连接与登录连接的服务器证书不一致")
+            }
+            if (command == "STOR") upload = socket
+            return socket
+        } catch (e: Exception) {
+            runCatching { socket.close() }
+            throw e
+        }
+    }
+
+    fun finishStore() {
+        val socket = upload ?: return
+        upload = null
+        if (socket.session.protocol != "TLSv1.3") return
+        // Android can reset a write-only TLS connection if session tickets are still unread.
+        // Let the TLS provider consume post-handshake records before it sends close_notify.
+        // STOR has no application bytes in this direction. The final FTP reply is still required.
+        val timeout = socket.soTimeout
+        try {
+            socket.soTimeout = 60
+            if (socket.inputStream.read() != -1) throw RemoteProblem("FTPS 上传收到了意外的数据")
+        } catch (_: java.net.SocketTimeoutException) {
+            // Expected on a healthy server, which is waiting for our end of stream.
+        } finally {
+            socket.soTimeout = timeout
+        }
+    }
+}
+
+internal class FtpSession(login: Login) : Closeable {
     val client: FTPClient = if (login.server.protocol == Protocol.FTPS) {
-        FTPSClient(false, SSLContext.getDefault()).apply { setEndpointCheckingEnabled(true) }
+        ProtectedFtp()
     } else FTPClient()
 
     init {
@@ -177,6 +219,8 @@ private class FtpSession(login: Login) : Closeable {
             throw e
         } finally { secret.fill('\u0000') }
     }
+
+    fun finishStore() { (client as? ProtectedFtp)?.finishStore() }
 
     fun list(path: String): List<Item> {
         val files = if (client.hasFeature("MLST")) client.mlistDir(path) else client.listFiles(path)

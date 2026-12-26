@@ -99,8 +99,8 @@ internal fun MainActivity.connectionRow(tab: Tab, p: Profile): View = with(ui) {
 }
 
 private fun MainActivity.forget(p: Profile, remove: Boolean) {
-    if (TransferService.current?.let { it.running && it.request.profileId == p.id } == true) {
-        toast("请先暂停当前传输")
+    if (TransferService.current?.let { it.running && it.request.uses(p.id) } == true) {
+        toast("请先结束使用此连接的传输")
         return
     }
     book.disconnect(p.id, remove)
@@ -108,7 +108,7 @@ private fun MainActivity.forget(p: Profile, remove: Boolean) {
         if ((tab.at as? Place.Share)?.id == p.id) tab.enter(Place.NetworkHome, false)
         tab.history.removeAll { (it.at as? Place.Share)?.id == p.id }
     }
-    if (workspace.download?.profileId == p.id) workspace.download = null
+    if (workspace.clip?.source?.profile?.id == p.id) workspace.clip = null
     render()
 }
 
@@ -126,8 +126,8 @@ internal fun MainActivity.manualShare(tab: Tab, p: Profile) {
 
 internal fun MainActivity.connectionForm(tab: Tab, previous: Profile?, type: Protocol = previous?.protocol ?: Protocol.SMB,
                                          after: (() -> Unit)? = null) = with(ui) {
-    if (previous != null && TransferService.current?.let { it.running && it.request.profileId == previous.id } == true) {
-        toast("请先暂停当前传输")
+    if (previous != null && TransferService.current?.let { it.running && it.request.uses(previous.id) } == true) {
+        toast("请先结束使用此连接的传输")
         return@with
     }
     val form = Actions(this@connectionForm, if (previous != null) "连接 " + previous.name else type.title)

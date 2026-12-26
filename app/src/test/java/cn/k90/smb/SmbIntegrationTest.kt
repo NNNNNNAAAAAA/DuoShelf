@@ -16,7 +16,7 @@ class SmbIntegrationTest {
         val port = ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val server = Server("127.0.0.1", port)
         val secret = UUID.randomUUID().toString()
-        val process = ProcessBuilder(binary.absolutePath, port.toString(), dialect.toString())
+        val process = ProcessBuilder(binary.absolutePath, port.toString(), dialect.toString(), "scratch")
             .redirectError(ProcessBuilder.Redirect.INHERIT).start()
         try {
             val writer = process.outputStream.bufferedWriter()
@@ -68,6 +68,7 @@ class SmbIntegrationTest {
                 }
                 val shares = Smb.list(login, "", "").items
                 assertTrue(shares.any { it.name == "sample" })
+                TransferChecks.exercise(login,File("../.local"),"scratch")
             }
         } finally {
             runCatching { process.outputStream.close() }

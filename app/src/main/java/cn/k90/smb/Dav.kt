@@ -7,6 +7,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request.Builder
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.RequestBody
+import okio.BufferedSink
+import java.io.OutputStream
 import org.w3c.dom.Element
 import org.xml.sax.InputSource
 import java.io.ByteArrayOutputStream
@@ -48,7 +51,7 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
             val status = response.code
             response.close()
             throw RemoteProblem(when (status) {
-                401, 403 -> "WebDAV 登录失败或没有读取权限"
+                401, 403 -> "WebDAV 登录失败或没有所需权限"
                 301, 302, 307, 308 -> "请输入重定向后的 WebDAV 地址，凭据不会自动转发"
                 404 -> "WebDAV 路径不存在"
                 412 -> "远端文件已变化，请重新选择"
@@ -103,6 +106,35 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
         }
         return output
     }
+    private fun update(request: Builder, vararg codes: Int) {
+        send(request).use {
+            if (it.code !in codes) throw RemoteProblem("WebDAV 操作未确认完成（HTTP " + it.code + "）")
+        }
+    }
+
+    fun mkdir(path: String) = update(Builder().url(url(path, true)).header("If-None-Match", "*")
+        .method("MKCOL", null), 201)
+
+    fun put(path: String, length: Long, content: (OutputStream) -> Unit) {
+        val data = object : RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun contentLength() = length
+            override fun isOneShot() = true
+            override fun writeTo(sink: BufferedSink) = content(sink.outputStream())
+        }
+        update(Builder().url(url(path, false)).header("If-None-Match", "*").put(data), 201, 204, 200)
+    }
+
+    fun move(path: String, to: String, directory: Boolean) = update(Builder().url(url(path, directory))
+        .header("Destination", url(to, directory).toString()).header("Overwrite", "F")
+        .method("MOVE", null), 201, 204)
+
+    fun remove(path: String, tag: String) {
+        if (tag.length < 2 || !tag.startsWith('"') || !tag.endsWith('"') || '"' in tag.drop(1).dropLast(1))
+            throw RemoteProblem("WebDAV 缺少强 ETag，保留原件")
+        update(Builder().url(url(path, false)).header("If-Match", tag).delete(), 200, 204)
+    }
+
     fun list(path: String) = properties(path, true).map { it.item }
     fun reader(path: String): Reader = object : StreamReader() {
         private var tag = ""

@@ -5,9 +5,13 @@ import kotlin.math.max
 
 enum class Phase(val title: String, val terminal: Boolean = false) {
     OPENING("正在连接"),
+    SCANNING("检查项目"),
+    HOLDING("已暂停"),
+    REMOVING("正在移动"),
+    RETAINED("已复制，原件需核对", true),
     CHECKPOINT("检查断点"),
     PROBING("正在测速"),
-    COPYING("正在下载"),
+    COPYING("正在复制"),
     VERIFYING("校验文件"),
     RETRYING("等待重连"),
     PUBLISHING("保存文件"),
@@ -15,7 +19,7 @@ enum class Phase(val title: String, val terminal: Boolean = false) {
     CANCELLED("已取消", true),
     FAILED("未完成", true),
     TUNED("测速完成", true),
-    COMPLETE("下载完成", true)
+    COMPLETE("传输完成", true)
 }
 
 data class Progress(
