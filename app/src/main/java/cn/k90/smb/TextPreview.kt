@@ -6,7 +6,8 @@ import java.nio.charset.CharacterCodingException
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 
-internal data class PreviewPage(val title: String, val text: String, val rows: List<List<String>> = emptyList())
+internal data class PreviewPage(val title: String, val text: String, val rows: List<List<String>> = emptyList(),
+                                val pictures: List<BookPicture> = emptyList())
 internal data class PreviewDocument(val note: String, val pages: List<PreviewPage>) {
     init { require(pages.isNotEmpty()) }
 }

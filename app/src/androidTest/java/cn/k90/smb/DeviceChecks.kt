@@ -124,6 +124,7 @@ class DeviceChecks : Instrumentation() {
                     "playback" -> PlaybackChecks(targetContext, ::note).run(login)
                     "paste" -> PasteFlowChecks(this, ::note).run(login)
                     "content" -> PasteFlowChecks(this, ::note).run(login, content = true)
+                    "reader" -> PasteFlowChecks(this, ::note).run(login, readers = true)
                     "ui", "tv" -> LayoutChecks(this, ::note).test(login, args.getString("mode") == "tv")
                     "large" -> {
                         recoverFixtures(targetContext)

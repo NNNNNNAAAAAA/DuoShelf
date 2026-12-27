@@ -3,4 +3,13 @@
     <string name="document_pages">%1$d / %2$d</string>
     <string name="document_tv_turn_pages">%1$d / %2$d\u2003左右翻页 · 确定调出工具</string>
     <string name="document_tv_tools">%1$d / %2$d\u2003确定调出工具</string>
+    <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>
+    <string name="pdf_range">请输入 1 至 %1$d 的页码</string>
+    <string name="pdf_opening">正在绘制第 %1$d 页…</string>
+    <string name="pdf_description">PDF 第 %1$d 页，共 %2$d 页</string>
+    <string name="chapter_label">%1$d　%2$s</string>
+    <string name="chapter_current">第 %1$d 章 · %2$s</string>
+    <string name="chapter_parts">第 %1$d 章 · 第 %2$d / %3$d 节 · %4$s</string>
+    <string name="chapter_tv">%1$d / %2$d 章\u2003左右翻阅 · 确认选目录</string>
+    <string name="chapter_loading">正在打开第 %1$d 章…</string>
 </resources>

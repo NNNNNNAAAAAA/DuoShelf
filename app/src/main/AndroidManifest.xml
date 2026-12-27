@@ -34,6 +34,9 @@
             </intent-filter>
         </activity>
         <activity android:name=".PhotoActivity" android:exported="false" />
+        <activity android:name=".PdfActivity" android:exported="false" />
+        <service android:name=".PdfRenderService" android:exported="false"
+            android:isolatedProcess="true" android:process=":pdf" />
         <activity android:name=".DocumentActivity" android:exported="false" />
         <activity android:name=".UpdateActivity" android:exported="false" />
         <service android:name=".UpdateJob" android:permission="android.permission.BIND_JOB_SERVICE"

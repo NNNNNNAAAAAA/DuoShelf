@@ -70,6 +70,8 @@ internal fun ViewerFile.decodePhoto(ctx: Context, valid: () -> Boolean): Photo =
 internal class PhotoSurface(ctx: Context, private val step: (Int) -> Unit, private val onZoom: (Float) -> Unit) : View(ctx) {
     constructor(ctx: Context) : this(ctx, {}, {})
 
+    // PDF pages may ask for a crisp, re-rendered viewport after a zoom.
+    var overlay: ((Canvas, Float, Float, Float, Float) -> Unit)? = null
     var photo: Photo? = null
         set(value) {
             field = value
@@ -169,5 +171,7 @@ internal class PhotoSurface(ctx: Context, private val step: (Int) -> Unit, priva
         if (frame.mirror) canvas.scale(-1f, 1f)
         canvas.drawBitmap(image, -image.width / 2f, -image.height / 2f, paint)
         canvas.restore()
+        overlay?.invoke(canvas, width / 2f + dx - w * scale / 2f,
+            height / 2f + dy - h * scale / 2f, w * scale, h * scale)
     }
 }

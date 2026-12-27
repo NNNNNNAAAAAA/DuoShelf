@@ -46,17 +46,24 @@ internal fun ViewerFile.prefix(app: Context, limit: Int, valid: () -> Boolean): 
     return data
 }
 
-internal fun <T> ViewerFile.documentFile(app: Context, valid: () -> Boolean, action: (File) -> T): T {
+/** A random-access snapshot for readers. Remote data stays in the private cache only. */
+internal class PreparedDocument(val path: File, private val original: Item?) : java.io.Closeable {
+    fun check() { original?.checkLocal(path) }
+    override fun close() { if (original == null) path.delete() }
+}
+
+internal fun ViewerFile.prepareDocument(
+    app: Context, kind: String, limitMiB: Int, valid: () -> Boolean,
+    progress: (Long) -> Unit = {}
+): PreparedDocument {
     if (!valid()) throw Stopped()
     local?.let { source ->
         val file = LocalFiles(app.volumes()).checked(source, false)
         item.checkLocal(file)
-        val result = action(file)
-        item.checkLocal(file)
-        return result
+        return PreparedDocument(file, item)
     }
-    require(item.size in 0..32L * MIB && item.size <= ArchiveNames.space(app.cacheDir)) {
-        "远程 Office 预览限 32 MiB 且需要可用缓存空间，可用其他应用打开"
+    require(item.size in 0..limitMiB.toLong() * MIB && item.size <= ArchiveNames.space(app.cacheDir)) {
+        "远程 $kind 预览限 $limitMiB MiB 且需要可用缓存空间，可用其他应用打开"
     }
     val file = File.createTempFile("document-", ".tmp", app.cacheDir)
     try {
@@ -65,12 +72,31 @@ internal fun <T> ViewerFile.documentFile(app: Context, valid: () -> Boolean, act
             if (!valid() || login.server != target.server) throw Stopped()
             Network.open(login, target).use { reader ->
                 file.outputStream().use { output ->
-                    reader.digest(item.size, Control(), output) { if (!valid()) throw Stopped() }
+                    var count = 0L
+                    var reported = -MIB.toLong()
+                    reader.digest(item.size, Control(), output) { n ->
+                        if (!valid()) throw Stopped()
+                        count += n
+                        if (count - reported >= MIB || count == item.size) {
+                            reported = count
+                            progress(count)
+                        }
+                    }
                 }
             }
         }
-        return action(file)
-    } finally {
+        if (!valid()) throw Stopped()
+        return PreparedDocument(file, null)
+    } catch (error: Throwable) {
         file.delete()
+        throw error
     }
 }
+
+internal fun <T> ViewerFile.documentFile(app: Context, valid: () -> Boolean, action: (File) -> T): T =
+    prepareDocument(app, "Office", 32, valid).use { copy ->
+        action(copy.path).also { copy.check() }
+    }
+
+internal fun ViewerFile.readStatus(kind: String, done: Long = 0) =
+    if (remote == null) "正在打开 $kind…" else "正在临时读取 " + formatSize(done) + " / " + formatSize(item.size)

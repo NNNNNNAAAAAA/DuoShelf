@@ -23,26 +23,26 @@ import java.util.zip.ZipOutputStream
 
 /** No device files or saved accounts: only the QA private volume and authenticated RAM fixture. */
 internal class ContentChecks(
-    private val runner: Instrumentation,
-    private val screen: MainActivity,
-    private val note: (String) -> Unit,
-    private val ui: (() -> Unit) -> Unit,
-    private val waitFor: (String, () -> Boolean) -> Unit,
-    private val go: (Place) -> Unit,
-    private val click: (String) -> Unit,
+    val runner: Instrumentation,
+    val screen: MainActivity,
+    val note: (String) -> Unit,
+    val ui: (() -> Unit) -> Unit,
+    val waitFor: (String, () -> Boolean) -> Unit,
+    val go: (Place) -> Unit,
+    val click: (String) -> Unit,
     private val longPress: (String) -> Unit
 ) {
-    private val context = runner.targetContext
-    private val tab get() = screen.workspace.current
+    val context = runner.targetContext
+    val tab get() = screen.workspace.current
 
-    private fun View.all(): Sequence<View> = sequence {
+    fun View.all(): Sequence<View> = sequence {
         yield(this@all)
         if (this@all is ViewGroup) for (i in 0 until childCount) yieldAll(getChildAt(i).all())
     }
-    private fun windows() = WindowInspector.getGlobalWindowViews().asSequence().filter { it.isShown }.flatMap { it.all() }
-    private fun has(value: String) = windows().filterIsInstance<TextView>().any { it.isShown && value in it.text.toString() }
+    fun windows() = WindowInspector.getGlobalWindowViews().asSequence().filter { it.isShown }.flatMap { it.all() }
+    fun has(value: String) = windows().filterIsInstance<TextView>().any { it.isShown && value in it.text.toString() }
 
-    private fun capture(name: String) {
+    fun capture(name: String) {
         runner.waitForIdleSync()
         SystemClock.sleep(240)
         lateinit var b: Bitmap
@@ -58,7 +58,7 @@ internal class ContentChecks(
         b.recycle()
     }
 
-    private fun open(name: String) {
+    fun open(name: String) {
         ui {
             val list = screen.frame.all().filterIsInstance<GridView>().single()
             val index = (0 until list.count).single { (list.getItemAtPosition(it) as Entry).item.name == name }
@@ -67,7 +67,7 @@ internal class ContentChecks(
         runner.waitForIdleSync()
     }
 
-    private fun edit(description: String, value: String) {
+    fun edit(description: String, value: String) {
         waitFor("field $description") {
             val field = windows().filterIsInstance<EditText>().firstOrNull { it.contentDescription == description }
             if (field != null) field.setText(value)

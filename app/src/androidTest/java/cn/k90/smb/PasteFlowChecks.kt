@@ -289,7 +289,7 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         }
     }
 
-    fun run(login: Login, content: Boolean = false) {
+    fun run(login: Login, content: Boolean = false, readers: Boolean = false) {
         require(login.server.host in setOf("127.0.0.1","10.0.2.2") && login.user == "fixture")
         val profile = Profile(UUID.randomUUID().toString(),"测试共享",login.server,login.user)
         val book = Connections(context)
@@ -298,7 +298,7 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         val source = File(privateRoot, "原目录").apply { check(mkdir()) }
         val target = File(privateRoot, "新目录").apply { check(mkdir()) }
         app.privateVolume = privateRoot
-        app.television = content && (context.packageManager.hasSystemFeature("android.software.leanback") ||
+        app.television = (content || readers) && (context.packageManager.hasSystemFeature("android.software.leanback") ||
             context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK ==
             android.content.res.Configuration.UI_MODE_TYPE_TELEVISION)
         val data = ByteArray(1700123) { (it * 199).toByte() }
@@ -313,9 +313,10 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             screen = runner.startActivitySync(Intent(context,MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
             waitFor("activity") { screen.active && screen.frame.width > 0 }
-            if (content) {
-                ContentChecks(runner, screen, note, ::ui, ::waitFor, ::go, ::click, ::longPress)
-                    .run(profile, login, source, target)
+            if (content || readers) {
+                val checks = ContentChecks(runner, screen, note, ::ui, ::waitFor, ::go, ::click, ::longPress)
+                if (readers) checks.readers(profile, login, source)
+                else checks.run(profile, login, source, target)
                 return
             }
             exerciseFavorites(profile, login, source, bin)

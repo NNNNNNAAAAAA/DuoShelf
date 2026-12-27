@@ -62,7 +62,18 @@ internal fun Screen.openElsewhere(file: ViewerFile, choose: Boolean = false, sha
     }
 }
 
+internal fun isPdf(name: String) = name.endsWith(".pdf", ignoreCase = true)
+internal fun isEpub(name: String) = name.endsWith(".epub", ignoreCase = true)
+internal fun canPreviewDocument(name: String) =
+    isPdf(name) || isEpub(name) || TextPreview.supports(name) || OfficePreview.supports(name)
+
+internal fun Screen.previewDocument(file: ViewerFile) {
+    startActivity(if (isPdf(file.item.name)) PdfActivity.intent(this, file) else DocumentActivity.intent(this, file))
+}
+
 internal fun openLabel(name: String) = when {
+    isPdf(name) -> "预览 PDF"
+    isEpub(name) -> "阅读 EPUB"
     isPicture(name) -> "查看图片"
     OfficePreview.supports(name) -> "预览文档"
     TextPreview.supports(name) -> "预览文本"
@@ -87,8 +98,8 @@ internal fun MainActivity.launchFile(tab: Tab, entry: Entry, share: Boolean = fa
             profile = profile.id)
     }
     val file = target(entry) ?: return
-    if (!share && !choose && (asText || TextPreview.supports(file.item.name) || OfficePreview.supports(file.item.name))) {
-        startActivity(DocumentActivity.intent(this, file))
+    if (!share && !choose && (asText || canPreviewDocument(file.item.name))) {
+        previewDocument(file)
     } else if (!share && !choose && isPicture(entry.item.name)) {
         // Keep a snapshot of the visible order. Do not fetch a folder again or pre-download neighbours.
         val pictures = if (at is Place.Share || at is Place.Device) {

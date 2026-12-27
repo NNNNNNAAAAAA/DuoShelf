@@ -162,8 +162,13 @@ private fun MainActivity.fileOptions(tab: Tab, entry: Entry) = actions(entry.ite
         option(Glyph.TABS, "在新标签中打开") { openFolder(tab, entry, true) }
     } else {
         option(Glyph.OPEN, openLabel(entry.item.name),
-            if (file == null) "按需读取远程文件" else "") { launchFile(tab, entry) }
-        if (!TextPreview.supports(entry.item.name) && !OfficePreview.supports(entry.item.name) && !isPicture(entry.item.name) &&
+            when {
+                file != null -> ""
+                isPdf(entry.item.name) || isEpub(entry.item.name) || OfficePreview.supports(entry.item.name) ||
+                    ArchiveFormat.detect(entry.item.name) != null -> "临时读取完整文件 · " + formatSize(entry.item.size)
+                else -> "按需读取远程文件"
+            }) { launchFile(tab, entry) }
+        if (!canPreviewDocument(entry.item.name) && !isPicture(entry.item.name) &&
             ArchiveFormat.detect(entry.item.name) == null && mediaType(entry.item.name).substringBefore('/') !in setOf("video", "audio")) {
             option(Glyph.FILE, "按文本预览", "只读前 256 KiB") { launchFile(tab, entry, asText = true) }
         }
