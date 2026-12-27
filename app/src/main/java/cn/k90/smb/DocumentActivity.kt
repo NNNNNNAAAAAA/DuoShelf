@@ -51,6 +51,7 @@ class DocumentActivity : Screen() {
     private lateinit var next: View
     private lateinit var position: TextView
     private lateinit var mode: TextView
+    private var pendingReadingFocus = true
     @Volatile private var generation = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,10 +91,11 @@ class DocumentActivity : Screen() {
         })
         body = column().apply { pad(13, 14) }
         content = scroll(body).apply {
-            background = shape(card, 15)
+            background = if (tv) ripple(card, 15) else shape(card, 15)
             isVerticalScrollBarEnabled = true
             isFocusable = true
             isFocusableInTouchMode = tv
+            isFocusedByDefault = tv
             setOnKeyListener { _, key, event ->
                 when (key) {
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
@@ -118,7 +120,6 @@ class DocumentActivity : Screen() {
             put(iconButton(Glyph.PLUS, "放大字号") { zoom(2) }, 42, 42, left = 5)
         }, top = 9)
         display(page)
-        if (tv) content.requestFocus()
     }
 
     private fun load() {
@@ -129,6 +130,7 @@ class DocumentActivity : Screen() {
         val encoding = s.encoding
         val cached = s.bytes
         s.document = null
+        pendingReadingFocus = true
         s.index = 0
         s.hit = -1
         status.text = if (s.office && file.remote != null) "正在临时读取 " + formatSize(file.item.size) else "正在读取…"
@@ -166,6 +168,7 @@ class DocumentActivity : Screen() {
                     (i + 1).toString() + "   " + page.title.ifEmpty { page.text.trimStart().take(24) }) {
                     session.index = i
                     session.hit = -1
+                    pendingReadingFocus = true
                     showPage()
                 }
             }
@@ -231,6 +234,7 @@ class DocumentActivity : Screen() {
             if (hit < 0) continue
             s.query = query
             s.hit = hit
+            pendingReadingFocus = true
             s.index = index
             showPage()
             return
@@ -254,6 +258,7 @@ class DocumentActivity : Screen() {
             view.isEnabled = enabled
             view.alpha = if (enabled) 1f else 0.35f
         }
+        if (tv && content.hasFocus()) pendingReadingFocus = true
         body.removeAllViews()
         if (page.title.isNotBlank()) body.put(ui.label(page.title, 15, ui.accent, true), top = 2)
         if (page.rows.isNotEmpty()) {
@@ -274,7 +279,7 @@ class DocumentActivity : Screen() {
         }
         body.put(text, top = if (page.title.isBlank()) 0 else 10)
         content.post {
-            if (tv && !frame.hasFocus()) content.requestFocus()
+            focusReadingWhenReady()
             val layout = text.layout
             content.scrollTo(0, if (hit >= 0 && layout != null)
                 text.top + layout.getLineTop(layout.getLineForOffset(hit)) - dp(20) else y)
@@ -286,6 +291,7 @@ class DocumentActivity : Screen() {
         val strip = HorizontalScrollView(this@DocumentActivity).apply {
             isHorizontalScrollBarEnabled = true
             isFocusable = true
+            isFocusableInTouchMode = tv
             addView(table)
         }
         var offset = 0
@@ -319,8 +325,24 @@ class DocumentActivity : Screen() {
             val row = cell?.parent as? View
             content.scrollTo(0, if (row == null) y else strip.top + row.top - dp(12))
             if (cell != null) strip.scrollTo((cell.left - dp(12)).coerceAtLeast(0), 0)
-            if (tv) strip.requestFocus()
+            focusReadingWhenReady()
         }
+    }
+
+    private fun readingTarget(): View =
+        (body.getChildAt(body.childCount - 1) as? HorizontalScrollView) ?: content
+
+    // A TV can give focus to the first toolbar button during its first window layout.
+    // Wait for both the window and the document, then move focus exactly once.
+    private fun focusReadingWhenReady() {
+        if (!tv || !pendingReadingFocus || !hasWindowFocus() || session.document == null) return
+        val target = readingTarget()
+        if (target.isFocused || target.requestFocusFromTouch()) pendingReadingFocus = false
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && tv && ::content.isInitialized) content.post { focusReadingWhenReady() }
     }
 
     private var toTools = false
@@ -341,7 +363,7 @@ class DocumentActivity : Screen() {
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> if ((mode.parent as? View)?.hasFocus() == true) {
                     if (event.action == KeyEvent.ACTION_DOWN)
-                        ((body.getChildAt(body.childCount - 1) as? HorizontalScrollView) ?: content).requestFocusFromTouch()
+                        readingTarget().requestFocusFromTouch()
                     return true
                 }
             }

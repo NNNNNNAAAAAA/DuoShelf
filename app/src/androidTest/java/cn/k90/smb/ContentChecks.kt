@@ -247,6 +247,10 @@ internal class ContentChecks(
             open(name)
             val doc = runner.waitForMonitorWithTimeout(monitor, 8000) as DocumentActivity
             waitFor(name) { doc.active && has(expected) }
+            fun readingFocus(): Boolean = if (shot == "sheet") {
+                doc.frame.findFocus() is android.widget.HorizontalScrollView
+            } else doc.frame.findFocus() is android.widget.ScrollView
+            if (screen.tv) waitFor("TV reading focus on " + name) { doc.hasWindowFocus() && readingFocus() }
             capture(shot)
             if (shot == "long") {
                 fun key(code: Int) = ui {
@@ -255,7 +259,7 @@ internal class ContentChecks(
                 }
                 waitFor("document page one") { has("1 / 2") }
                 if (screen.tv) {
-                    waitFor("reading focus") { doc.frame.findFocus() is android.widget.ScrollView }
+                    ui { check(readingFocus()) }
                     key(KeyEvent.KEYCODE_DPAD_RIGHT)
                 } else ui { check(doc.frame.all().first { it.contentDescription == "下一页" }.performClick()) }
                 waitFor("document page two") { has("2 / 2") && has("第二页结束") }
@@ -265,7 +269,9 @@ internal class ContentChecks(
                     key(KeyEvent.KEYCODE_DPAD_CENTER)
                     waitFor("TV reader shortcuts") { (doc.frame.findFocus() as? TextView)?.text == "编码" }
                     key(KeyEvent.KEYCODE_DPAD_UP)
-                    waitFor("TV return to reading") { doc.frame.findFocus() is android.widget.ScrollView }
+                    waitFor("TV return to reading") { readingFocus() }
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    waitFor("TV reader after returning from tools") { readingFocus() && has("2 / 2") }
                     note("TV document focus, previous/next and quick tools passed")
                 }
             }
