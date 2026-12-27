@@ -79,6 +79,22 @@ internal object TransferChecks {
                 check(one.readBytes().contentEquals(bytes))
                 val uploaded = joinPath(base, name)
                 check(remote.reader(uploaded).use { it.digest(bytes.size.toLong(), Control()).sha } == sha256().digest(bytes).hex())
+                // Use the same mixed selection on every protocol, including the isolated TLS client.
+                val original = remote.children(base).associateBy { it.name }
+                val mixed = listOf(name, directory).map { Picked(joinPath(base, it), original.getValue(it)) }
+                val zip = File(home, "混选.zip")
+                val restored = File(home, "还原").also { check(it.mkdir()) }
+                val control = Control()
+                val key = UUID.randomUUID().toString().toCharArray()
+                try {
+                    ArchiveWriter(control, Meter(Plan(1))).write(remote, mixed, zip, ArchiveFormat.ZIP, key)
+                    val archive = ArchiveReader(zip, ArchiveFormat.ZIP, key, false, control).read(restored)
+                    check(archive.locked && archive.count == 4)
+                    check(File(restored, name).readBytes().contentEquals(bytes))
+                    check(File(restored, "$directory/空白.txt").readBytes().isEmpty())
+                    check(File(restored, "$directory/notes.txt").readText() == "跨设备复制和剪切")
+                    check(remote.children(base).associateBy { it.name } == original)
+                } finally { key.fill('\u0000') }
                 checkDeletion(login, share, base, remote, dav, unique)
                 if (login.server.protocol == Protocol.SMB) {
                     remote.mkdir("/中转")

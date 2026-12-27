@@ -31,7 +31,8 @@ assert len(secret) >= 16
 root = "样本"
 leaf = "read + 01.bin"
 data = bytes(range(251)) * 9667 + b"duoshelf-tail"
-servers = []
+stop_ftp = threading.Event()
+ftp_threads = []
 tmp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1] / ".local")
 directory = Path(tmp.name)
 def samples(kind):
@@ -194,8 +195,18 @@ def serve_ftp(encrypted):
         Handler.certfile = tls
         Handler.tls_control_required = Handler.tls_data_required = True
     s = FTPServer(("127.0.0.1", 0), Handler, ioloop=IOLoop())
-    servers.append(s)
-    thread(lambda: s.serve_forever(handle_exit=False))
+    # Only the polling thread may close its sockets. Closing the selector
+    # concurrently with select() can raise during fixture shutdown on Windows.
+    def run():
+        try:
+            while not stop_ftp.is_set():
+                s.serve_forever(timeout=0.1, blocking=False, handle_exit=False)
+        finally:
+            s.close_all()
+
+    worker = threading.Thread(target=run, daemon=True)
+    ftp_threads.append(worker)
+    worker.start()
     return s.socket.getsockname()[1]
 
 class Dav(http.server.BaseHTTPRequestHandler):
@@ -219,7 +230,11 @@ class Dav(http.server.BaseHTTPRequestHandler):
         self.end_headers()
 
     def tag(self, path):
-        return '"' + hashlib.sha256(path.read_bytes()).hexdigest() + '"'
+        digest = hashlib.sha256()
+        with path.open("rb") as source:
+            for chunk in iter(lambda: source.read(128 * 1024), b""):
+                digest.update(chunk)
+        return '"' + digest.hexdigest() + '"'
 
     def do_PROPFIND(self):
         if not self.allow(): return
@@ -249,15 +264,19 @@ class Dav(http.server.BaseHTTPRequestHandler):
         if not self.allow(): return
         path = self.target()
         if not path.is_file(): return self.send_error(404)
-        if self.headers.get("If-Match") not in (None, self.tag(path)): return self.send_error(412)
-        payload = path.read_bytes()
+        expected = self.headers.get("If-Match")
+        if expected is not None and expected != self.tag(path): return self.send_error(412)
         offset = int(self.headers.get("Range", "bytes=0-")[6:-1])
-        self.send_response(206 if offset else 200)
-        if offset: self.send_header("Content-Range", "bytes %d-%d/%d" % (offset,len(payload)-1,len(payload)))
-        self.send_header("Content-Length", str(len(payload) - offset))
-        self.end_headers()
-        try: self.wfile.write(payload[offset:])
-        except (BrokenPipeError, OSError): pass
+        with path.open("rb") as source:
+            length = os.fstat(source.fileno()).st_size
+            if offset < 0 or offset > length: return self.send_error(416)
+            self.send_response(206 if offset else 200)
+            if offset: self.send_header("Content-Range", "bytes %d-%d/%d" % (offset, length - 1, length))
+            self.send_header("Content-Length", str(length - offset))
+            self.end_headers()
+            source.seek(offset)
+            for chunk in iter(lambda: source.read(128 * 1024), b""):
+                self.wfile.write(chunk)
 
     def do_PUT(self):
         if not self.allow(): return
@@ -265,9 +284,21 @@ class Dav(http.server.BaseHTTPRequestHandler):
         if path.exists() or self.headers.get("If-None-Match") != "*": return self.send_error(412)
         size = int(self.headers.get("Content-Length", "-1"))
         if size < 0 or size > 32*1024*1024: return self.send_error(413)
-        payload = self.rfile.read(size)
-        if len(payload) != size: return self.send_error(400)
-        with path.open("xb") as f: f.write(payload)
+        # The relay fixture receives a full SMB sample. Bound memory on both
+        # sides and send the success response only after the entire write.
+        sink = path.open("xb")
+        complete = False
+        try:
+            with sink:
+                remaining = size
+                while remaining:
+                    chunk = self.rfile.read(min(remaining, 128 * 1024))
+                    if not chunk: return self.send_error(400)
+                    sink.write(chunk)
+                    remaining -= len(chunk)
+            complete = True
+        finally:
+            if not complete: path.unlink(missing_ok=True)
         self.status(201)
 
     def do_MKCOL(self):
@@ -307,8 +338,9 @@ def serve_dav(encrypted):
 print(serve_ssh(), serve_ftp(False), serve_ftp(True), serve_dav(False), serve_dav(True),
       hashlib.sha256(data).hexdigest(), certificate, flush=True)
 sys.stdin.readline()
-for server in servers:
-    server.close_all()
+stop_ftp.set()
+for worker in ftp_threads:
+    worker.join()
 for attempt in range(25):
     try:
         tmp.cleanup()

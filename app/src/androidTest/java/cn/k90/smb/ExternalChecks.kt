@@ -92,7 +92,16 @@ internal fun exerciseExternalApps(runner: Instrumentation, screen: MainActivity,
                 var ready = false
                 runner.runOnMainSync { ready = screen.active && screen.hasWindowFocus() }
                 if (ready) break
-                check(SystemClock.uptimeMillis() < deadline) { "Did not return from external viewer" }
+                if (SystemClock.uptimeMillis() >= deadline) {
+                    var detail = ""
+                    runner.runOnMainSync {
+                        detail = "active=" + screen.active + " focus=" + screen.hasWindowFocus() +
+                            " attached=" + screen.window.decorView.isAttachedToWindow +
+                            " windows=" + android.view.inspector.WindowInspector.getGlobalWindowViews()
+                                .map { it.javaClass.simpleName + "/" + it.hasWindowFocus() }
+                    }
+                    error("Did not return from external viewer $name $detail")
+                }
                 SystemClock.sleep(80)
             }
         }

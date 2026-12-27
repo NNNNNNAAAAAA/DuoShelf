@@ -26,8 +26,8 @@ private fun Ui.fileCard(remote: Remote, size: Long, folder: String = "") = row()
 
 private fun Ui.requestCard(request: TransferRequest) = when (request) {
     is Request -> fileCard(request.remote, request.size, request.folder)
-    is PasteRequest -> panel().apply {
-        put(badge(request.clip.verb + "   ·   " + request.route), WRAP)
+    is BatchRequest -> panel().apply {
+        put(badge(request.operation + "   ·   " + request.route), WRAP)
         put(label(request.name, 16, ink, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, top = 10)
         put(label("从  " + request.clip.origin, 13, muted), top = 9)
         put(label("到  " + request.target, 13, accent, true), top = 4)
@@ -213,7 +213,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
             controls.flex(button(if (job.request.benchmark) "停止测速" else "取消传输", false, true) {
                 if (job.request.benchmark) job.control.stop(Stop.CANCEL)
                 else AlertDialog.Builder(ctx).setTitle("取消传输？").setMessage(
-                    if (job.request is PasteRequest) "停止传输并尝试清理临时项目，已经保存的项目会保留。"
+                    if (job.request is BatchRequest) "停止传输并尝试清理临时项目，已经保存的项目会保留。"
                     else "会删除本次传输的临时分片。想稍后继续，可以选择暂停。")
                     .setPositiveButton("取消传输") { _, _ -> job.control.stop(Stop.CANCEL) }
                     .setNegativeButton("保留任务", null).show()
@@ -230,20 +230,22 @@ internal class ProgressView(private val activity: TransferActivity, private val 
         title.text = when (stop) {
             Stop.PAUSE -> "正在保存断点…"
             Stop.CANCEL -> "正在停止…"
-            else -> p.phase.title
+            else -> job.phaseTitle(p)
         }
         rateLabel.text = when (p.phase) {
-            Phase.VERIFYING, Phase.CHECKPOINT -> "校验速度"
+            Phase.CHECKPOINT -> if (job.request is ArchiveRequest) "远程读取速度" else "校验速度"
+            Phase.VERIFYING -> "校验速度"
             Phase.PROBING -> "只读测速  ·  第 " + (p.trials.size + 1) + " 组"
             else -> "实时传输速度"
         }
         speed.text = cn.k90.smb.speed(p.rate)
         plot.push(p.rate)
-        ratio.text = String.format(Locale.ROOT, "%.1f%%", p.fraction * 100)
-        amount.text = formatSize(p.done) + "  /  " + formatSize(p.total)
+        val streaming = job.request is ArchiveRequest && p.phase == Phase.COPYING && p.total == 0L
+        ratio.text = if (streaming) "已处理" else String.format(Locale.ROOT, "%.1f%%", p.fraction * 100)
+        amount.text = formatSize(p.done) + if (streaming) "" else "  /  " + formatSize(p.total)
         bar.level = (p.fraction * 10000).toInt()
         remaining.text = if (p.total > 0) "剩余 " + eta(p.total - p.done, p.rate) else ""
-        details.text = if (job.request is PasteRequest) job.request.route else p.plan.toString() + if (p.connections > 0) "   ·   " + p.connections + " 个连接" else ""
+        details.text = if (job.request is BatchRequest) job.request.route else p.plan.toString() + if (p.connections > 0) "   ·   " + p.connections + " 个连接" else ""
         info.text = p.info.ifEmpty { when (p.phase) {
             Phase.CHECKPOINT -> "检查已保存的分片，损坏部分将重新读取"
             Phase.VERIFYING -> "回读本机文件，比对分段摘要并计算 SHA-256"
@@ -267,8 +269,8 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
         TransferService.dismiss()
         finish()
     }
-    val batch = job.request as? PasteRequest
-    val title = if (batch != null && p.phase == Phase.COMPLETE) batch.clip.verb + "完成" else p.phase.title
+    val batch = job.request as? BatchRequest
+    val title = if (batch != null && p.phase == Phase.COMPLETE) batch.operation + "完成" else p.phase.title
     root.put(heading(title, job.request.name))
     val (left,right) = columns(root)
     if (batch != null) {
@@ -278,7 +280,7 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
             put(label(formatSize(p.done) + " / " + formatSize(p.total), 14, muted), top = 10)
             if (p.hash.isNotEmpty()) put(label("SHA-256\n" + p.hash, 13, muted).apply { setTextIsSelectable(true) }, top = 9)
         }, top = 14)
-        if (p.phase == Phase.FAILED || p.phase == Phase.CANCELLED) {
+        if (batch is PasteRequest && (p.phase == Phase.FAILED || p.phase == Phase.CANCELLED)) {
             right.put(button("重新放入剪贴板", false) {
                 FileClipboard.value = batch.clip
                 toast("请核对源目录后重新粘贴")

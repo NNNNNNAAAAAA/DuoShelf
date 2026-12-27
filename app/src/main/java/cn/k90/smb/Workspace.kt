@@ -49,7 +49,7 @@ internal enum class Category(val title: String, val icon: Glyph, vararg val exte
     VIDEO("视频", Glyph.MOVIE, "mp4", "mkv", "avi", "mov", "m4v", "ts", "webm", "3gp", "mts", "m2ts", "wmv", "flv", "rmvb", "rm", "mpg", "mpeg", "vob"),
     AUDIO("音频", Glyph.MUSIC, "mp3", "m4a", "flac", "aac", "wav", "opus", "ogg", "ape", "m4b", "alac", "oga", "wma", "mka", "aiff", "aif", "dsf", "dff", "wv", "mid", "midi", "mp2", "adts"),
     DOCS("文档", Glyph.FILE, "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "epub", "csv", "rtf", "odt"),
-    ARCHIVES("压缩包", Glyph.ARCHIVE, "zip", "rar", "tar", "7z", "gz", "xz", "bz2", "iso"),
+    ARCHIVES("压缩包", Glyph.ARCHIVE, "zip", "rar", "tar", "7z", "tgz", "gz", "xz", "bz2", "iso"),
     PACKAGES("安装包", Glyph.APPS, "apk", "apks", "xapk", "apkm")
 }
 

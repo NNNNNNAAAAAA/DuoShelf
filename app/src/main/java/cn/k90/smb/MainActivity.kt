@@ -139,6 +139,7 @@ class MainActivity : Screen() {
     private fun reconcileConnections(): Boolean {
         if (connectionVersion == Connections.revision) return false
         connectionVersion = Connections.revision
+        RemoteThumbnail.clear()
         val profiles = book.profiles().associateBy { it.id }
         fun gone(place: Place) = place is Place.Share && place.id !in profiles
         workspace.tabs.forEach { tab ->
@@ -164,7 +165,9 @@ class MainActivity : Screen() {
             progressText?.text = workspace.localProgress
             if (job?.running == true) {
                 val p = job.view()
-                taskText?.text = p.phase.title + "   " + (p.fraction * 100).toInt() + "%   ·   " +
+                val amount = if (job.request is ArchiveRequest && p.total == 0L) formatSize(p.done)
+                    else (p.fraction * 100).toInt().toString() + "%"
+                taskText?.text = job.phaseTitle(p) + "   " + amount + "   ·   " +
                     speed(p.rate) + " MB/s   ·   " + job.request.route
             } else if (lastRunning || job != null && job !== lastJob) {
                 readPending()
@@ -172,7 +175,7 @@ class MainActivity : Screen() {
                 if (p != null && p.phase != Phase.TUNED) {
                     if (p.phase == Phase.FAILED || p.phase == Phase.RETAINED) {
                         confirm(p.phase.title, p.info, "查看任务") { go(workspace.current, Place.Transfers) }
-                    } else toast(p.phase.title + if (p.filename.isEmpty()) "" else " · " + p.filename)
+                    } else toast(job.phaseTitle(p) + if (p.filename.isEmpty()) "" else " · " + p.filename)
                 }
             }
             lastJob = job

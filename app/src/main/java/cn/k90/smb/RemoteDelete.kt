@@ -27,7 +27,7 @@ internal class DeleteTargets(storage: Storage, directory: String, items: List<It
 
     fun inUse(request: TransferRequest): Boolean = when (request) {
         is Request -> contains(request.remote)
-        is PasteRequest -> same(request.clip.source) && request.clip.items.any { overlaps(it.path) } ||
+        is BatchRequest -> same(request.clip.source) && request.clip.items.any { overlaps(it.path) } ||
             same(request.destination) && request.clip.items.any { overlaps(joinPath(request.folder, it.item.name)) }
     }
 }

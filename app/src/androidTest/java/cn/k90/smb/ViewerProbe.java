@@ -25,8 +25,18 @@ public final class ViewerProbe extends Activity {
         if (!ok) throw new IllegalStateException(step);
     }
 
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
+    private boolean started;
+
+    // Model an actual foreground reader. Finishing inside the first resume transaction
+    // can race the window transition before the launching activity has even paused.
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused || started || isFinishing()) return;
+        started = true;
+        getWindow().getDecorView().postOnAnimation(this::readGrant);
+    }
+
+    private void readGrant() {
         Intent request = getIntent();
         @SuppressWarnings("deprecation")
         ResultReceiver receiver = android.os.Build.VERSION.SDK_INT >= 33
@@ -44,8 +54,10 @@ public final class ViewerProbe extends Activity {
             } catch (Throwable problem) {
                 result.putString("failure", problem.getClass().getSimpleName() + " " + problem.getMessage());
             }
-            receiver.send(0, result);
-            runOnUiThread(this::finish);
+            runOnUiThread(() -> {
+                finish();
+                receiver.send(0, result);
+            });
         }, "ViewerProbe").start();
     }
 

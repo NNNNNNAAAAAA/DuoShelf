@@ -18,7 +18,8 @@ class RelayTest {
         val port = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
         val servers = arrayListOf<Process>()
         try {
-            fun spawn(vararg command: String) = ProcessBuilder(*command).start().also { servers += it }
+            fun spawn(vararg command: String) = ProcessBuilder(*command)
+                .redirectError(ProcessBuilder.Redirect.INHERIT).start().also { servers += it }
             val smb = spawn(binary.absolutePath, port.toString(), "3", "scratch")
             val dav = spawn(python.absolutePath,"../qa/protocols.py")
             val key = UUID.randomUUID().toString()
@@ -33,17 +34,20 @@ class RelayTest {
                     remoteTree(second, "DAV").use { bridge ->
                         val file = "/DuoShelf-sample.bin"
                         val meter = Meter(Plan(1))
+                        fun relay(from: TransferTree, to: TransferTree, src: Picked, move: Boolean) {
+                            val engine = TreeCopy(from, to, Control(), meter)
+                            engine.run(listOf(src), "", move)
+                            engine.failure?.let { throw AssertionError(meter.view().info, it) }
+                            assertEquals(meter.view().info, Phase.COMPLETE, meter.view().phase)
+                            assertEquals("ba5648f8a9fd25fc6f20d673ff8416fdeecd83cd41d538d3ba2299f4e7aed362", meter.view().hash)
+                        }
                         remoteTree(first, "sample").use { source ->
                             val src = Picked("/资料" + file, source.children("/资料").single())
-                            TreeCopy(source,bridge,Control(),meter).run(listOf(src),"",false)
-                            assertEquals(meter.view().info,Phase.COMPLETE,meter.view().phase)
-                            assertEquals("ba5648f8a9fd25fc6f20d673ff8416fdeecd83cd41d538d3ba2299f4e7aed362",meter.view().hash)
+                            relay(source, bridge, src, false)
                         }
                         remoteTree(first, "scratch").use { target ->
                             val src = Picked(file,bridge.children("").single { it.name == file.leaf() })
-                            TreeCopy(bridge,target,Control(),meter).run(listOf(src),"",true)
-                            assertEquals(meter.view().info,Phase.COMPLETE,meter.view().phase)
-                            assertEquals("ba5648f8a9fd25fc6f20d673ff8416fdeecd83cd41d538d3ba2299f4e7aed362",meter.view().hash)
+                            relay(bridge, target, src, true)
                             assertEquals(file.leaf(),target.children("").single().name)
                             assertTrue(bridge.children("").none { it.name == file.leaf() })
                         }

@@ -44,23 +44,29 @@ internal data class FileClip(val source: Storage, val items: List<Picked>, val m
     val origin get() = items.map { it.path.parentPath() }.distinct().singleOrNull()?.let { source.display(it) } ?: source.label
 }
 
-internal class PasteRequest(
-    val clip: FileClip,
-    val destination: Storage,
-    override val folder: String,
-    private val files: LocalFiles,
-    private val input: Login?,
-    private val output: Login?
-) : TransferRequest {
-    override val plan = Plan(1)
-    override val benchmark = false
+internal interface BatchRequest : TransferRequest {
+    val clip: FileClip
+    val destination: Storage
+    val operation get() = clip.verb
+    val target get() = destination.display(folder)
+    override val plan get() = Plan(1)
+    override val benchmark get() = false
     override val name get() = clip.name
     override val move get() = clip.move
     override val route get() = clip.source.protocol + " → " + destination.protocol
     override fun uses(id: String) = clip.source.profile?.id == id || destination.profile?.id == id
-    val target get() = destination.display(folder)
+    fun run(control: Control, meter: Meter)
+}
 
-    fun run(control: Control, meter: Meter) {
+internal class PasteRequest(
+    override val clip: FileClip,
+    override val destination: Storage,
+    override val folder: String,
+    private val files: LocalFiles,
+    private val input: Login?,
+    private val output: Login?
+) : BatchRequest {
+    override fun run(control: Control, meter: Meter) {
         if (clip.source.local) clip.items.forEach {
             control.check()
             if (it.item.fileId != 0L) it.item.checkLocal(java.io.File(it.path))

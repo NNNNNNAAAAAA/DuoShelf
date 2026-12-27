@@ -114,7 +114,9 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     val local = at as? Place.Device
     val root = profile?.isSmb == true && remote.share.isEmpty()
     val mountable = profile?.isSmb == true && !root
-    val preview = remote == null && at != Place.Bin && settings.getBoolean("thumbnails", true)
+    val remoteImages = remote != null && !root && profile != null &&
+        settings.getString("remoteImages", "auto") != "off"
+    val preview = remoteImages || remote == null && at != Place.Bin && settings.getBoolean("thumbnails", true)
     val focused = workspace.current == tab
     fun focus() { workspace.select(tab) }
     page.put(header(tab, if (tab.choosing) "已选 " + tab.selected.size + " 项" else title(at), true,
@@ -310,7 +312,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                         singleLineEnd()
                     }, top = 5)
                 }
-                val thumbnail = if (preview && (category == Category.PICTURES || category == Category.VIDEO))
+                val thumbnail = if (preview && (category == Category.PICTURES || !remoteImages && category == Category.VIDEO))
                     PreviewIcon(ui, glyph, color) else token(glyph, color)
                 val star = icon(Glyph.STAR, muted)
                 if (touchStars) star.background = ripple(Color.TRANSPARENT, 15)
@@ -329,7 +331,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                     minimumHeight = dp(69)
                     put(thumbnail, 42, 42)
                     flex(text, 11)
-                    if (touchStars) put(star, 45, 45, left = 3)
+                    if (touchStars) put(star, 48, 48, left = 3)
                     else {
                         put(star, 18, 18, left = 6)
                         if (type == 1) put(icon(Glyph.NEXT, muted), 17, 17, left = 6)
@@ -340,7 +342,10 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 view
             }
             val (thumbnail, texts, star) = tile.tag as EntryViews
-            thumbnail?.bind(item, data.file, type == Category.VIDEO.ordinal + 3)
+            thumbnail?.bind(item, data.file, type == Category.VIDEO.ordinal + 3,
+                if (remoteImages && !item.unsafe && validName(item.name))
+                    ViewerFile(item, remote = Remote(profile.server, remote.share, child(remote.path, item.name)),
+                        profile = profile.id) else null)
             val favorite = at.favorite(data)
             val saved = favorite != null && favorite in favorites.snapshot()
             star.visibility = if (saved || touchStars && favorite != null) View.VISIBLE else View.GONE
@@ -349,8 +354,14 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 if (touchStars) {
                     star.contentDescription = (if (saved) "取消收藏 · " else "添加收藏 · ") + item.name
                     star.setOnClickListener {
+                        if (tab.at != at || tab.choosing) return@setOnClickListener
                         focus()
-                        changeFavorites(tab, listOf(favorite), !saved)
+                        val add = favorite !in favorites.snapshot()
+                        // A second tap can arrive before GridView's next layout and view rebind.
+                        changeFavorites(tab, listOf(favorite), add)
+                        val activeNow = favorite in favorites.snapshot()
+                        star.starState(activeNow, if (activeNow) orange else muted)
+                        star.contentDescription = (if (activeNow) "取消收藏 · " else "添加收藏 · ") + item.name
                     }
                 } else star.contentDescription = "已收藏"
             }
@@ -514,6 +525,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             } else {
                 flex(button("复制", false) { copySelection(tab, false) })
                 flex(button("剪切", false) { copySelection(tab, true) }, 7)
+                flex(button("压缩", false) { focus(); pack(tab, tab.selected.toList()) }, 7)
                 if (remote == null) flex(button("移走", false, true) { trashSelected(tab) }, 7)
                 else if (remote.share.isNotEmpty()) flex(button("删除", false, true) {
                     focus()

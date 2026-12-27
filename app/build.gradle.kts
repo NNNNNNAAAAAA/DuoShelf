@@ -9,8 +9,8 @@ android {
         applicationId = "cn.k90.smb"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10104
-        versionName = "1.1.4"
+        versionCode = 10105
+        versionName = "1.1.5"
         testInstrumentationRunner = "cn.k90.smb.DeviceChecks"
     }
     buildTypes {
@@ -51,6 +51,10 @@ dependencies {
     implementation("com.google.guava:guava:33.4.8-android")
     implementation("commons-io:commons-io:2.20.0")
     implementation("org.apache.commons:commons-lang3:3.19.0")
+    implementation("net.lingala.zip4j:zip4j:2.12.0")
+    implementation("org.apache.commons:commons-compress:1.28.0")
+    implementation("org.tukaani:xz:1.13")
+    implementation("io.github.realburst:unrar5j:v3.0.1")
     implementation("org.slf4j:slf4j-nop:2.0.18")
     testImplementation("junit:junit:4.13.2")
 }

@@ -29,15 +29,16 @@ internal class History(context: Context) {
 
     fun add(job: TransferJob) {
         val result = job.view()
-        val paste = job.request as? PasteRequest
+        val paste = job.request as? BatchRequest
         val entry = JSONObject().put("name", result.filename).put("size", result.total).put("rate", result.average)
             .put("hash", result.hash).put("time", System.currentTimeMillis()).put("folder", job.request.folder)
             .put("protocol", job.request.route).put("plan", when {
                 paste == null -> result.plan.toString()
+                paste is ArchiveRequest -> paste.format.label
                 paste.clip.directMove(paste.destination) -> "共享内移动"
                 else -> "逐项回读校验"
             })
-            .put("operation", if (result.phase == Phase.RETAINED) "已复制，需核对原件" else paste?.clip?.verb ?: "复制")
+            .put("operation", if (result.phase == Phase.RETAINED) "已复制，需核对原件" else paste?.operation ?: "复制")
         if (paste != null) {
             entry.put("destination", paste.target).put("profile", paste.destination.profile?.id.orEmpty())
                 .put("share", paste.destination.share).put("note", result.info)
@@ -115,7 +116,7 @@ class TransferActivity : Screen() {
                     intent.getStringExtra("hash").orEmpty(), intent.getStringExtra("folder").orEmpty())
             }
         }
-        if (selection == null && TransferService.current?.request !is PasteRequest) finish()
+        if (selection == null && TransferService.current?.request !is BatchRequest) finish()
     }
     override fun onRetainNonConfigurationInstance(): Any? = selection
     override fun onStart() {
@@ -218,7 +219,7 @@ class TransferActivity : Screen() {
             handler.post(poll)
             return
         }
-        if (job?.request is PasteRequest) {
+        if (job?.request is BatchRequest) {
             display(resultPage(job), compact = !split)
             return
         }

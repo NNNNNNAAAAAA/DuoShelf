@@ -60,13 +60,14 @@ class TransferService : Service() {
         val pause = PendingIntent.getService(this, 1, Intent(this, TransferService::class.java).setAction(PAUSE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val label = when (p.phase) {
-            Phase.COPYING, Phase.PROBING -> speed(p.rate) + " MB/s   ·   剩余 " + eta(p.total - p.done, p.rate)
+            Phase.COPYING, Phase.PROBING -> speed(p.rate) + " MB/s   ·   " +
+                if (p.total > 0) "剩余 " + eta(p.total - p.done, p.rate) else formatSize(p.done)
             Phase.VERIFYING, Phase.CHECKPOINT -> formatSize(p.done) + " / " + formatSize(p.total)
             else -> p.info.ifEmpty { "双栖文件" }
         }
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_transfer)
-            .setContentTitle(p.phase.title + " · " + job.request.name)
+            .setContentTitle(job.phaseTitle(p) + " · " + job.request.name)
             .setContentText(label)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setContentIntent(open)
@@ -133,13 +134,13 @@ class TransferService : Service() {
     }
 
     override fun onTimeout(startId: Int, fgsType: Int) {
-        active?.let { it.control.stop(if (it.request is PasteRequest) Stop.CANCEL else Stop.PAUSE) }
+        active?.let { it.control.stop(if (it.request is BatchRequest) Stop.CANCEL else Stop.PAUSE) }
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
     override fun onDestroy() {
-        active?.let { it.control.stop(if (it.request is PasteRequest) Stop.CANCEL else Stop.PAUSE) }
+        active?.let { it.control.stop(if (it.request is BatchRequest) Stop.CANCEL else Stop.PAUSE) }
         handler.removeCallbacks(refresh)
         super.onDestroy()
     }

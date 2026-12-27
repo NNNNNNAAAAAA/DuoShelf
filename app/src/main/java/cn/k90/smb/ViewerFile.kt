@@ -62,7 +62,16 @@ internal fun Screen.openElsewhere(file: ViewerFile, choose: Boolean = false, sha
     }
 }
 
-internal fun MainActivity.launchFile(tab: Tab, entry: Entry, share: Boolean = false, choose: Boolean = false) {
+internal fun openLabel(name: String) = when {
+    isPicture(name) -> "查看图片"
+    OfficePreview.supports(name) -> "预览文档"
+    TextPreview.supports(name) -> "预览文本"
+    ArchiveFormat.detect(name) != null -> "解压或查看清单"
+    else -> "打开文件"
+}
+
+internal fun MainActivity.launchFile(tab: Tab, entry: Entry, share: Boolean = false, choose: Boolean = false,
+                                     asText: Boolean = false) {
     val shortcut = entry.shortcut
     if (shortcut != null) {
         openShortcut(tab, shortcut, choose = choose)
@@ -78,7 +87,9 @@ internal fun MainActivity.launchFile(tab: Tab, entry: Entry, share: Boolean = fa
             profile = profile.id)
     }
     val file = target(entry) ?: return
-    if (!share && !choose && isPicture(entry.item.name)) {
+    if (!share && !choose && (asText || TextPreview.supports(file.item.name) || OfficePreview.supports(file.item.name))) {
+        startActivity(DocumentActivity.intent(this, file))
+    } else if (!share && !choose && isPicture(entry.item.name)) {
         // Keep a snapshot of the visible order. Do not fetch a folder again or pre-download neighbours.
         val pictures = if (at is Place.Share || at is Place.Device) {
             tab.rows.arranged(tab.order, tab.reverse, tab.query).asSequence()
@@ -87,5 +98,7 @@ internal fun MainActivity.launchFile(tab: Tab, entry: Entry, share: Boolean = fa
         val index = pictures.indexOf(file)
         startActivity(if (index < 0) PhotoActivity.intent(this, listOf(file), 0)
             else PhotoActivity.intent(this, pictures, index))
+    } else if (!share && !choose && ArchiveFormat.detect(file.item.name) != null) {
+        archiveFile(tab, file)
     } else openElsewhere(file, choose, share)
 }

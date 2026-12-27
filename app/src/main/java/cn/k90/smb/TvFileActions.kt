@@ -177,6 +177,13 @@ internal class TvFileActions(
                 option(Glyph.MORE, "更多文件操作") { entryOptions(tab, entry) }
             }
         }
+        if (at.canSelect() && selected.isNotEmpty() && selected.none { it.shortcut != null || it.trash != null }) {
+            val one = selected.singleOrNull()
+            if (one != null && !one.item.folder && ArchiveFormat.detect(one.item.name) != null) {
+                option(Glyph.ARCHIVE, "解压或查看") { launchFile(tab, one) }
+            }
+            option(Glyph.ARCHIVE, "压缩") { pack(tab, selected) }
+        }
         if (!tab.choosing) option(Glyph.TUNE, "目录操作") { folderOptions(tab) }
         if (selected.isNotEmpty() && selected.all { it.file != null && it.trash == null }) {
             option(Glyph.TRASH, "移入回收站", true) { confirmTrash(selected) }

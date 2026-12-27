@@ -47,6 +47,7 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 .\qa\device-checks.ps1 -Mode destination
 .\qa\device-checks.ps1 -Mode large
 .\qa\device-checks.ps1 -Mode paste
+.\qa\device-checks.ps1 -Mode content
 .\qa\device-checks.ps1 -Mode playback
 .\qa\device-checks.ps1 -Mode ui
 .\qa\device-checks.ps1 -Mode tv
@@ -55,11 +56,12 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 ```
 
 - 默认测试通过临时定向的 ADB reverse 连接仅监听回环的服务端，验证 SMB 共享枚举、中文目录、4 GiB 偏移、Android Keystore、只读文档提供程序、MediaStore 发布、同名保护、暂停续传和取消。
-- 对于已核对的 Android 模拟器，`ui`、`tv`、`paste`、`playback`、`large`、`destination` 和网络协议测试默认通过模拟器的 `10.0.2.2` 访问宿主机回环服务，避免大流量与 ADB 控制共用隧道。网络协议测试也支持 `-UseAdbReverse`。各协议分别使用独立的临时目录。
+- 对于已核对的 Android 模拟器，`ui`、`tv`、`paste`、`content`、`playback`、`large`、`destination` 和网络协议测试默认通过模拟器的 `10.0.2.2` 访问宿主机回环服务，避免大流量与 ADB 控制共用隧道。网络协议测试也支持 `-UseAdbReverse`。各协议分别使用独立的临时目录。
 - `playback` 用两个名字访问同一份超过 4 GiB 的合成数据，分别走 SMB 普通文件和媒体读取路径。在同一偏移连续读 12 MiB，核对固定的 SHA-256，测试重开、尾部、4 GiB 边界、授权撤销、空闲 30 秒后读取和服务端返回 `STATUS_FILE_CLOSED` 后恢复。在模拟器上还会暂时阻塞一次读请求，保持同一授权的第一个描述符打开，再用第二个描述符打开文件并反复查询大小。第二次打开和查询必须在恢复第一次读取前完成，之后两个描述符均要读出正确内容。用于偏移测试的虚拟 MKV 只是确定性字节序列。测试计时仅覆盖 Android 文件接口读取，不代表视频解码或真实 NAS 吞吐。
 - 在独立模拟器上可另用 `-Mode vlc` 或 `-Mode next`。先安装相应的官方播放器，电脑需有带 libx264 的 FFmpeg。脚本生成 122 秒的 H.264 / AAC 测试图，测试服务从标准输入接收内容。用参数 `-GeneratedClipSha256` 传入首次运行输出的摘要，可复用同一段合成视频。请观察实际播放、暂停超过 30 秒再继续、拖到后半段，核对进度是否前进。约 210 秒后自动结束测试授权。脚本成功只代表完成了授权和交接，不能据此判定播放器通过。不要在个人设备上运行这些模式。
 - 用 `-Mode chooser` 走实际的「打开方式」菜单。在 Android TV 上分别选用 VLC 与 Next Player，检查是否只有一个活动的播放页、能读到片尾、返回后仍在双栖文件中。电视端的视频查看请求加上 `FLAG_ACTIVITY_NEW_TASK`，让播放器服务再次请求播放页时能复用任务。分享、音乐、文档和手机端均不加这个标志。
 - `destination` 与 `large` 运行真实传输服务，将合成内容写入 QA 自己的测试目录并核对独立摘要。大样本为 402,653,221 字节。ADB 隧道吞吐不能用于评价 NAS 速度。
+- `content` 使用 QA 私有目录和回环内存共享。测试两个目录和一个文件混选、核对清单、浏览输出位置、ZIP 密码压缩、清单、解压和历史，7z、TAR.GZ、TAR 读写，加密 RAR4 / RAR5 解压，SMB 图片缩略图、文本、Office 轻量预览及压缩包操作。在 Android TV 上还会检查多选后的右侧压缩入口和长文档的方向键翻页。两个带密码的 RAR 样本来自 Arcana 的公开回归集，测试口令只用于这些合成样本。
 - `paste` 在专用测试设备前台打开 QA 应用，验证本机到 SMB 多选复制、剪切回本机、单文件并发粘贴及传输记录。目录限于 QA 私有目录和回环内存共享。
 - `paste` 也使用同一个内存共享验证远端删除。以 `-Mode paste -Dialect 2` 和 `-Mode paste -Dialect 3` 分别运行，覆盖同名替换、取消、隐藏项、并发新增、收藏和剪贴板清理，以及遥控器右键再上键定位「删除」。确认按钮和取消按钮由真实系统对话框提供。
 - `qa/network-checks.ps1` 在隔离的 SFTP、FTP、FTPS、HTTP / HTTPS WebDAV 服务上创建测试文件，检查删除选定文件、保留相邻文件、拒绝错误版本或弱 ETag 和 WebDAV 整目录删除。
@@ -94,6 +96,16 @@ ffmpeg -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=2.5" -af "volu
 4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。Windows ADB 的标准输入可能改变 CRLF 字节，当前测试脚本以 Base64 流式传入测试包私有目录，在设备上还原并再次核对 SHA-256。
 5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-x.y.z.apk`、对应的 `.apk.sha256` 与 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
 6. 发行后运行 `.\qa\device-checks.ps1 -Mode release -ExpectedSigner 预期证书的64位十六进制摘要`，由 Android 端读取公开发行页并回下载验证。该验证不会发起系统安装。
+
+## 1.1.5 验证范围
+
+- Windows 上运行 17 组、共 129 项单元与集成测试，全部通过。归档和预览各有 17 项、6 项。ZIP、7z、TAR.GZ 和 TAR 分别验证纯文件夹、纯文件和混选三种情况，检查顶层清单、空目录、空文件、中文长名称、嵌套同名文件和内容。ZIP、7z 含密码往返及错误密码回滚。另测强制 ZIP64 头部、旧中文 ZIP、无效路径、大小上限、链接、同名冲突、截断、数据损坏、源目录变化和建立临时输出后取消。ZIP64 样例使用小数据验证元数据。
+- SMB 2.1 / 3.0、SFTP、FTP、FTPS 和 HTTP / HTTPS WebDAV 的回环测试会从同一目录选中一个文件和一个子目录，生成加密 ZIP，再展开比对内容、空文件和远程清单。HTTPS 测试只让单独的测试客户端信任临时证书。WebDAV 测试服务按 128 KiB 流式收发并计算 ETag，避免把整个中转文件加载到内存。SMB → WebDAV → SMB 往返仍用原有超时、文件大小和 SHA-256 检查。
+- 在桌面 JVM 上用正式构建的代码混选一个 4,294,967,342 字节的文件和一个带说明文件的目录，生成加密 ZIP64、解压到独立目录并逐文件比对 SHA-256。大文件开头 20 MiB 为伪随机内容，中间为零，尾部标记位于 4 GiB 之后。包大小 25,133,600 字节。该测试只验证大于 4 GiB 的输入文件。
+- Windows 7-Zip、tar 与归档模块双向读写并比对内容，含 AES ZIP、中文密码的 7z、TAR.GZ、TAR。另将 [Arcana 的 10 个 RAR 样本](https://github.com/RealBurst/arcana/tree/v1.4.1/test/samples/rar) 展开后比对 45 个文件的 SHA-256，包含加密文件名、固实压缩和 Unicode 文件名。正式代码还读取了 python-docx、XlsxWriter、openpyxl 和 python-pptx 生成的 4 个文档。
+- 文档测试包含 UTF-8 及 UTF-16 BOM、GB18030、切换编码、Unicode 分页边界、Word 文本片段和换行、Excel 稀疏列、共享字符串、公式缓存、PowerPoint 幻灯片顺序、外部引用和拒绝含实体声明的 XML。
+- 体积对比使用相同签名阶段的未签名 release APK。加入轻量 Office 内容预览时从 7,579,709 字节增加至 7,590,325 字节，加入 RAR 后增至 7,674,185 字节。分别相差 10,616 和 83,860 字节。后续界面、校验和签名还会影响最终大小。
+- Android TV 36 模拟器通过了签名覆盖升级、手机与电视两种布局、星标触控、遥控器多选和目录刷新验证。内容测试通过混选加密 ZIP、7z、TAR.GZ、TAR、RAR4 / RAR5 加密头及模拟共享卷重名保护，随后发现长文本首次打开时焦点在返回键，方向键翻页测试未通过。1.1.5 作为手机试用版本，电视阅读器初始焦点将在后续版本修正。
 
 ## 1.1.4 验证范围
 

@@ -201,7 +201,11 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         action("复制")
         frame("actions")
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        action("移入回收站")
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        action("压缩")
+        repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
         action("剪切")
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("cut result") { !tab.choosing && screen.workspace.clip?.let { it.move && it.items.size == 2 } == true }
@@ -242,7 +246,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
     }
 
     /** Dispatch touches to the list itself so a star cannot swallow taps on the rest of the row. */
-    private fun tapRow(list: GridView, view: View) {
+    internal fun tapRow(list: GridView, view: View) {
         val point = IntArray(2)
         val parent = IntArray(2)
         view.getLocationInWindow(point)
@@ -304,6 +308,38 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
         jump(Place.Device(source))
         ui { check(find("取消收藏此目录").isActivated) }
         star(local.name, Favorite.Local(local), 4)
+        if (!screen.tv) {
+            ui {
+                val list = grid()
+                val icon = find("取消收藏 · " + local.name)
+                check(icon.width >= context.dp(48) && icon.height >= context.dp(48))
+                tapRow(list, icon)
+            }
+            // View dispatches performClick on a later main-loop turn. Verify the rebound view as well as storage.
+            waitFor("single tap clears star") {
+                Favorite.Local(local) !in screen.favorites.snapshot() &&
+                    grid().all().any { it.contentDescription == "添加收藏 · " + local.name && !it.isActivated }
+            }
+            ui { tapRow(grid(), find("添加收藏 · " + local.name)) }
+            waitFor("single tap adds star") {
+                Favorite.Local(local) in screen.favorites.snapshot() &&
+                    grid().all().any { it.contentDescription == "取消收藏 · " + local.name && it.isActivated }
+            }
+            val revision = FavoriteStore.revision
+            ui {
+                val list = grid()
+                val icon = find("取消收藏 · " + local.name)
+                tapRow(list, icon)
+                tapRow(list, icon)
+            }
+            waitFor("two fast star taps") {
+                FavoriteStore.revision >= revision + 2 && Favorite.Local(local) in screen.favorites.snapshot() &&
+                    grid().all().any { it.contentDescription == "取消收藏 · " + local.name && it.isActivated }
+            }
+            check(tab.at == Place.Device(source) && !tab.loading)
+            note("Phone quick-star: 48dp target, single and double tap, actual storage and icon state passed")
+            frame("quick-star")
+        }
         check(FavoriteStore(context).snapshot() == expected) { "A fresh store lost or duplicated a bookmark" }
         jump(Place.Favorites)
         check(tab.rows.size == expected.size && tab.rows.all { it.origin.isNotBlank() })

@@ -19,7 +19,7 @@ import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-/** Local previews only. Recycled tiles never receive an old request's image. */
+/** Recycled tiles never receive an old request's image. */
 internal class PreviewIcon(ui: Ui, glyph: Glyph, color: Int) : FrameLayout(ui.ctx) {
     private val image = ImageView(context).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
@@ -30,8 +30,20 @@ internal class PreviewIcon(ui: Ui, glyph: Glyph, color: Int) : FrameLayout(ui.ct
         addView(ui.token(glyph, color), LayoutParams(MATCH, MATCH))
         addView(image, LayoutParams(MATCH, MATCH))
     }
-    fun bind(item: Item, file: File?, video: Boolean) {
+    private var ticket: RemoteThumbnail? = null
+    override fun onDetachedFromWindow() {
+        ticket?.cancel()
+        super.onDetachedFromWindow()
+    }
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) ticket?.cancel()
+    }
+    fun bind(item: Item, file: File?, video: Boolean, remote: ViewerFile? = null) {
+        ticket?.cancel()
+        ticket = null
         if (file != null) LocalPreview.bind(image, item, file, video)
+        else if (remote != null) ticket = RemoteThumbnail(image, remote)
         else { image.tag = null; image.setImageDrawable(null) }
     }
 }

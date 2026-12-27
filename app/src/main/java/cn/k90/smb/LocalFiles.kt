@@ -23,7 +23,8 @@ class LocalFiles(volumes: List<Volume>) {
         }
         fun unique(directory: File, name: String): File {
             val value = name(name)
-            val split = value.lastIndexOf('.').takeIf { it > 0 } ?: value.length
+            val split = if (value.length > 7 && value.endsWith(".tar.gz", true)) value.length - 7
+                else value.lastIndexOf('.').takeIf { it > 0 } ?: value.length
             var candidate = File(directory, value)
             var counter = 1
             while (Files.exists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)) {
@@ -54,7 +55,8 @@ class LocalFiles(volumes: List<Volume>) {
         val root = volume(dir).root
         return items.filter { f ->
             (hidden || !f.name.startsWith('.')) && f.name != TRASH &&
-                !temporary.matches(f.name) && !Files.isSymbolicLink(f.toPath()) &&
+                !temporary.matches(f.name) && !f.name.startsWith(".duoshelf-stage-") &&
+                !Files.isSymbolicLink(f.toPath()) &&
                 f != File(root, "Android/data") && f != File(root, "Android/obb")
         }
     }

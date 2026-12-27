@@ -1,0 +1,6 @@
+<resources>
+    <string name="archive_gbk_names">强制按旧版中文编码读取文件名（GBK）</string>
+    <string name="document_pages">%1$d / %2$d</string>
+    <string name="document_tv_turn_pages">%1$d / %2$d\u2003左右翻页 · 确定调出工具</string>
+    <string name="document_tv_tools">%1$d / %2$d\u2003确定调出工具</string>
+</resources>

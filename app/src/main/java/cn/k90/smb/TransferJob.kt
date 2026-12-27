@@ -29,13 +29,20 @@ internal class TransferJob(val request: TransferRequest) {
             progress.copy(phase = Phase.HOLDING, rate = 0.0, info = "本次传输已暂停，继续时需要保持连接")
     }
 
+    fun phaseTitle(progress: Progress) = when {
+        request is ArchiveRequest && progress.phase == Phase.CHECKPOINT -> "读取远程压缩包"
+        request is ArchiveRequest && progress.phase == Phase.COPYING -> "正在" + request.operation
+        request is ArchiveRequest && progress.phase == Phase.COMPLETE -> request.operation + "完成"
+        else -> progress.phase.title
+    }
+
     fun pause() {
-        if (request is PasteRequest) control.toggleHold() else control.stop(Stop.PAUSE)
+        if (request is BatchRequest) control.toggleHold() else control.stop(Stop.PAUSE)
     }
 
     fun run(store: DownloadStore) {
         try {
-            if (request is PasteRequest) {
+            if (request is BatchRequest) {
                 request.run(control, meter)
                 return
             }

@@ -161,8 +161,12 @@ private fun MainActivity.fileOptions(tab: Tab, entry: Entry) = actions(entry.ite
         option(Glyph.FOLDER, "打开文件夹") { openFolder(tab, entry) }
         option(Glyph.TABS, "在新标签中打开") { openFolder(tab, entry, true) }
     } else {
-        option(Glyph.OPEN, if (isPicture(entry.item.name)) "查看图片" else "打开文件",
+        option(Glyph.OPEN, openLabel(entry.item.name),
             if (file == null) "按需读取远程文件" else "") { launchFile(tab, entry) }
+        if (!TextPreview.supports(entry.item.name) && !OfficePreview.supports(entry.item.name) && !isPicture(entry.item.name) &&
+            ArchiveFormat.detect(entry.item.name) == null && mediaType(entry.item.name).substringBefore('/') !in setOf("video", "audio")) {
+            option(Glyph.FILE, "按文本预览", "只读前 256 KiB") { launchFile(tab, entry, asText = true) }
+        }
         option(Glyph.APPS, "打开方式", "选择其他应用") { launchFile(tab, entry, choose = true) }
         if (file != null) option(Glyph.SHARE, "分享…") { launchFile(tab, entry, true) }
     }
@@ -178,6 +182,7 @@ private fun MainActivity.fileOptions(tab: Tab, entry: Entry) = actions(entry.ite
         option(Glyph.COPY, "复制") { copySelection(tab, false, listOf(entry)) }
         option(Glyph.MOVE, "剪切") { copySelection(tab, true, listOf(entry)) }
         option(Glyph.MULTI, "多选") { tab.choosing = true; tab.selected.add(entry); render() }
+        option(Glyph.ARCHIVE, "压缩", "ZIP、7z 或 TAR") { pack(tab, listOf(entry)) }
     }
     if (file != null) {
         option(Glyph.EDIT, "重命名") { renameEntry(at, entry) }

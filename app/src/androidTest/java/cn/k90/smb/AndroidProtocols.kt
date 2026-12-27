@@ -128,6 +128,7 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
                         }
                     }
                     TransferChecks.exercise(login,root,kind.name,dav)
+                    note("$kind mixed remote file + folder AES ZIP, round trip and source listing passed")
                     note("$kind bidirectional file and directory operations passed")
                     note("$kind reviewed remote delete, metadata and untouched sibling passed")
                 }

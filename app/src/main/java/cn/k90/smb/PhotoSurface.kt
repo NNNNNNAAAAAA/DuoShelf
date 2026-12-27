@@ -35,6 +35,18 @@ internal fun previewSample(width: Int, height: Int, heap: Long): Int {
     }
 }
 
+internal fun photoOrientation(orientation: Int): Pair<Int, Boolean> {
+    val degrees = when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSVERSE -> 90
+        ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180
+        ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE -> 270
+        else -> 0
+    }
+    val mirror = orientation in intArrayOf(ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
+        ExifInterface.ORIENTATION_FLIP_VERTICAL, ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)
+    return degrees to mirror
+}
+
 internal fun ViewerFile.decodePhoto(ctx: Context, valid: () -> Boolean): Photo = open(ctx, valid).use { descriptor ->
     val fd = descriptor.fileDescriptor
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -47,14 +59,7 @@ internal fun ViewerFile.decodePhoto(ctx: Context, valid: () -> Boolean): Photo =
         Os.lseek(fd, 0L, OsConstants.SEEK_SET)
         ExifInterface(fd).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
-    val degrees = when (orientation) {
-        ExifInterface.ORIENTATION_ROTATE_90, ExifInterface.ORIENTATION_TRANSVERSE -> 90
-        ExifInterface.ORIENTATION_ROTATE_180, ExifInterface.ORIENTATION_FLIP_VERTICAL -> 180
-        ExifInterface.ORIENTATION_ROTATE_270, ExifInterface.ORIENTATION_TRANSPOSE -> 270
-        else -> 0
-    }
-    val mirror = orientation in intArrayOf(ExifInterface.ORIENTATION_FLIP_HORIZONTAL,
-        ExifInterface.ORIENTATION_FLIP_VERTICAL, ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)
+    val (degrees, mirror) = photoOrientation(orientation)
     if (!valid()) throw IOException("预览已取消")
     Os.lseek(fd, 0L, OsConstants.SEEK_SET)
     options.inJustDecodeBounds = false

@@ -28,6 +28,36 @@ internal data class Picked(val path: String, val item: Item) {
     init { require(item.name == path.leaf() && validName(item.name)) { "未选中有效项目" } }
 }
 
+/** In a complete snapshot every descendant is expected, including empty directories.
+ * Siblings outside the selection may change independently. */
+internal fun TransferTree.validatePicks(items: List<Picked>, selected: Set<String>, control: Control,
+                                        completeSnapshot: Boolean = false) {
+    val byParent = items.groupBy { it.path.parentPath() }
+    val complete = if (completeSnapshot) items.filter { it.item.folder }.mapTo(HashSet()) { it.path } else emptySet()
+    for (parent in byParent.keys + complete) {
+        control.check()
+        val entries = byParent[parent].orEmpty()
+        val listing = children(parent)
+        if (parent in complete && listing.size != entries.size)
+            throw RemoteProblem("文件夹内容已变化，请刷新后重新选择")
+        val actual = listing.associateBy { it.name }
+        for (entry in entries) {
+            val now = actual[entry.item.name]
+            val item = entry.item
+            if (now == null || now.unsafe || item.replacedBy(now) ||
+                now.folder != item.folder || !item.folder && (now.size != item.size ||
+                    item.modified > 0 && now.modified > 0 && now.modified / 1000 != item.modified / 1000)) {
+                throw RemoteProblem("所选项目已变化，请刷新后重新选择")
+            }
+            var above = parent
+            while (selected.isNotEmpty() && above.isNotEmpty()) {
+                require(above.lowercase() !in selected) { "所选项目包含父目录，请只选父目录" }
+                above = above.parentPath()
+            }
+        }
+    }
+}
+
 internal data class Proof(val stamp: Stamp, val sha: String)
 
 /** Recover one early FTP data-channel EOF without trusting REST or appending
@@ -136,29 +166,11 @@ internal class TreeCopy(
         val selected = items.map { it.path.lowercase() }.toSet()
         require(selected.size == items.size) { "不能重复选择同一项目" }
         val existing = target.children(folder).mapTo(HashSet()) { it.name.lowercase() }
-        val byParent = items.groupBy { it.path.parentPath() }
-        for ((parent, entries) in byParent) {
-            control.check()
-            val actual = source.children(parent).associateBy { it.name }
-            for (entry in entries) {
-                val now = actual[entry.item.name]
-                val item = entry.item
-                if (now == null || now.unsafe || item.replacedBy(now) ||
-                    now.folder != item.folder || !item.folder && (now.size != item.size ||
-                        item.modified > 0 && now.modified > 0 && now.modified / 1000 != item.modified / 1000)) {
-                    throw RemoteProblem("所选项目已变化，请刷新后重新选择")
-                }
-                var above = parent
-                while (above.isNotEmpty()) {
-                    require(above.lowercase() !in selected) { "所选项目包含父目录，请只选父目录" }
-                    above = above.parentPath()
-                }
-                if (same) {
-                    require(!move || !parent.equals(folder, true)) { "所选项目已在此目录" }
-                    require(!item.folder || !(folder + "/").startsWith(entry.path + "/", true)) {
-                        "不能将文件夹粘贴到自身或子目录"
-                    }
-                }
+        source.validatePicks(items, selected, control)
+        if (same) for (entry in items) {
+            require(!move || !entry.path.parentPath().equals(folder, true)) { "所选项目已在此目录" }
+            require(!entry.item.folder || !(folder + "/").startsWith(entry.path + "/", true)) {
+                "不能将文件夹粘贴到自身或子目录"
             }
         }
         for ((i, pick) in items.withIndex()) {

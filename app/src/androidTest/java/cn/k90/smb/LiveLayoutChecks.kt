@@ -50,6 +50,24 @@ internal fun LayoutChecks.exerciseChanges(tab: Tab, profile: Profile, source: Fi
         anchored = marker()
         if (screen.tv) key(KeyEvent.KEYCODE_DPAD_RIGHT)
     }
+    if (!screen.tv) {
+        val prior = screen.favorites.snapshot()
+        for (add in listOf(true, false)) {
+            lateinit var ref: Favorite.Local
+            ui {
+                val list = grid()
+                val entry = entryAt(list.firstVisiblePosition + 1)
+                ref = Favorite.Local(requireNotNull(entry.file))
+                val label = (if (add) "添加收藏 · " else "取消收藏 · ") + entry.item.name
+                val button = list.getChildAt(1).all().first { it.contentDescription == label }
+                tapRow(list, button)
+            }
+            waitFor("scrolling star toggle") { screen.favorites.snapshot() == if (add) prior + ref else prior }
+            stable(anchored)
+            check(tab.at == Place.Device(watched) && !tab.choosing)
+        }
+        note("Phone star after scrolling: exact item, second tap and unchanged pixel offset passed")
+    }
     val early = File(watched, "000-new.txt").apply { writeText("new") }
     if (screen.tv) {
         SystemClock.sleep(1450)

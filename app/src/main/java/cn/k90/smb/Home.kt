@@ -171,6 +171,19 @@ internal fun MainActivity.preferences() = actions("文件管理设置") {
         if (preview) LocalPreview.clear()
         render()
     }
+    val policies = linkedMapOf("auto" to "仅非计费网络", "always" to "所有网络", "off" to "不自动读取")
+    val policy = settings.getString("remoteImages", "auto")
+    option(Glyph.IMAGE, "远程图片缩略图", policies[policy].orEmpty() + " · 仅在内存缓存") {
+        actions("远程图片缩略图") {
+            for ((key, title) in policies) option(if (key == policy) Glyph.CHECK else Glyph.IMAGE, title) {
+                settings.edit().putString("remoteImages", key).apply()
+                RemoteThumbnail.clear()
+                render()
+            }
+            root.put(ui.label("按需读取可见图片，单张最多 4 MiB。较大的 JPEG 尝试读取内嵌缩略图。关闭后仍可点开图片。", 13, ui.muted)
+                .apply { pad(9, 8) })
+        }
+    }
     option(Glyph.DRIVE, "本机文件权限", if (canManage()) "已允许管理本机文件" else if (android.os.Build.VERSION.SDK_INT < 29) "管理和保存文件需要授权" else "单文件复制到 Download 免授权") {
         if (!canManage()) requestStorage(Place.Device(primaryRoot))
         else startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -196,7 +209,7 @@ internal fun MainActivity.tasksPage(tab: Tab): View = with(ui) {
     val record = workspace.pending
     if (job != null && job.view().phase != Phase.COMPLETE) {
         val p = job.view()
-        root.put(actionRow(Glyph.TASKS, p.phase.title + " · " + job.request.name,
+        root.put(actionRow(Glyph.TASKS, job.phaseTitle(p) + " · " + job.request.name,
             job.request.route + if (p.phase.terminal) "   ·   " + p.info else "   ·   查看详情",
             if (p.phase == Phase.FAILED || p.phase == Phase.RETAINED) orange else accent) {
             TransferActivity.launch(this@tasksPage)

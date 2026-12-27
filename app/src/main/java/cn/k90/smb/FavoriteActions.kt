@@ -123,6 +123,9 @@ internal fun MainActivity.openShortcut(tab: Tab, item: Favorite, new: Boolean = 
                     book.profile(at.id) != p || item !in favorites.snapshot()) return@async
                 result.onFailure { toast(it.explain()) }.onSuccess { file ->
                     if (!choose && isPicture(file.item.name)) startActivity(PhotoActivity.intent(this, listOf(file), 0))
+                    else if (!choose && (TextPreview.supports(file.item.name) || OfficePreview.supports(file.item.name)))
+                        startActivity(DocumentActivity.intent(this, file))
+                    else if (!choose && ArchiveFormat.detect(file.item.name) != null) archiveFile(tab, file)
                     else openElsewhere(file, choose)
                 }
             }

@@ -66,17 +66,21 @@ internal fun MainActivity.clipboardKey(event: KeyEvent): Boolean {
     return true
 }
 
+internal fun MainActivity.selection(at: Place, entries: List<Entry>, move: Boolean = false): FileClip {
+    val storage = storage(at)
+    val parent = at.folderPath()
+    val picked = entries.map {
+        require(it.shortcut == null && it.trash == null && (it.file != null) == storage.local) { "请刷新后重新选择" }
+        Picked(it.file?.portablePath ?: joinPath(parent, it.item.name), it.item)
+    }
+    return FileClip(storage, picked, move)
+}
+
 internal fun MainActivity.copySelection(tab: Tab, move: Boolean, entries: List<Entry> = tab.selected.toList()) {
     if (!tab.at.canSelect() || entries.isEmpty()) { toast("请先选择项目"); return }
     if (entries.any { it.shortcut != null }) { toast("请先从收藏打开所在目录再操作"); return }
     val clip = try {
-        val storage = storage(tab.at)
-        val parent = tab.at.folderPath()
-        val picked = entries.map {
-            require(it.trash == null && (it.file != null) == storage.local) { "请刷新后重新选择" }
-            Picked(it.file?.portablePath ?: joinPath(parent, it.item.name), it.item)
-        }
-        FileClip(storage, picked, move)
+        selection(tab.at, entries, move)
     } catch (e: Exception) { toast(e.explain()); return }
     workspace.clip = clip
     tab.choosing = false
