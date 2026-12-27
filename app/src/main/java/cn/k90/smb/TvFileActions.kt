@@ -180,6 +180,9 @@ internal class TvFileActions(
         if (!tab.choosing) option(Glyph.TUNE, "目录操作") { folderOptions(tab) }
         if (selected.isNotEmpty() && selected.all { it.file != null && it.trash == null }) {
             option(Glyph.TRASH, "移入回收站", true) { confirmTrash(selected) }
+        } else if (at is Place.Share && canDeleteRemote(at, selected)) {
+            // Keep last so a single UP from the first action reaches Delete.
+            option(Glyph.TRASH, "删除", true) { confirmRemoteDelete(tab, at, selected) }
         }
     }
 

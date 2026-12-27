@@ -42,7 +42,9 @@ class Login(val server: Server, val user: String, val domain: String, private va
 data class Item(val name: String, val folder: Boolean, val size: Long, val modified: Long,
                 val unsafe: Boolean = false,
                 // Optional directory identity. Not a substitute for file content verification.
-                val fileId: Long = 0L)
+                val fileId: Long = 0L,
+                val created: Long = 0L, val etag: String = "", val hidden: Boolean = false,
+                val writtenTicks: Long = 0L, val changedTicks: Long = 0L)
 data class Listing(val items: List<Item>, val protocol: String)
 
 internal class Link private constructor(
@@ -96,6 +98,14 @@ internal class Link private constructor(
     }
 }
 
+internal fun FileIdBothDirectoryInformation.toItem() =
+    Item(fileName, fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L,
+        endOfFile, lastWriteTime.toEpochMillis(),
+        fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L,
+        fileId = fileId.takeUnless { it == -1L } ?: 0L, created = creationTime.windowsTimeStamp,
+        hidden = fileAttributes and FileAttributes.FILE_ATTRIBUTE_HIDDEN.value != 0L,
+        writtenTicks = lastWriteTime.windowsTimeStamp, changedTicks = changeTime.windowsTimeStamp)
+
 object Smb {
     fun list(login: Login, share: String, path: String): Listing = Link.open(login).use { list(it, share, path) }
 
@@ -112,11 +122,7 @@ object Smb {
             disk.list(path, FileIdBothDirectoryInformation::class.java, null,
                 EnumSet.of(AccessMask.FILE_LIST_DIRECTORY, AccessMask.FILE_READ_ATTRIBUTES))
                 .filter { validName(it.fileName) }
-                .map {
-                    val folder = it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L
-                    Item(it.fileName, folder, it.endOfFile, it.lastWriteTime.toEpochMillis(),
-                        fileId = it.fileId.takeUnless { id -> id == -1L } ?: 0L)
-                }
+                .map { it.toItem() }
         }
         return Listing(items.sortedWith(compareByDescending<Item> { it.folder }
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name }), link.protocol)
@@ -208,6 +214,8 @@ fun Throwable.explain(): String {
     return when (status) {
         "STATUS_LOGON_FAILURE", "STATUS_WRONG_PASSWORD", "STATUS_NO_SUCH_USER" -> "登录失败，请检查用户名、域和密码。请使用账户密码，不能使用 PIN。"
         "STATUS_ACCOUNT_LOCKED_OUT", "STATUS_ACCOUNT_DISABLED" -> "账户已被锁定或禁用，请检查 Windows 账户状态"
+        "STATUS_DIRECTORY_NOT_EMPTY" -> "目录中仍有项目，请刷新后核对"
+        "STATUS_CANNOT_DELETE" -> "服务器不允许删除，请检查权限和只读属性"
         "STATUS_ACCESS_DENIED" -> "没有所需的访问权限，请核对共享和文件权限"
         "STATUS_OBJECT_NAME_NOT_FOUND", "STATUS_OBJECT_PATH_NOT_FOUND" -> "文件或路径已不存在，请刷新目录"
         "STATUS_OBJECT_NAME_COLLISION" -> "目标已存在，未覆盖"

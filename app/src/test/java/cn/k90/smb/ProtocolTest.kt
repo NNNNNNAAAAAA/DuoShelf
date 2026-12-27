@@ -5,7 +5,9 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.nio.file.Files
+import okhttp3.OkHttpClient
+import javax.net.ssl.X509TrustManager
+import javax.net.ssl.SSLHandshakeException
 import java.security.KeyStore
 import java.security.cert.CertificateFactory
 import java.util.Base64
@@ -22,10 +24,8 @@ class ProtocolTest {
         val fixture = ProcessBuilder(python.absolutePath, "../qa/protocols.py")
             .redirectError(ProcessBuilder.Redirect.INHERIT).start()
         val key = UUID.randomUUID().toString()
-        val ca = Files.createTempFile("duoshelf-test-only-", ".p12")
-        val trustStore = System.getProperty("javax.net.ssl.trustStore")
-        val trustPassword = System.getProperty("javax.net.ssl.trustStorePassword")
         val oldSSL = SSLContext.getDefault()
+        var localClient: OkHttpClient? = null
         try {
             fixture.outputStream.write((key + "\n").toByteArray())
             fixture.outputStream.flush()
@@ -35,13 +35,15 @@ class ProtocolTest {
             val trusted = KeyStore.getInstance("PKCS12").apply {
                 load(null, null)
                 setCertificateEntry("localhost", cert)
-                Files.newOutputStream(ca).use { store(it, key.toCharArray()) }
             }
-            // Only the isolated JVM test worker trusts this one-hour localhost certificate.
+            // The production HTTP client may have been initialized by another test.
+            // Trust this single fixture certificate only in a dedicated HTTPS client.
             val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
-            SSLContext.setDefault(SSLContext.getInstance("TLS").apply { init(null, factory.trustManagers, null) })
-            System.setProperty("javax.net.ssl.trustStore", ca.toString())
-            System.setProperty("javax.net.ssl.trustStorePassword", key)
+            val manager = factory.trustManagers.filterIsInstance<X509TrustManager>().single()
+            val onlyLocal = SSLContext.getInstance("TLS").apply { init(null, arrayOf(manager), null) }
+            val https = OkHttpClient.Builder().sslSocketFactory(onlyLocal.socketFactory, manager)
+                .followRedirects(false).followSslRedirects(false).proxy(java.net.Proxy.NO_PROXY).build()
+            localClient = https
             val protocols = listOf(Protocol.SFTP, Protocol.FTP, Protocol.FTPS, Protocol.DAV, Protocol.DAVS)
             for ((i, kind) in protocols.withIndex()) {
                 println("start $kind")
@@ -58,12 +60,19 @@ class ProtocolTest {
                     identity.fingerprint
                 } else ""
                 Login(server, "fixture", "", key.toCharArray(), pin).use { login ->
-                    val dir = Network.list(login, kind.name, "").items.single()
+                    if (kind == Protocol.DAVS) assertThrows(SSLHandshakeException::class.java) {
+                        Network.list(login, kind.name, "")
+                    }
+                    val dav = if (kind == Protocol.DAVS) Dav(login, https) else null
+                    // ProtectedFtp takes SSLContext.getDefault() in this isolated test worker.
+                    if (kind == Protocol.FTPS) SSLContext.setDefault(onlyLocal)
+                    fun list(path: String) = dav?.list("/" + path) ?: Network.list(login, kind.name, path).items
+                    val dir = list("").single()
                     assertEquals("样本", dir.name)
-                    val item = Network.list(login, kind.name, dir.name).items.single { it.name == "read + 01.bin" }
+                    val item = list(dir.name).single { it.name == "read + 01.bin" }
                     assertEquals("read + 01.bin", item.name)
                     val remote = Remote(server, kind.name, child(dir.name, item.name))
-                    Network.open(login, remote).use { input ->
+                    (dav?.reader("/" + dir.name + "/" + item.name) ?: Network.open(login, remote)).use { input ->
                         val stamp = input.stamp()
                         assertEquals(item.size, stamp.size)
                         val sample = input.fingerprint(item.size, Control())
@@ -74,17 +83,14 @@ class ProtocolTest {
                         assertEquals(sample, input.fingerprint(stamp.size, Control()))
                         println("$kind $sample bytes=" + stamp.size)
                     }
-                    TransferChecks.exercise(login,File("../.local"),kind.name)
+                    TransferChecks.exercise(login,File("../.local"),kind.name,dav)
+                    if (kind == Protocol.FTPS) SSLContext.setDefault(oldSSL)
                     println("$kind bidirectional file and directory operations OK")
                 }
             }
         } finally {
             SSLContext.setDefault(oldSSL)
-            if (trustStore == null) System.clearProperty("javax.net.ssl.trustStore")
-            else System.setProperty("javax.net.ssl.trustStore", trustStore)
-            if (trustPassword == null) System.clearProperty("javax.net.ssl.trustStorePassword")
-            else System.setProperty("javax.net.ssl.trustStorePassword", trustPassword)
-            Files.deleteIfExists(ca)
+            localClient?.connectionPool?.evictAll()
             fixture.outputStream.close()
             if (!fixture.waitFor(5, TimeUnit.SECONDS)) fixture.destroyForcibly()
         }

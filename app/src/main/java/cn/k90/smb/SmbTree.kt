@@ -12,9 +12,10 @@ import java.io.OutputStream
 import java.util.EnumSet
 
 /** One session per side. FILE_CREATE and replaceIfExists=false are enforced on the server. */
-internal class SmbTree(login: Login, share: String) : TransferTree {
+internal class SmbTree(login: Login, share: String) : DeleteTree {
     override val scope = login.server.scope(share)
     private val link = Link.open(login)
+    override val deleteIdentity get() = scope + "|" + link.serverId
     private val disk = try { link.disk(share) } catch (e: Throwable) { link.close(); throw e }
     private val readOnly = EnumSet.of(SMB2ShareAccess.FILE_SHARE_READ)
     private val noLinks = EnumSet.of(SMB2CreateOptions.FILE_OPEN_REPARSE_POINT)
@@ -29,17 +30,12 @@ internal class SmbTree(login: Login, share: String) : TransferTree {
     override fun children(folder: String): List<Item> =
         disk.list(smb(folder), FileIdBothDirectoryInformation::class.java, null,
             EnumSet.of(AccessMask.FILE_LIST_DIRECTORY, AccessMask.FILE_READ_ATTRIBUTES))
-            .filter { it.fileName != "." && it.fileName != ".." }.map {
-                Item(it.fileName, it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value != 0L,
-                    it.endOfFile, it.lastWriteTime.toEpochMillis(),
-                    it.fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L,
-                    fileId = it.fileId.takeUnless { id -> id == -1L } ?: 0L)
-            }
+            .filter { it.fileName != "." && it.fileName != ".." }.map { it.toItem() }
 
-    private fun open(path: String, directory: Boolean, deleting: Boolean): DiskEntry {
+    private fun open(path: String, directory: Boolean, deleting: Boolean, reviewed: Item? = null): DiskEntry {
         require(path.isNotEmpty())
         val access = EnumSet.of(AccessMask.FILE_READ_ATTRIBUTES)
-        if (!directory) access.add(AccessMask.FILE_READ_DATA)
+        if (!directory && reviewed == null) access.add(AccessMask.FILE_READ_DATA)
         if (deleting) access.add(AccessMask.DELETE)
         val entry = if (directory)
             disk.openDirectory(smb(path), access, null, readOnly, SMB2CreateDisposition.FILE_OPEN, noLinks)
@@ -49,6 +45,16 @@ internal class SmbTree(login: Login, share: String) : TransferTree {
             if (info.standardInformation.isDirectory != directory ||
                 info.basicInformation.fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L)
                 throw RemoteProblem("不能操作链接或已变化的 SMB 文件")
+            // Compare the opened object itself, denying writes and replacement until close.
+            if (reviewed != null) {
+                val basic = info.basicInformation
+                val id = info.internalInformation.indexNumber
+                if (reviewed.fileId != 0L && reviewed.fileId != id ||
+                    reviewed.created != basic.creationTime.windowsTimeStamp ||
+                    !directory && (reviewed.size != info.standardInformation.endOfFile ||
+                        reviewed.writtenTicks != basic.lastWriteTime.windowsTimeStamp ||
+                        reviewed.changedTicks != basic.changeTime.windowsTimeStamp)) changedSelection()
+            }
             return entry
         } catch (e: Throwable) {
             entry.close()
@@ -93,6 +99,19 @@ internal class SmbTree(login: Login, share: String) : TransferTree {
         open(path, directory, true).use { entry ->
             if (expected != null) SmbReader(link, entry as SmbFile, false).confirmOriginal(expected, control)
             control.check()
+            entry.deleteOnClose()
+        }
+    }
+
+    override fun checkCandidate(item: Item) { smb(item.name) }
+
+    override fun checkFolder(path: String, expected: Item?) {
+        open(path, true, false, expected).close()
+    }
+
+    override fun deleteOne(pick: Picked, check: () -> Unit) {
+        open(pick.path, pick.item.folder, true, pick.item).use { entry ->
+            check()
             entry.deleteOnClose()
         }
     }

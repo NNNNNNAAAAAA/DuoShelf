@@ -5,7 +5,7 @@ import java.io.OutputStream
 
 internal fun Server.scope(share: String) = listOf(protocol.name, host.lowercase(), port, share.lowercase()).joinToString("|")
 
-internal fun remoteTree(login: Login, share: String): TransferTree {
+internal fun remoteTree(login: Login, share: String): DeleteTree {
     require(validName(share)) { "请进入具体的共享目录" }
     return when (login.server.protocol) {
         Protocol.SMB -> SmbTree(login, share)
@@ -20,7 +20,7 @@ private fun TransferTree.unused(path: String) {
         throw RemoteProblem("目标名称已被占用，请刷新后重试")
 }
 
-private class SshTree(login: Login, share: String) : TransferTree {
+private class SshTree(login: Login, share: String) : DeleteTree {
     override val scope = login.server.scope(share)
     private val connection = SftpSession(login)
     private val ftp = connection.channel
@@ -57,10 +57,23 @@ private class SshTree(login: Login, share: String) : TransferTree {
         control.check()
         if (directory) ftp.rmdir(path(path)) else ftp.rm(path(path))
     }
+    override fun checkFolder(path: String, expected: Item?) {
+        val attr = ftp.lstat(path(path))
+        if (attr.isLink || !attr.isDir) changedSelection()
+    }
+    override fun deleteOne(pick: Picked, check: () -> Unit) {
+        val target = path(pick.path)
+        val attr = ftp.lstat(target)
+        val item = pick.item
+        if (attr.isLink || attr.isDir != item.folder || !item.folder && (!attr.isReg ||
+            attr.size != item.size || (attr.mTime.toLong() and 0xffffffffL) * 1000 != item.modified)) changedSelection()
+        check()
+        if (item.folder) ftp.rmdir(target) else ftp.rm(target)
+    }
     override fun close() = connection.close()
 }
 
-private class FtpTree(private val login: Login, private val share: String) : TransferTree {
+private class FtpTree(private val login: Login, private val share: String) : DeleteTree {
     override val scope = login.server.scope(share)
     private var connection: FtpSession? = null
     private val session get() = connection ?: FtpSession(login).also {
@@ -126,15 +139,43 @@ private class FtpTree(private val login: Login, private val share: String) : Tra
         control.check()
         ensure(if (directory) ftp.removeDirectory(path) else ftp.deleteFile(path))
     }
+    private fun current(path: String): Item {
+        if (ftp.hasFeature("MLST")) {
+            val file = ftp.mlistFile(path) ?: changedSelection()
+            if (file.isSymbolicLink || !file.isDirectory && !file.isFile) changedSelection()
+            return Item(path.leaf(), file.isDirectory, file.size, file.timestamp?.timeInMillis ?: 0L)
+        }
+        return children(path.parentPath()).singleOrNull { it.name == path.leaf() && !it.unsafe }
+            ?: changedSelection()
+    }
+    override fun checkFolder(path: String, expected: Item?) {
+        if (!current(path).folder) changedSelection()
+    }
+    override fun deleteOne(pick: Picked, check: () -> Unit) {
+        val item = current(pick.path)
+        if (item.folder != pick.item.folder || !item.folder && item != pick.item) changedSelection()
+        check()
+        ensure(if (item.folder) ftp.removeDirectory(pick.path) else ftp.deleteFile(pick.path))
+    }
     override fun close() {
         connection?.close()
         connection = null
     }
 }
 
-internal class DavTree(login: Login, share: String, private val dav: Dav = Dav(login)) : TransferTree {
+internal class DavTree(login: Login, share: String, private val dav: Dav = Dav(login)) : DeleteTree {
     override val scope = login.server.scope(share)
     override fun children(folder: String) = dav.list(folder)
+    override fun checkFolder(path: String, expected: Item?) = Unit // DAV paths are resolved by the server.
+    override fun checkCandidate(item: Item) {
+        if (item.folder) throw RemoteProblem("WebDAV 文件夹可能包含其他设备刚加入的文件，请进入目录选择文件删除")
+        dav.requireStrongTag(item.etag)
+    }
+    override fun deleteOne(pick: Picked, check: () -> Unit) {
+        checkCandidate(pick.item)
+        check()
+        dav.remove(pick.path, pick.item.etag)
+    }
     override fun reader(path: String) = dav.reader(path)
     override fun mkdir(path: String) = dav.mkdir(path)
     override fun write(path: String, length: Long, created: () -> Unit, content: (OutputStream) -> Unit) {

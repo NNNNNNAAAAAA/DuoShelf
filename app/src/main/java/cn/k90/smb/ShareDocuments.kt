@@ -133,9 +133,12 @@ class ShareDocuments : DocumentsProvider() {
 
 /** Seekable, read-only descriptor. Credentials always stay in this process. */
 internal fun openRemoteDescriptor(
-    ctx: Context, profileId: String, remote: Remote, token: String?, available: () -> Boolean
+    ctx: Context, profileId: String, remote: Remote, token: String?,
+    listedSize: Long? = null, available: () -> Boolean
 ): ParcelFileDescriptor {
     val app = ctx.applicationContext
+    if (!available()) throw FileNotFoundException("文件授权已结束")
+    val known = listedSize?.takeIf { it >= 0 }
     val smb = remote.server.protocol == Protocol.SMB
     fun openSmb() = Connections(app).login(profileId).use { Smb.open(it, remote, playback = true) }
     val lease = if (smb && token != null && mediaType(remote.name).substringBefore('/') in setOf("video", "audio")) {
@@ -143,65 +146,82 @@ internal fun openRemoteDescriptor(
     } else null
     // Also let non-media SMB documents survive long pauses, without reading ahead.
     val stream = lease?.stream ?: if (smb) SmbPlayback(available, ::openSmb, readAhead = false) else null
-    val handlerThread = HandlerThread("DuoShelf-reader").apply { start() }
-    val callback = object : ProxyFileDescriptorCallback() {
-        private var reader: Reader? = null
-        private var auth: Login? = null
-        private var length = -1L
-        private val control = Control()
+    var reader: Reader? = null
+    var auth: Login? = null
+    var actual = -1L
+    val control = Control()
 
-        private fun connect(): Reader {
+    fun connect(): Reader {
+        if (!available()) throw ErrnoException("unmounted", OsConstants.ENODEV)
+        reader?.let { return it }
+        val login = Connections(app).login(profileId)
+        var opened: Reader? = null
+        try {
+            opened = Network.open(login, remote)
+            actual = opened.stamp().size
+            if (known != null && actual != known) throw SourceChanged()
             if (!available()) throw ErrnoException("unmounted", OsConstants.ENODEV)
-            reader?.let { return it }
-            val login = Connections(app).login(profileId)
-            var opened: Reader? = null
-            try {
-                opened = Network.open(login, remote)
-                length = opened.stamp().size
-                auth = login
-                reader = opened
-                return opened
-            } catch (e: Throwable) {
-                runCatching { opened?.close() }
-                login.close()
-                throw e
-            }
-        }
-
-        override fun onGetSize(): Long = try {
-            stream?.size() ?: run {
-                connect()
-                length
-            }
-        } catch (_: Exception) {
-            throw ErrnoException("stat", OsConstants.EIO)
-        }
-
-        override fun onRead(offset: Long, size: Int, data: ByteArray): Int = try {
-            stream?.read(offset, size, data) ?: run {
-                val input = connect()
-                if (offset >= length) 0 else {
-                    val n = minOf(length - offset, size.toLong(), data.size.toLong()).toInt()
-                    input.fill(offset, data, n, control)
-                    n
-                }
-            }
-        } catch (_: Exception) {
-            throw ErrnoException("read", OsConstants.EIO)
-        }
-
-        override fun onRelease() {
-            if (lease != null) lease.close() else stream?.close()
-            runCatching { reader?.close() }
-            auth?.close()
-            handlerThread.quitSafely()
+            auth = login
+            reader = opened
+            return opened
+        } catch (e: Throwable) {
+            runCatching { opened?.close() }
+            login.close()
+            throw e
         }
     }
+
+    val released = java.util.concurrent.atomic.AtomicBoolean()
+    fun closeSource() {
+        if (!released.compareAndSet(false, true)) return
+        if (lease != null) lease.close() else stream?.close()
+        runCatching { reader?.close() }
+        auth?.close()
+    }
+
+    // Android can run LOOKUP/GETATTR while vold is opening the AppFuse file.
+    // Resolve unknown lengths (including document mounts) BEFORE entering that call.
+    // Never log in, acquire a media lock or touch the network in onGetSize.
+    val length = try {
+        known ?: stream?.size() ?: run { connect(); actual }
+    } catch (e: Throwable) {
+        closeSource()
+        if (e !is Exception) throw e
+        throw FileNotFoundException("无法获取远程文件大小").apply { initCause(e) }
+    }
+    val handlerThread = HandlerThread("DuoShelf-reader")
     try {
+        handlerThread.start()
+        val handler = Handler(handlerThread.looper)
+        val callback = object : ProxyFileDescriptorCallback() {
+            override fun onGetSize(): Long = length
+
+            override fun onRead(offset: Long, size: Int, data: ByteArray): Int = try {
+                stream?.read(offset, size, data, length) ?: run {
+                    val input = connect()
+                    if (offset >= length) 0 else {
+                        val n = minOf(length - offset, size.toLong(), data.size.toLong()).toInt()
+                        input.fill(offset, data, n, control)
+                        if (!available()) throw ErrnoException("unmounted", OsConstants.ENODEV)
+                        n
+                    }
+                }
+            } catch (_: Exception) {
+                throw ErrnoException("read", OsConstants.EIO)
+            }
+
+            override fun onRelease() {
+                // Let the kernel receive its reply before a possibly slow network close.
+                if (!handler.post { closeSource() }) closeSource()
+                handlerThread.quitSafely()
+            }
+        }
         return app.getSystemService(StorageManager::class.java).openProxyFileDescriptor(
-            ParcelFileDescriptor.MODE_READ_ONLY, callback, Handler(handlerThread.looper))
-    } catch (e: Exception) {
-        callback.onRelease()
-        throw FileNotFoundException("当前设备不支持代理文件描述符")
+            ParcelFileDescriptor.MODE_READ_ONLY, callback, handler)
+    } catch (e: Throwable) {
+        handlerThread.quitSafely()
+        closeSource()
+        if (e !is Exception) throw e
+        throw FileNotFoundException("当前设备不支持代理文件描述符").apply { initCause(e) }
     }
 }

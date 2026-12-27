@@ -51,6 +51,24 @@ class SmbPlaybackTest {
         check((count until data.size).all { data[it].toInt() == 0x7f })
     }
 
+    @Test fun advertisedSizeIsCheckedBeforeFirstByteEvenOnSharedHandle() {
+        val source = Source()
+        SmbPlayback({ true }, { source }).use { playback ->
+            val buffer = ByteArray(4096)
+            assertThrows(SourceChanged::class.java) {
+                playback.read(0, buffer.size, buffer, large.size - 1)
+            }
+            assertEquals(0, source.calls.get())
+            assertEquals(buffer.size, playback.read(0, buffer.size, buffer, large.size))
+            val calls = source.calls.get()
+            assertThrows(SourceChanged::class.java) {
+                playback.read(0, buffer.size, buffer, large.size + 1)
+            }
+            assertEquals(calls, source.calls.get())
+        }
+        assertTrue(source.closed.get())
+    }
+
     @Test fun shuffledOffsetsShortResponsesAndOverFourGiB() {
         val input = Source(maxRead = 64 * KIB, short = 6101)
         SmbPlayback({ true }, { input }).use { s ->

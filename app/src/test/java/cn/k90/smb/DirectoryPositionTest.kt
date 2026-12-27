@@ -61,6 +61,16 @@ class DirectoryPositionTest {
         assertTrue(t.selected.isEmpty())
     }
 
+    @Test fun remoteSelectionDoesNotAdoptUnverifiedReplacements() {
+        val tab = Tab(Place.Share("nas", "home", ""))
+        val plain = row("unknown")
+        val versioned = row("versioned")
+        tab.selected.addAll(listOf(a, b, plain, versioned))
+        tab.replaceRows(listOf(a, b.copy(item = b.item.copy(created = 456L)),
+            row("unknown", size = 9), versioned.copy(item = versioned.item.copy(etag = "new"))))
+        assertEquals(listOf(a), tab.selected.toList())
+    }
+
     @Test fun historyKeepsPositionSeparateFromTheNewFolder() {
         val t = Tab(Place.Share("nas", "home", ""))
         t.position = at

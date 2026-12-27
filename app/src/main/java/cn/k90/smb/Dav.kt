@@ -32,6 +32,14 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
             <D:getlastmodified/><D:getetag/></D:prop></D:propfind>"""
             .toRequestBody("application/xml; charset=utf-8".toMediaType())
     }
+    // A lost response must never replay a destructive operation, even after Retry-After: 0.
+    private val once by lazy { client.newBuilder().retryOnConnectionFailure(false).build() }
+    private val noReplay = object : RequestBody() {
+        override fun contentType() = null
+        override fun contentLength() = 0L
+        override fun isOneShot() = true
+        override fun writeTo(sink: BufferedSink) = Unit
+    }
     private data class Meta(val item: Item, val etag: String)
     private fun url(path: String, folder: Boolean): HttpUrl {
         val url = HttpUrl.Builder().scheme(if (login.server.protocol == Protocol.DAVS) "https" else "http")
@@ -46,7 +54,8 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
         val credentials = try { Credentials.basic(login.user, String(secret), Charsets.UTF_8) }
             finally { secret.fill('\u0000') }
         val call = request.header("Authorization", credentials).header("Accept-Encoding", "identity").build()
-        val response = client.newCall(call).execute()
+        val transport = if (call.method == "DELETE") once else client
+        val response = transport.newCall(call).execute()
         if (!response.isSuccessful) {
             val status = response.code
             response.close()
@@ -102,7 +111,8 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
             val size = entry.prop("getcontentlength").toLongOrNull() ?: if (directory) 0 else -1
             val modified = runCatching { ZonedDateTime.parse(entry.prop("getlastmodified"),
                 DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli() }.getOrDefault(0L)
-            output += Meta(Item(name, directory, size, modified), entry.prop("getetag").take(512))
+            val tag = entry.prop("getetag").takeIf { it.length <= 512 }.orEmpty()
+            output += Meta(Item(name, directory, size, modified, etag = tag), tag)
         }
         return output
     }
@@ -129,10 +139,15 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
         .header("Destination", url(to, directory).toString()).header("Overwrite", "F")
         .method("MOVE", null), 201, 204)
 
+    fun requireStrongTag(tag: String) {
+        if (tag.length < 2 || !tag.startsWith('"') || !tag.endsWith('"') ||
+            tag.drop(1).dropLast(1).any { it == '"' || it <= ' ' || it.code == 127 })
+            throw RemoteProblem("WebDAV 缺少强 ETag，无法确认文件版本，已保留原件")
+    }
+
     fun remove(path: String, tag: String) {
-        if (tag.length < 2 || !tag.startsWith('"') || !tag.endsWith('"') || '"' in tag.drop(1).dropLast(1))
-            throw RemoteProblem("WebDAV 缺少强 ETag，保留原件")
-        update(Builder().url(url(path, false)).header("If-Match", tag).delete(), 200, 204)
+        requireStrongTag(tag)
+        update(Builder().url(url(path, false)).header("If-Match", tag).delete(noReplay), 200, 204)
     }
 
     fun list(path: String) = properties(path, true).map { it.item }

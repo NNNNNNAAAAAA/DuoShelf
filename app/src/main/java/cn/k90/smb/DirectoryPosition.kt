@@ -49,7 +49,9 @@ internal fun Tab.replaceRows(next: List<Entry>) {
     val byName = next.associateBy { it.item.name }
     val retained = selected.mapNotNull { old ->
         byName[old.item.name]?.takeIf {
-            it.item.folder == old.item.folder && it.item.fileId == old.item.fileId && !it.item.unsafe
+            it.item.folder == old.item.folder && it.item.fileId == old.item.fileId && !it.item.unsafe &&
+                (at !is Place.Share || it.item == old.item ||
+                    it.item.fileId != 0L && it.item.created == old.item.created && it.item.etag == old.item.etag)
         }
     }
     selected.clear()

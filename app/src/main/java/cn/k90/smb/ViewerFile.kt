@@ -28,7 +28,7 @@ internal data class ViewerFile(val item: Item, val local: File? = null,
         val id = profile ?: throw FileNotFoundException()
         val target = remote ?: throw FileNotFoundException()
         val connections = Connections(app)
-        return openRemoteDescriptor(app, id, target, token) { connections.ready(id) && valid() }
+        return openRemoteDescriptor(app, id, target, token, item.size) { connections.ready(id) && valid() }
     }
 
     fun favorite(): Favorite? {

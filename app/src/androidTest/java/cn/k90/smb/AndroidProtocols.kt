@@ -93,6 +93,22 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
                         val profile = Profile(java.util.UUID.randomUUID().toString(), "临时目录", server, login.user, pin = pin)
                         book.remember(profile, login)
                         try {
+                            val calls = java.util.concurrent.atomic.AtomicInteger()
+                            val view = ViewerFile(item, remote = remote, profile = profile.id)
+                            view.open(context, valid = { calls.incrementAndGet(); true }).use { fd ->
+                                check(fd.statSize == item.size && calls.get() == 1)
+                                val data = ByteArray(512)
+                                check(android.system.Os.pread(fd.fileDescriptor, data, 0, data.size, 0) == data.size)
+                                check(calls.get() > 1)
+                            }
+                            view.copy(item = item.copy(size = item.size + 1)).open(context).use { fd ->
+                                check(fd.statSize == item.size + 1)
+                                val error = runCatching {
+                                    android.system.Os.pread(fd.fileDescriptor, ByteArray(64), 0, 64, 0)
+                                }.exceptionOrNull()
+                                check(error is android.system.ErrnoException && error.errno == android.system.OsConstants.EIO)
+                            }
+                            note("$kind proxy stat stayed local, first read checked the remote length")
                             val name = "arrival-" + java.util.UUID.randomUUID().toString().take(6)
                             val place = Place.Share(profile.id, kind.name, dir.name)
                             RemoteChanges(place,book).use { watch ->
@@ -113,6 +129,7 @@ internal class AndroidProtocols(private val note: (String) -> Unit) {
                     }
                     TransferChecks.exercise(login,root,kind.name,dav)
                     note("$kind bidirectional file and directory operations passed")
+                    note("$kind reviewed remote delete, metadata and untouched sibling passed")
                 }
             } catch (e: Throwable) {
                 failures.add(e)

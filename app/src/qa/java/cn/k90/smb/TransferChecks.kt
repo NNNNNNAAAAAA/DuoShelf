@@ -6,6 +6,40 @@ import java.util.UUID
 
 /** QA variant only. Refuse to run transfer checks against any real account or host. */
 internal object TransferChecks {
+    /** Always called inside exercise after validating the fixture host, account and share. */
+    private fun checkDeletion(login: Login, share: String, base: String, tree: DeleteTree, dav: Dav?, suffix: String) {
+        val web = login.server.protocol in listOf(Protocol.DAV, Protocol.DAVS)
+        fun list() = dav?.list(base) ?: Network.list(login, share, base.removePrefix("/")).items
+        val before = list().associateBy { it.name }
+        val path = base + "/删除 + " + suffix + ".bin"
+        val folder = base + "/测试子目录 " + suffix
+        val data = byteArrayOf(5, 6, 7)
+        tree.write(path, data.size.toLong(), {}) { it.write(data) }
+        if (!web) {
+            tree.mkdir(folder)
+            tree.write(folder + "/内层.txt", 3, {}) { it.write(data) }
+        }
+        val selected = list().filter { it.name == path.leaf() || it.name == folder.leaf() }
+        check(selected.size == if (web) 1 else 2)
+        if (web) {
+            val current = selected.single()
+            for (bad in listOf("", "W/\"weak\"", "\"another-version\"")) {
+                val stale = current.copy(etag = bad)
+                val failure = runCatching { tree.deleteOne(Picked(path, stale), {}) }.exceptionOrNull()
+                check(failure is RemoteProblem)
+                check(list().single { it.name == current.name } == current)
+            }
+            val dir = list().first { it.folder }
+            check(runCatching { RemoteDelete.inspect(tree, base, listOf(dir)) }.exceptionOrNull() is RemoteProblem)
+        }
+        val plan = RemoteDelete.inspect(tree, base, selected)
+        check(plan.total == if (web) 1 else 3)
+        (if (dav != null) DavTree(login, share, dav) else remoteTree(login, share)).use { next ->
+            plan.execute(next)
+        }
+        check(list().associateBy { it.name } == before)
+    }
+
     fun exercise(login: Login, privateRoot: File, share: String, dav: Dav? = null) {
         val emulator = login.server.host == "10.0.2.2" && android.os.Build.HARDWARE in setOf("ranchu","goldfish")
         require((emulator || login.server.host in listOf("localhost", "127.0.0.1")) && login.user == "fixture")
@@ -45,6 +79,7 @@ internal object TransferChecks {
                 check(one.readBytes().contentEquals(bytes))
                 val uploaded = joinPath(base, name)
                 check(remote.reader(uploaded).use { it.digest(bytes.size.toLong(), Control()).sha } == sha256().digest(bytes).hex())
+                checkDeletion(login, share, base, remote, dav, unique)
                 if (login.server.protocol == Protocol.SMB) {
                     remote.mkdir("/中转")
                     run(remote,remote,base,listOf(name),"/中转",true)

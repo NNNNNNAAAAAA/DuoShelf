@@ -6,6 +6,9 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.system.Os
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 import kotlin.system.measureNanoTime
 
 /** The two synthetic names map to the SAME virtual object. These bytes test I/O, not codecs. */
@@ -91,6 +94,65 @@ internal class PlaybackChecks(private val app: Context, private val note: (Strin
         }
     }
 
+    /** A descriptor must be stat-able without even contacting the server during AppFuse open. */
+    private fun noNetworkInStat(profile: Profile) {
+        for (name in listOf("DuoShelf-ranges.mkv", "DuoShelf-large.bin")) {
+            val checks = java.util.concurrent.atomic.AtomicInteger()
+            val target = Remote(profile.server, "sample", name)
+            val stale = ViewerFile(Item(name, false, size + 1L, 0), remote = target, profile = profile.id)
+            stale.open(app, valid = { checks.incrementAndGet(); true }, token = UUID.randomUUID().toString()).use {
+                repeat(6) { _ -> check(it.statSize == size + 1L) }
+                check(checks.get() == 1) { "Stat touched the session or re-entered the grant lock" }
+                assertUnreadBlocked(it)
+                check(checks.get() > 1)
+            }
+            val missing = target.copy(path = child("absent", name))
+            stale.copy(remote = missing).open(app, token = UUID.randomUUID().toString()).use {
+                check(it.statSize == size + 1L)
+                assertUnreadBlocked(it)
+            }
+        }
+        note("AppFuse stat stayed local for SMB media and documents. Missing files and changed lengths blocked on read")
+    }
+
+    /** Hold a real read inside the shared SMB session. A second open must not wait for that lock. */
+    private fun reopenWhileReading(profile: Profile) {
+        if (profile.server.host != "10.0.2.2" || android.os.Build.HARDWARE !in setOf("ranchu", "goldfish")) return
+        val name = "DuoShelf-ranges.mkv"
+        val remote = Remote(profile.server, "sample", name)
+        val file = ViewerFile(Item(name, false, size, 0), remote = remote, profile = profile.id)
+        val token = UUID.randomUUID().toString()
+        val key = PlaybackKey(profile.id, remote, token)
+        val entered = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        val lease = PlaybackSessions.acquire(key, { true }) {
+            entered.countDown()
+            check(resume.await(8, TimeUnit.SECONDS)) { "Second descriptor waited for the pending SMB read" }
+            store.login(profile.id).use { Smb.open(it, remote, playback = true) }
+        }
+        checkNotNull(lease).use {
+            file.open(app, token = token).use { first ->
+                val read = FutureTask<Unit> { verify(first, 9L * MIB + 131, 4096) }
+                Thread(read, "DuoShelf-test-read").apply { isDaemon = true }.start()
+                try {
+                    check(entered.await(10, TimeUnit.SECONDS)) { "Read did not enter the shared session" }
+                    val start = SystemClock.elapsedRealtime()
+                    file.open(app, token = token).use { second ->
+                        repeat(6) { check(second.statSize == size) }
+                        val delay = SystemClock.elapsedRealtime() - start
+                        check(!read.isDone) { "Shared read ended before stat was served" }
+                        resume.countDown()
+                        read.get(35, TimeUnit.SECONDS)
+                        verify(second, 17L * MIB + 57, 4096)
+                        note("Second AppFuse open and stat took " + delay + "ms during a stalled SMB read. Both reads verified")
+                    }
+                } finally {
+                    resume.countDown()
+                }
+            }
+        }
+    }
+
     /** Measure actual callback invocations, separately from bytes already in the OS page cache. */
     private fun cacheBoundary(profile: Profile) {
         val name = "DuoShelf-ranges.mkv"
@@ -126,6 +188,8 @@ internal class PlaybackChecks(private val app: Context, private val note: (Strin
             remote = Remote(login.server, "sample", name), profile = profile.id).intent(app).data)
         try {
             store.remember(profile, login)
+            reopenWhileReading(profile)
+            noNetworkInStat(profile)
             open(uri("DuoShelf-reopen.mkv")).use {
                 verify(it, 0, 4096)
                 verify(it, 20L * MIB + 9, 128 * KIB)

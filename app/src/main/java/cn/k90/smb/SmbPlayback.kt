@@ -60,7 +60,7 @@ internal class SmbPlayback(
         return checkNotNull(identity).size
     }
 
-    @Synchronized fun read(offset: Long, size: Int, data: ByteArray): Int {
+    @Synchronized fun read(offset: Long, size: Int, data: ByteArray, expectedSize: Long? = null): Int {
         require(offset >= 0 && size >= 0)
         checkAccess()
         if (size == 0 || data.isEmpty()) return 0
@@ -68,6 +68,7 @@ internal class SmbPlayback(
         while (true) {
             val input = connect()
             val length = checkNotNull(identity).size
+            if (expectedSize != null && length != expectedSize) throw SourceChanged()
             if (offset >= length) return 0
             val n = minOf(length - offset, size.toLong(), data.size.toLong()).toInt()
             try {

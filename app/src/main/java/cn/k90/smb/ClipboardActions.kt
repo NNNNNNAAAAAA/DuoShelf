@@ -15,7 +15,7 @@ internal fun Place.canPaste() = this is Place.Device || this is Place.Share && s
 
 private fun MainActivity.storage(at: Place) = if (at is Place.Share)
     Storage(book.profile(at.id) ?: throw RemoteProblem("连接已移除"), at.share) else Storage()
-private fun Place.folderPath(): String = when (this) {
+internal fun Place.folderPath(): String = when (this) {
     is Place.Device -> folder.portablePath
     is Place.Share -> if (path.isEmpty()) "" else "/" + path.replace('\\', '/')
     else -> ""

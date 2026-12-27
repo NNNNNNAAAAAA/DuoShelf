@@ -186,6 +186,11 @@ private fun MainActivity.fileOptions(tab: Tab, entry: Entry) = actions(entry.ite
         val profile = book.profile(at.id) ?: return@actions
         if (at.share.isNotEmpty()) {
             option(Glyph.EDIT, "重命名", profile.name) { renameEntry(at, entry) }
+            if (canDeleteRemote(at, listOf(entry))) {
+                option(Glyph.TRASH, "删除", "从服务器删除，无法从本机回收站恢复", ui.error) {
+                    confirmRemoteDelete(tab, at, listOf(entry))
+                }
+            }
         }
         if (!folder) {
             val remote = Remote(profile.server, at.share, child(at.path, entry.item.name))

@@ -484,6 +484,23 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             }
             ready()
             frame("selection")
+            if (television) {
+                ui {
+                    key(KeyEvent.KEYCODE_DPAD_RIGHT)
+                    key(KeyEvent.KEYCODE_DPAD_UP)
+                }
+                waitFor("remote multi-selection delete visible") {
+                    val focused = screen.frame.findFocus()
+                    screen.tvDrawer != null && focused?.contentDescription == "删除" &&
+                        focused.getGlobalVisibleRect(android.graphics.Rect())
+                }
+                frame("remote-delete")
+                ui { key(KeyEvent.KEYCODE_DPAD_LEFT) }
+                waitFor("selection intact after closing delete menu") {
+                    screen.tvDrawer == null && first.selected.size == first.rows.size
+                }
+            } else ui { check(find("删除").getGlobalVisibleRect(android.graphics.Rect())) }
+            note("Remote multi-select Delete visible, no changes sent to sample")
             ui {
                 key(KeyEvent.KEYCODE_C, true)
                 check(space.clip?.source?.profile == profile && space.clip?.move == false)

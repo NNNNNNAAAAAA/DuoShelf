@@ -515,6 +515,10 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 flex(button("复制", false) { copySelection(tab, false) })
                 flex(button("剪切", false) { copySelection(tab, true) }, 7)
                 if (remote == null) flex(button("移走", false, true) { trashSelected(tab) }, 7)
+                else if (remote.share.isNotEmpty()) flex(button("删除", false, true) {
+                    focus()
+                    confirmRemoteDelete(tab, remote, tab.selected.toList())
+                }, 7)
             }
         }, top = 9)
     } else if (at.canPaste()) {
