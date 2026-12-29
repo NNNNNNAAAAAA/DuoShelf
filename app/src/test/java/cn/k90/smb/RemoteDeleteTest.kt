@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.OutputStream
 
-class RemoteDeleteTest {
+class RemoteDeleteTest : LocalizedTest() {
     private class Tree : DeleteTree {
         override val scope = "host-share"
         override var deleteIdentity = "host-share|one"

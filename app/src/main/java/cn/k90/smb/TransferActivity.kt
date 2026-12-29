@@ -32,16 +32,27 @@ internal class History(context: Context) {
         val paste = job.request as? BatchRequest
         val entry = JSONObject().put("name", result.filename).put("size", result.total).put("rate", result.average)
             .put("hash", result.hash).put("time", System.currentTimeMillis()).put("folder", job.request.folder)
-            .put("protocol", job.request.route).put("plan", when {
-                paste == null -> result.plan.toString()
-                paste is ArchiveRequest -> paste.format.label
-                paste.clip.directMove(paste.destination) -> "共享内移动"
-                else -> "逐项回读校验"
+            .put("operation", when {
+                result.phase == Phase.RETAINED -> "review"
+                paste is ArchiveRequest -> if (paste.extract) "extract" else "compress"
+                paste?.move == true -> "move"
+                else -> "copy"
             })
-            .put("operation", if (result.phase == Phase.RETAINED) "已复制，需核对原件" else paste?.operation ?: "复制")
-        if (paste != null) {
-            entry.put("destination", paste.target).put("profile", paste.destination.profile?.id.orEmpty())
-                .put("share", paste.destination.share).put("note", result.info)
+        if (paste == null) {
+            entry.put("protocol", (job.request as Request).remote.server.protocol.title + " → LOCAL")
+                .put("workers", result.plan.workers).put("request", result.plan.request)
+        } else {
+            fun Storage.endpoint() = profile?.protocol?.title ?: "LOCAL"
+            val origin = if (paste is IncomingRequest) "SHARED" else paste.clip.source.endpoint()
+            entry.put("protocol", origin + " → " + paste.destination.endpoint())
+                .put("plan", when {
+                    paste is ArchiveRequest -> paste.format.label
+                    paste.clip.directMove(paste.destination) -> "direct"
+                    else -> "verify"
+                })
+                .put("destination", paste.target).put("profile", paste.destination.profile?.id.orEmpty())
+                .put("share", paste.destination.share).put("detailCount", result.detailCount)
+            if (paste !is ArchiveRequest) entry.put("items", paste.clip.items.size)
         }
         append(entry)
     }
@@ -50,9 +61,10 @@ internal class History(context: Context) {
         val size = if (clip.move) clip.items.sumOf { if (it.item.folder) 0 else it.item.size } else bytes
         val rate = if (clip.move) 0.0 else size / elapsed / 1e6
         append(JSONObject().put("name", saved.singleOrNull()?.name ?: clip.name)
-            .put("operation", clip.verb).put("protocol", "本机 → 本机")
+            .put("operation", if (clip.move) "move" else "copy").put("protocol", "LOCAL → LOCAL")
+            .put("items", saved.size)
             .put("size", size).put("rate", rate).put("time", System.currentTimeMillis())
-            .put("folder", folder.path).put("plan", "本机" + clip.verb))
+            .put("folder", folder.path).put("plan", if (clip.move) "local_move" else "local_copy"))
     }
     private fun append(entry: JSONObject) = synchronized(lock) {
         val array = JSONArray().put(entry)
@@ -141,7 +153,7 @@ class TransferActivity : Screen() {
 
     internal fun confirmDiscard() {
         val record = pending ?: return
-        confirm("丢弃断点？", "仅删除本次传输的临时分片。远端和已完成的文件会保留。", "丢弃") {
+        confirm(msg(R.string.discard_question), msg(R.string.discard_chunks), msg(R.string.discard)) {
             if (TransferService.current?.running == true) return@confirm
             async({ store.discard(record) }) {
                 it.onSuccess { TransferService.dismiss(); finish() }.onFailure { toast(it.explain()) }
@@ -153,7 +165,7 @@ class TransferActivity : Screen() {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == 91) {
             if (canManage()) selection?.let { start(it, false) }
-            else toast("此版本的 Android 需要存储权限才能保存文件")
+            else toast(msg(R.string.android_storage_required))
         }
     }
 
@@ -161,10 +173,10 @@ class TransferActivity : Screen() {
         if (busy || TransferService.current?.running == true) return
         val expected = selection.expected.trim().lowercase()
         if (!probe && expected.isNotEmpty() && !expected.matches(Regex("[0-9a-f]{64}"))) {
-            toast("SHA-256 应为 64 位十六进制，也可以留空")
+            toast(msg(R.string.hash_format))
             return
         }
-        if (selection.size < 0L) { toast("服务器没有返回文件长度"); return }
+        if (selection.size < 0L) { toast(msg(R.string.no_remote_size)); return }
         if (!probe && Build.VERSION.SDK_INT < 29 && !canManage()) {
             requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE), 91)
             return
@@ -184,7 +196,7 @@ class TransferActivity : Screen() {
                 if (!probe) History(this).remember(selection.profile, selection.plan)
             } catch (_: Exception) {
                 login.close()
-                toast("无法启动前台任务，请核对连接后重试")
+                toast(msg(R.string.foreground_failed))
                 return@async
             }
             render()
@@ -234,7 +246,7 @@ class TransferActivity : Screen() {
                     History(this).remember(it.profile, it.plan)
                 }
             }
-            display(ui.label("正在读取任务…", 15, ui.muted).apply { gravity = Gravity.CENTER })
+            display(ui.label(msg(R.string.loading_task), 15, ui.muted).apply { gravity = Gravity.CENTER })
             async(store::load) { result ->
                 busy = false
                 loaded = true

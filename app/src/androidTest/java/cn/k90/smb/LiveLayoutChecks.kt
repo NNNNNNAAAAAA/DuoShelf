@@ -58,7 +58,7 @@ internal fun LayoutChecks.exerciseChanges(tab: Tab, profile: Profile, source: Fi
                 val list = grid()
                 val entry = entryAt(list.firstVisiblePosition + 1)
                 ref = Favorite.Local(requireNotNull(entry.file))
-                val label = (if (add) "添加收藏 · " else "取消收藏 · ") + entry.item.name
+                val label = (if (add) msg(R.string.add_favorite) + " · " else msg(R.string.remove_favorite) + " · ") + entry.item.name
                 val button = list.getChildAt(1).all().first { it.contentDescription == label }
                 tapRow(list, button)
             }
@@ -73,7 +73,7 @@ internal fun LayoutChecks.exerciseChanges(tab: Tab, profile: Profile, source: Fi
         SystemClock.sleep(1450)
         ui {
             check(screen.tvDrawer != null && !has(early.name))
-            check(screen.frame.findFocus()?.contentDescription == "复制")
+            check(screen.frame.findFocus()?.contentDescription == msg(R.string.copy))
             key(KeyEvent.KEYCODE_DPAD_LEFT)
         }
     }

@@ -21,7 +21,7 @@ class DownloadStore(context: Context) {
     private val resolver = app.contentResolver
     private val manifest = AtomicFile(File(app.filesDir, "download.v1"))
     private val downloads: Uri get() {
-        if (Build.VERSION.SDK_INT < 29) throw LocalFailure("请通过本机目录保存文件")
+        if (Build.VERSION.SDK_INT < 29) throw LocalFailure(msg(R.string.save_via_local))
         return MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     }
 
@@ -34,14 +34,14 @@ class DownloadStore(context: Context) {
         } catch (_: java.io.FileNotFoundException) {
             null
         } catch (e: Exception) {
-            throw LocalFailure("断点无法读取，已停止以保护本地文件", e)
+            throw LocalFailure(msg(R.string.resume_unreadable), e)
         }
     }
 
     private fun requireCurrent(record: Record) {
         val active = load()
         if (active == null || active.uri != record.uri || active.pendingName != record.pendingName)
-            throw LocalFailure("任务已更改，请刷新传输列表后重试")
+            throw LocalFailure(msg(R.string.task_changed))
     }
 
     fun save(record: Record) = synchronized(gate) {
@@ -67,16 +67,16 @@ class DownloadStore(context: Context) {
     private inline fun <T> update(block: () -> T): T = synchronized(gate) { storage(block) }
 
     fun create(remote: Remote, stamp: Stamp, sample: String, plan: Plan, expected: String, folder: String = "", profileId: String = ""): Record = update {
-        if (load() != null) throw LocalFailure("已有未完成的下载，请先继续或丢弃断点")
+        if (load() != null) throw LocalFailure(msg(R.string.unfinished_download))
         checkSpace(stamp.size, folder)
         val pendingName = "duoshelf-" + UUID.randomUUID().toString() + ".part"
         if (folder.isNotEmpty()) {
-            if (!app.canManage()) throw LocalFailure("请先允许管理本机文件")
+            if (!app.canManage()) throw LocalFailure(msg(R.string.grant_storage_first))
             val parent = LocalFiles(app.volumes()).checked(File(folder))
             if (Build.VERSION.SDK_INT < 29 && parent == File(app.volumes().first().root, Environment.DIRECTORY_DOWNLOADS) &&
-                !parent.exists() && !parent.mkdir()) throw LocalFailure("无法创建 Download 目录")
+                !parent.exists() && !parent.mkdir()) throw LocalFailure(msg(R.string.create_download_folder))
             val file = File(parent, pendingName)
-            if (!file.createNewFile()) throw LocalFailure("创建临时文件失败")
+            if (!file.createNewFile()) throw LocalFailure(msg(R.string.temp_create_failed))
             try {
                 return@update Record(remote, stamp, sample, Uri.fromFile(file).toString(), pendingName, plan, expected, profileId = profileId).also(::write)
             } catch (e: Throwable) {
@@ -84,14 +84,14 @@ class DownloadStore(context: Context) {
                 throw e
             }
         }
-        if (Build.VERSION.SDK_INT < 29) throw LocalFailure("请通过本机目录保存文件")
+        if (Build.VERSION.SDK_INT < 29) throw LocalFailure(msg(R.string.save_via_local))
         val values = ContentValues().apply {
             put(Columns.DISPLAY_NAME, pendingName)
             put(Columns.MIME_TYPE, "application/octet-stream")
             put(Columns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/")
             put(Columns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(downloads, values) ?: throw LocalFailure("无法创建 Download 临时文件")
+        val uri = resolver.insert(downloads, values) ?: throw LocalFailure(msg(R.string.temp_download_failed))
         try {
             Record(remote, stamp, sample, uri.toString(), pendingName, plan, expected, profileId = profileId).also(::write)
         } catch (e: Throwable) {
@@ -103,14 +103,14 @@ class DownloadStore(context: Context) {
     fun checkSpace(remaining: Long, folder: String = "") {
         val free = (if (folder.isEmpty()) Environment.getExternalStorageDirectory() else File(folder)).usableSpace
         if (free > 0 && free < remaining + 16L * MIB) {
-            throw LocalFailure("本机空间不足，还需写入 " + formatSize(remaining) + "，当前可用 " + formatSize(free))
+            throw LocalFailure(msg(R.string.space_needed, formatSize(remaining), formatSize(free)))
         }
     }
 
     private fun direct(record: Record): File? {
         val uri = Uri.parse(record.uri)
         if (uri.scheme != "file") return null
-        if (!app.canManage()) throw LocalFailure("需要本机文件管理权限才能访问所选目录")
+        if (!app.canManage()) throw LocalFailure(msg(R.string.folder_needs_permission))
         val file = LocalFiles(app.volumes()).checked(File(requireNotNull(uri.path)), false)
         require(file.name == record.pendingName && file.name.matches(LocalFiles.temporary))
         return file
@@ -125,22 +125,22 @@ class DownloadStore(context: Context) {
 
     private fun isOwnedPending(record: Record): Boolean {
         val uri = checkedUri(record)
-        if (Build.VERSION.SDK_INT < 29) throw LocalFailure("此版本无法打开系统下载条目")
+        if (Build.VERSION.SDK_INT < 29) throw LocalFailure(msg(R.string.system_download_unsupported))
         val columns = arrayOf(Columns.DISPLAY_NAME, Columns.IS_PENDING, Columns.OWNER_PACKAGE_NAME)
         return resolver.query(uri, columns, null, null, null)?.use {
             it.moveToFirst() && it.getInt(1) == 1 && it.getString(0) == record.pendingName &&
                 it.getString(2) == app.packageName
-        } ?: throw LocalFailure("无法查询 Download 临时文件")
+        } ?: throw LocalFailure(msg(R.string.temp_query_failed))
     }
 
     fun open(record: Record): Destination = storage {
         direct(record)?.let { file ->
-            if (!file.isFile) throw LocalFailure("选定目录中未找到临时文件")
+            if (!file.isFile) throw LocalFailure(msg(R.string.temp_missing))
             return@storage AndroidDestination(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE))
         }
-        if (!isOwnedPending(record)) throw LocalFailure("断点文件已过期、已发布或不再属于本应用，请丢弃旧断点")
+        if (!isOwnedPending(record)) throw LocalFailure(msg(R.string.resume_expired))
         val pfd = resolver.openFileDescriptor(checkedUri(record), "rw")
-            ?: throw LocalFailure("无法打开 Download 临时文件")
+            ?: throw LocalFailure(msg(R.string.temp_open_failed))
         AndroidDestination(pfd)
     }
 
@@ -155,18 +155,18 @@ class DownloadStore(context: Context) {
             return@update to.name
         }
         val uri = checkedUri(record)
-        if (!isOwnedPending(record)) throw LocalFailure("临时条目状态异常，未发布")
+        if (!isOwnedPending(record)) throw LocalFailure(msg(R.string.temp_invalid))
         val name = record.remote.name
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase())
             ?: "application/octet-stream"
-        if (Build.VERSION.SDK_INT < 29) throw LocalFailure("请通过本机目录保存文件")
+        if (Build.VERSION.SDK_INT < 29) throw LocalFailure(msg(R.string.save_via_local))
         val values = ContentValues().apply {
             put(Columns.DISPLAY_NAME, name)
             put(Columns.MIME_TYPE, mime)
             put(Columns.IS_PENDING, 0)
             putNull(Columns.DATE_EXPIRES)
         }
-        if (resolver.update(uri, values, null, null) != 1) throw LocalFailure("发布到 Download 失败")
+        if (resolver.update(uri, values, null, null) != 1) throw LocalFailure(msg(R.string.download_publish_failed))
         manifest.delete()
         runCatching {
             resolver.query(uri, arrayOf(Columns.DISPLAY_NAME), null, null, null)?.use {
@@ -179,9 +179,9 @@ class DownloadStore(context: Context) {
         requireCurrent(record)
         val file = direct(record)
         if (file != null) {
-            if (file.isFile && !file.delete()) throw LocalFailure("无法清理所选目录中的临时文件")
+            if (file.isFile && !file.delete()) throw LocalFailure(msg(R.string.temp_clean_failed))
         } else if (isOwnedPending(record)) {
-            if (resolver.delete(checkedUri(record), null, null) != 1) throw LocalFailure("未能删除临时条目")
+            if (resolver.delete(checkedUri(record), null, null) != 1) throw LocalFailure(msg(R.string.temp_remove_failed))
         }
         manifest.delete()
     }
@@ -194,7 +194,7 @@ private class AndroidDestination(private val file: ParcelFileDescriptor) : Desti
         var offset = 0
         while (offset < size) {
             val written = Os.pwrite(fd, data, offset, size - offset, at + offset)
-            if (written <= 0) throw LocalFailure("写入 Download 时未取得进展")
+            if (written <= 0) throw LocalFailure(msg(R.string.download_stalled))
             offset += written
         }
     }

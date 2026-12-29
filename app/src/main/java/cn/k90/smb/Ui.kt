@@ -45,6 +45,16 @@ internal fun TextView.singleLineEnd() {
     ellipsize = TextUtils.TruncateAt.END
 }
 
+// Short captions share a row with other controls. Fit whole words before allowing ellipsis.
+internal fun TextView.fitCaption(minSp: Int = 10) {
+    singleLineEnd()
+    val minimum = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, minSp.toFloat(),
+        resources.displayMetrics).roundToInt().coerceAtLeast(1)
+    val maximum = textSize.roundToInt()
+    if (maximum > minimum) setAutoSizeTextTypeUniformWithConfiguration(
+        minimum, maximum, 1, TypedValue.COMPLEX_UNIT_PX)
+}
+
 internal class Ui(val ctx: Context) {
     val dark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     private fun tone(light: String, night: String) = Color.parseColor(if (dark) night else light)

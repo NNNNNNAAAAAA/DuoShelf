@@ -6,13 +6,16 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.media.ExifInterface
+import android.os.CancellationSignal
 import android.system.Os
 import android.system.OsConstants
 import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
+import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.io.SequenceInputStream
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -47,23 +50,51 @@ internal fun photoOrientation(orientation: Int): Pair<Int, Boolean> {
     return degrees to mirror
 }
 
-internal fun ViewerFile.decodePhoto(ctx: Context, valid: () -> Boolean): Photo = open(ctx, valid).use { descriptor ->
+internal fun ViewerFile.decodePhoto(ctx: Context, valid: () -> Boolean) = decodePhoto(ctx, null, valid)
+
+internal fun ViewerFile.decodePhoto(ctx: Context, signal: CancellationSignal?, valid: () -> Boolean): Photo {
+    if (incoming == null) return decodeSeekablePhoto(ctx, valid)
+    return readIncoming(ctx, signal, valid) { stream ->
+        // A pipe may only be opened once. Replay the bounded header for decoding, never the entire image.
+        val header = stream.previewPrefix(MIB, valid)
+        capture?.remember(header, MIB, ctx.cacheDir)
+        val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(header, 0, header.size, options)
+        val width = options.outWidth
+        val height = options.outHeight
+        options.inSampleSize = previewSample(width, height, Runtime.getRuntime().maxMemory())
+        if (!valid()) throw Stopped()
+        val orientation = try {
+            ExifInterface(ByteArrayInputStream(header)).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
+        val (degrees, mirror) = photoOrientation(orientation)
+        if (!valid()) throw Stopped()
+        options.inJustDecodeBounds = false
+        val replay = SequenceInputStream(ByteArrayInputStream(header), stream)
+        val image = BitmapFactory.decodeStream(replay, null, options)
+            ?: throw IOException(msg(R.string.image_decode_failed))
+        Photo(image, width, height, degrees, mirror)
+    }
+}
+
+private fun ViewerFile.decodeSeekablePhoto(ctx: Context, valid: () -> Boolean): Photo = open(ctx, valid).use { descriptor ->
     val fd = descriptor.fileDescriptor
     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFileDescriptor(fd, null, options)
     val width = options.outWidth
     val height = options.outHeight
     options.inSampleSize = previewSample(width, height, Runtime.getRuntime().maxMemory())
-    if (!valid()) throw IOException("预览已取消")
+    if (!valid()) throw IOException(msg(R.string.preview_cancelled))
     val orientation = try {
         Os.lseek(fd, 0L, OsConstants.SEEK_SET)
         ExifInterface(fd).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
     } catch (_: Exception) { ExifInterface.ORIENTATION_NORMAL }
     val (degrees, mirror) = photoOrientation(orientation)
-    if (!valid()) throw IOException("预览已取消")
+    if (!valid()) throw IOException(msg(R.string.preview_cancelled))
     Os.lseek(fd, 0L, OsConstants.SEEK_SET)
     options.inJustDecodeBounds = false
-    val image = BitmapFactory.decodeFileDescriptor(fd, null, options) ?: throw IOException("无法解码图片")
+    val image = BitmapFactory.decodeFileDescriptor(fd, null, options) ?: throw IOException(msg(R.string.image_decode_failed))
     Photo(image, width, height, degrees, mirror)
 }
 

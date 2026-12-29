@@ -13,7 +13,6 @@ import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import android.widget.TextView
-import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 
@@ -54,6 +53,7 @@ class PhotoActivity : Screen() {
     private lateinit var more: View
     private lateinit var help: TextView
     private val favorites by lazy { FavoriteStore(this) }
+    private val provider = PreviewRead()
     @Volatile private var generation = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -61,7 +61,7 @@ class PhotoActivity : Screen() {
         val token = intent.getStringExtra("album")
         val request = lastNonConfigurationInstance as? Gallery ?: synchronized(waiting) { waiting.remove(token) }
         if (request == null) {
-            toast("请从目录重新打开图片")
+            toast(msg(R.string.reopen_image))
             finish()
             return
         }
@@ -103,7 +103,7 @@ class PhotoActivity : Screen() {
         super.onStart()
         if (!::album.isInitialized) return
         if (!album.valid) {
-            toast("连接已更改，请重新打开图片")
+            toast(msg(R.string.image_reconnect))
             finish()
         } else {
             showStar()
@@ -113,6 +113,7 @@ class PhotoActivity : Screen() {
 
     override fun onDestroy() {
         generation++
+        provider.cancel()
         if (::picture.isInitialized) picture.photo = null
         super.onDestroy()
     }
@@ -142,7 +143,7 @@ class PhotoActivity : Screen() {
         layer(picture, MATCH, MATCH, Gravity.CENTER)
         spinner = ProgressBar(ctx)
         layer(spinner, dp(36), dp(36), Gravity.CENTER)
-        retry = label("无法预览这张图片，点此重试", 15, Color.WHITE, true).apply {
+        retry = label(msg(R.string.retry_image), 15, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = ripple(hero, 20)
             isFocusable = true
@@ -152,31 +153,33 @@ class PhotoActivity : Screen() {
         layer(retry, WRAP, WRAP, Gravity.CENTER)
         titleView = label("", 17, Color.WHITE, true).apply { singleLineEnd() }
         info = label("", 12, light).apply { singleLineEnd() }
-        star = control(Glyph.STAR, "添加收藏") {
+        star = control(Glyph.STAR, msg(R.string.add_favorite)) {
             val ref = album.current.favorite() ?: return@control
             if (album.valid) {
                 val add = ref !in favorites.snapshot()
                 favorites.set(listOf(ref), add)
                 showStar()
-                toast(if (add) "已加入收藏" else "已取消收藏")
+                toast(if (add) msg(R.string.favorite_added) else msg(R.string.favorite_removed))
             }
         }
-        more = control(Glyph.OPEN, "打开方式") { external() }
+        val incoming = album.current.incoming != null
+        more = control(if (incoming) Glyph.DOWNLOAD else Glyph.OPEN,
+            msg(if (incoming) R.string.incoming_save else R.string.open_with)) { external() }
         headerBar = row().apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(shade, 0x00102023))
             pad(14, 14)
-            put(control(Glyph.BACK, "返回文件列表") { finish() }, 44, 44)
+            put(control(Glyph.BACK, msg(if (incoming) R.string.back else R.string.back_to_files)) { finish() }, 44, 44)
             flex(column().apply { put(titleView); put(info, top = 4) }, 12)
             put(star, 44, 44, left = 5)
             put(more, 44, 44, left = 6)
         }
         layer(headerBar, MATCH, WRAP, Gravity.TOP)
-        previous = control(Glyph.BACK, "上一张") { step(-1) }
-        next = control(Glyph.NEXT, "下一张") { step(1) }
+        previous = control(Glyph.BACK, msg(R.string.previous_image)) { step(-1) }
+        next = control(Glyph.NEXT, msg(R.string.next_image)) { step(1) }
         zoomLabel = label("1.0×", 14, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            contentDescription = "适应屏幕"
+            contentDescription = msg(R.string.fit_screen)
             background = ripple(hero, 21)
             isFocusable = true
             setOnClickListener { picture.zoomAt(1f) }
@@ -189,9 +192,9 @@ class PhotoActivity : Screen() {
             pad(4, 12)
             put(row().apply {
                 put(previous, 42, 42)
-                put(control(Glyph.MINUS, "缩小") { picture.zoomAt(picture.zoom / 1.5f) }, 42, 42, left = 8)
+                put(control(Glyph.MINUS, msg(R.string.zoom_out)) { picture.zoomAt(picture.zoom / 1.5f) }, 42, 42, left = 8)
                 put(zoomLabel, 62, 42, left = 6)
-                put(control(Glyph.PLUS, "放大") { picture.zoomAt(picture.zoom * 1.5f) }, 42, 42, left = 6)
+                put(control(Glyph.PLUS, msg(R.string.zoom_in)) { picture.zoomAt(picture.zoom * 1.5f) }, 42, 42, left = 6)
                 put(next, 42, 42, left = 8)
             }, WRAP)
             if (tv) put(help, top = 6)
@@ -204,9 +207,9 @@ class PhotoActivity : Screen() {
     }
 
     private fun changedZoom(value: Float) {
-        zoomLabel.text = String.format(Locale.ROOT, "%.1f×", value)
-        if (tv) help.text = if (value > 1f) "方向键平移   ·   确认还原"
-            else "左右切换   ·   确认放大   ·   菜单选择打开方式"
+        zoomLabel.text = String.format(AppText.locale, "%.1f×", value)
+        if (tv) help.text = if (value > 1f) msg(R.string.image_tv_pan)
+            else msg(R.string.image_tv_hint)
     }
 
     private fun showStar() {
@@ -214,12 +217,12 @@ class PhotoActivity : Screen() {
         val saved = ref != null && ref in favorites.snapshot()
         star.visibility = if (ref == null) View.GONE else View.VISIBLE
         star.starState(saved, if (saved) Color.rgb(255, 195, 74) else Color.WHITE)
-        star.contentDescription = if (saved) "取消收藏" else "添加收藏"
+        star.contentDescription = if (saved) msg(R.string.remove_favorite) else msg(R.string.add_favorite)
     }
 
     private fun external() {
-        if (album.valid) openElsewhere(album.current, choose = true)
-        else toast("连接已更改，请重新打开")
+        if (album.valid) previewAction(album.current)
+        else toast(msg(R.string.connection_reopen))
     }
 
     private fun step(delta: Int) {
@@ -232,10 +235,11 @@ class PhotoActivity : Screen() {
     private fun load() {
         val file = album.current
         val version = ++generation
+        val signal = provider.begin(file)
         picture.photo = null
         picture.contentDescription = file.item.name
         titleView.text = file.item.name
-        info.text = String.format(Locale.getDefault(), "%d / %d    ·    %s", album.index + 1,
+        info.text = String.format(AppText.locale, "%d / %d    ·    %s", album.index + 1,
             album.files.size, formatSize(file.item.size))
         showStar()
         for ((control, enabled) in listOf(previous to (album.index > 0), next to (album.index < album.files.lastIndex))) {
@@ -249,7 +253,7 @@ class PhotoActivity : Screen() {
         decoder.execute {
             fun valid() = version == generation && album.valid
             if (version != generation) return@execute
-            val photo = runCatching { file.decodePhoto(app, ::valid) }.getOrNull()
+            val photo = runCatching { file.decodePhoto(app, signal, ::valid) }.getOrNull()
             handler.post {
                 if (!valid() || isFinishing || isDestroyed) {
                     photo?.image?.recycle()

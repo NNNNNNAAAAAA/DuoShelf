@@ -43,14 +43,16 @@ internal fun Place.parents(volume: Volume? = null, profile: Profile? = null): Li
     }
 }
 
-internal enum class Category(val title: String, val icon: Glyph, vararg val extensions: String) {
-    RECENT("最近文件", Glyph.CLOCK),
-    PICTURES("图片", Glyph.IMAGE, "jpg", "jpeg", "jpe", "jfif", "png", "webp", "heic", "heif", "avif", "gif", "bmp", "tiff"),
-    VIDEO("视频", Glyph.MOVIE, "mp4", "mkv", "avi", "mov", "m4v", "ts", "webm", "3gp", "mts", "m2ts", "wmv", "flv", "rmvb", "rm", "mpg", "mpeg", "vob"),
-    AUDIO("音频", Glyph.MUSIC, "mp3", "m4a", "flac", "aac", "wav", "opus", "ogg", "ape", "m4b", "alac", "oga", "wma", "mka", "aiff", "aif", "dsf", "dff", "wv", "mid", "midi", "mp2", "adts"),
-    DOCS("文档", Glyph.FILE, "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "epub", "csv", "rtf", "odt"),
-    ARCHIVES("压缩包", Glyph.ARCHIVE, "zip", "rar", "tar", "7z", "tgz", "gz", "xz", "bz2", "iso"),
-    PACKAGES("安装包", Glyph.APPS, "apk", "apks", "xapk", "apkm")
+internal enum class Category(private val titleId: Int, val icon: Glyph, vararg val extensions: String) {
+    RECENT(R.string.recent_files, Glyph.CLOCK),
+    PICTURES(R.string.pictures, Glyph.IMAGE, "jpg", "jpeg", "jpe", "jfif", "png", "webp", "heic", "heif", "avif", "gif", "bmp", "tiff"),
+    VIDEO(R.string.video, Glyph.MOVIE, "mp4", "mkv", "avi", "mov", "m4v", "ts", "webm", "3gp", "mts", "m2ts", "wmv", "flv", "rmvb", "rm", "mpg", "mpeg", "vob"),
+    AUDIO(R.string.audio, Glyph.MUSIC, "mp3", "m4a", "flac", "aac", "wav", "opus", "ogg", "ape", "m4b", "alac", "oga", "wma", "mka", "aiff", "aif", "dsf", "dff", "wv", "mid", "midi", "mp2", "adts"),
+    DOCS(R.string.documents, Glyph.FILE, "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "md", "markdown", "mdown", "mkd", "mkdn", "html", "htm", "xhtml", "epub", "azw3", "mobi", "csv", "rtf", "odt"),
+    ARCHIVES(R.string.archives, Glyph.ARCHIVE, "zip", "rar", "tar", "7z", "tgz", "gz", "xz", "bz2", "iso"),
+    PACKAGES(R.string.packages, Glyph.APPS, "apk", "apks", "xapk", "apkm");
+
+    val title get() = msg(titleId)
 }
 
 internal data class Entry(
@@ -61,7 +63,13 @@ internal data class Entry(
     val shortcut: Favorite? = null,
     val origin: String = ""
 )
-internal enum class Order(val title: String) { NAME("名称"), MODIFIED("时间"), SIZE("大小"), EXT("类型") }
+internal enum class Order(private val titleId: Int) {
+    NAME(R.string.name), MODIFIED(R.string.modified), SIZE(R.string.size), EXT(R.string.type);
+
+    val title get() = msg(titleId)
+}
+
+internal data class SortChoice(val order: Order, val reverse: Boolean = false)
 
 internal fun List<Entry>.arranged(order: Order, reverse: Boolean, query: String): List<Entry> {
     val criteria: Comparator<Entry> = when (order) {
@@ -78,8 +86,9 @@ internal fun List<Entry>.arranged(order: Order, reverse: Boolean, query: String)
 
 internal data class Previous(val at: Place, val index: Int, val query: String, val focus: Int,
                              val position: DirectoryPosition? = null)
-internal class Tab(start: Place = Place.Home) {
+internal class Tab(start: Place = Place.Home, private val sorts: SortPreferences = SortPreferences()) {
     var at = start
+        private set
     val history = ArrayDeque<Previous>()
     var rows = emptyList<Entry>()
     var loading = false
@@ -91,17 +100,25 @@ internal class Tab(start: Place = Place.Home) {
     var query = ""
     var searching = false
     var grid = false
-    var order = Order.NAME
-    var reverse = false
+    // A visible tab keeps its own choice, even if a different tab edits the same folder.
+    var sorting = sorts.read(start)
+    val order get() = sorting.order
+    val reverse get() = sorting.reverse
     var generation = 0
     val selected = linkedSetOf<Entry>()
     var choosing = false
+    fun chooseSort(next: Order) {
+        val choice = SortChoice(next, next == order && !reverse)
+        sorting = choice
+        sorts.write(at, choice)
+        index = 0
+        focusIndex = 0
+        position = null
+    }
+
     fun enter(target: Place, remember: Boolean = true) {
-        if (target is Place.Kind && target.type == Category.RECENT && at != target) {
-            order = Order.MODIFIED
-            reverse = false
-        }
         if (at != target && remember) history.addLast(Previous(at, index, query, focusIndex, position))
+        if (at != target) sorting = sorts.read(target)
         at = target
         position = null
         index = 0
@@ -118,8 +135,8 @@ internal class Tab(start: Place = Place.Home) {
     }
 }
 
-internal class Workspace {
-    val tabs = mutableListOf(Tab())
+internal class Workspace(private val sorts: SortPreferences = SortPreferences()) {
+    val tabs = mutableListOf(Tab(sorts = sorts))
     var current = tabs.first()
     var pair: Pair<Tab, Tab>? = null
     var clip: FileClip? by FileClipboard::value
@@ -136,7 +153,7 @@ internal class Workspace {
         current = tab
     }
     fun newTab(at: Place = Place.Home): Tab {
-        val n = Tab(at)
+        val n = Tab(at, sorts)
         tabs.add(n)
         current = n
         pair = null
@@ -145,12 +162,12 @@ internal class Workspace {
     fun close(tab: Tab) {
         if (pair?.let { it.first == tab || it.second == tab } == true) pair = null
         tabs.remove(tab)
-        if (tabs.isEmpty()) tabs.add(Tab())
+        if (tabs.isEmpty()) tabs.add(Tab(sorts = sorts))
         if (current == tab) current = tabs.last()
     }
     fun dual() {
         if (pair != null) { pair = null; return }
-        val other = tabs.lastOrNull { it != current } ?: Tab().also { tabs += it }
+        val other = tabs.lastOrNull { it != current } ?: Tab(sorts = sorts).also { tabs += it }
         pair = current to other
     }
 }
@@ -174,7 +191,7 @@ internal fun Item.checkLocal(file: File): File {
     val changed = if (fileId != 0L) fileId != now.fileId || modified != now.modified && !folder
         else !folder && modified > 0L && modified / 1000 != now.modified / 1000
     if (!file.exists() || file.name != name || now.folder != folder || !folder && size != now.size || changed)
-        throw LocalFailure("项目已变化，请刷新后重新选择")
+        throw LocalFailure(msg(R.string.item_changed_select))
     return file
 }
 

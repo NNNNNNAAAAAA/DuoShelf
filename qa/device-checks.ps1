@@ -1,5 +1,5 @@
 param([switch]$Install,[ValidateSet(2,3)][int]$Dialect=3,
-    [ValidateSet('engine','playback','window','vlc','next','chooser','paste','content','reader','ui','tv','destination','large','recover','release','artifact')][string]$Mode="engine",
+    [ValidateSet('engine','playback','window','vlc','next','chooser','paste','content','reader','ui','tv','destination','large','recover','release','artifact','languages')][string]$Mode="engine",
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedSigner,
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$GeneratedClipSha256)
 $ErrorActionPreference = 'Stop'
@@ -42,7 +42,7 @@ function Send-DuoShelfTestFile([string]$Source,[ValidateSet('duoshelf-candidate.
     if ($actual -ne (Get-FileHash -LiteralPath $Source).Hash) { throw 'Test file digest mismatch' }
 }
 
-if ($Mode -in 'artifact','release','recover') {
+if ($Mode -in 'artifact','release','recover','languages') {
     if ($Mode -eq 'artifact') {
         $manifest = Get-Content 'dist\duoshelf.json' -Raw | ConvertFrom-Json
         $v = $manifest.version

@@ -3,6 +3,7 @@ package cn.k90.smb
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -38,8 +39,18 @@ abstract class Screen : Activity() {
         internal val background = Executors.newFixedThreadPool(4)
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(Languages.localized(newBase))
+    }
+
+    override fun onDestroy() {
+        Languages.unregister(this)
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Languages.register(this)
         ui = Ui(this)
         frame.setBackgroundColor(ui.bg)
         setContentView(frame)
@@ -85,7 +96,7 @@ abstract class Screen : Activity() {
     }
 
     internal fun confirm(title: String, message: String, accept: String, action: () -> Unit) {
-        AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton("取消", null)
+        AlertDialog.Builder(this).setTitle(title).setMessage(message).setNegativeButton(msg(R.string.cancel), null)
             .setPositiveButton(accept) { _, _ -> action() }.show()
     }
 
@@ -108,7 +119,7 @@ abstract class Screen : Activity() {
     internal fun page() = ui.column().apply { pad(18, 12) }
     internal fun heading(title: String, subtitle: String = "", goBack: () -> Unit = ::back) = with(ui) {
         row().apply {
-            put(iconButton(Glyph.BACK, "返回", goBack), 46, 46)
+            put(iconButton(Glyph.BACK, msg(R.string.back), goBack), 46, 46)
             flex(column().apply {
                 put(label(title, 23, ink, true))
                 if (subtitle.isNotBlank()) put(label(subtitle, 12, muted).apply { singleLineEnd() }, top = 4)

@@ -77,7 +77,7 @@ internal fun exerciseExternalApps(runner: Instrumentation, screen: MainActivity,
             check(request.data?.scheme == "content" && request.data?.authority == "cn.k90.smb.qa.open")
             check(request.clipData?.getItemAt(0)?.uri == request.data)
             check(request.type == mediaType(name))
-            val chooser = Intent.createChooser(request, "打开方式")
+            val chooser = Intent.createChooser(request, msg(R.string.open_with))
             check(chooser.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
             request.component = ComponentName(runner.context.packageName,"cn.k90.smb.ViewerProbe")
             request.putExtra("reply",reply)

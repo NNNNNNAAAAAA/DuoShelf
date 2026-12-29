@@ -5,12 +5,12 @@ import java.net.URLDecoder
 
 /** Allow the common HTML5/XHTML doctype but never hand it, a DTD or entity declarations to SAX. */
 internal fun normalizeEpubXml(raw: String): String {
-    require("<!ENTITY" !in raw) { "电子书包含不支持的实体声明" }
+    require("<!ENTITY" !in raw) { msg(R.string.ebook_entity) }
     val start = raw.indexOf("<!DOCTYPE")
     val text = if (start < 0) raw else {
         val end = raw.indexOf('>', start)
         require(end in start + 10..start + 1024 && raw.substring(start + 9, end).none { it in "[]<" }) {
-            "电子书包含不支持的文档声明"
+            msg(R.string.ebook_declaration)
         }
         raw.removeRange(start, end + 1)
     }
@@ -18,21 +18,30 @@ internal fun normalizeEpubXml(raw: String): String {
     return namedEntity.replace(text) { match ->
         when (val entity = match.groupValues[1]) {
             "amp", "quot", "apos", "lt", "gt" -> match.value
-            "nbsp", "ensp", "emsp", "thinsp" -> " "
-            "mdash" -> "—"
-            "ndash" -> "–"
-            "lsquo" -> "‘"
-            "rsquo" -> "’"
-            "ldquo" -> "“"
-            "rdquo" -> "”"
-            "hellip" -> "…"
-            "copy" -> "©"
-            "middot" -> "·"
-            "bull" -> "•"
-            "shy" -> ""
-            else -> "&amp;$entity;"
+            else -> htmlEntity(entity) ?: "&amp;$entity;"
         }
     }
+}
+
+internal fun htmlEntity(name: String): String? = when (name) {
+    "amp" -> "&"
+    "apos" -> "'"
+    "quot" -> "\""
+    "lt" -> "<"
+    "gt" -> ">"
+    "nbsp", "ensp", "emsp", "thinsp" -> " "
+    "mdash" -> "—"
+    "ndash" -> "–"
+    "lsquo" -> "‘"
+    "rsquo" -> "’"
+    "ldquo" -> "“"
+    "rdquo" -> "”"
+    "hellip" -> "…"
+    "copy" -> "©"
+    "middot" -> "·"
+    "bull" -> "•"
+    "shy" -> ""
+    else -> null
 }
 
 private val namedEntity = Regex("&([a-zA-Z][a-zA-Z0-9]{1,14});")
@@ -61,7 +70,7 @@ internal fun epubPath(from: String, href: String): String? {
     return parts.joinToString("/").takeIf { it.length in 1..2048 }
 }
 
-internal data class EpubChapter(val path: String, val label: String)
+internal data class EpubChapter(val path: String, override val label: String) : BookChapter
 internal data class EpubPackage(val title: String, val author: String, val chapters: List<EpubChapter>,
                                 val pictures: Set<String>) {
     private data class Resource(val path: String, val type: String)
@@ -76,14 +85,14 @@ internal data class EpubPackage(val title: String, val author: String, val chapt
                     root = epubPath("", a.local("full-path"))?.takeIf(parts::has)
                 }
             })
-            val opf = root ?: throw LocalFailure("找不到 EPUB 的书籍信息")
+            val opf = root ?: throw LocalFailure(msg(R.string.epub_metadata))
             val encrypted = HashSet<String>()
             if (parts.has("META-INF/encryption.xml")) {
                 parts.parse("META-INF/encryption.xml", begin = { tag, a ->
                     if (tag == "CipherReference") epubPath("", a.local("URI"))?.let(encrypted::add)
                 })
             }
-            require(opf !in encrypted) { "电子书已加密，请用授权阅读器打开" }
+            require(opf !in encrypted) { msg(R.string.ebook_encrypted) }
             val items = LinkedHashMap<String, Resource>()
             val order = ArrayList<Pair<String, Boolean>>()
             val title = StringBuilder()
@@ -104,13 +113,13 @@ internal data class EpubPackage(val title: String, val author: String, val chapt
                         val id = a.local("id")
                         val path = epubPath(opf, a.local("href"))
                         if (path != null && id.length in 1..512) {
-                            require(items.size < 20_000 && id !in items) { "电子书资源过多或标识重复" }
+                            require(items.size < 20_000 && id !in items) { msg(R.string.ebook_resources) }
                             items[id] = Resource(path, a.local("media-type").substringBefore(';').trim().lowercase())
                             if ("nav" in a.local("properties").split(spaces)) nav = path
                         }
                     }
                     section == "spine" && tag == "itemref" -> {
-                        require(order.size < 4096) { "电子书超过 4096 章，请使用其他阅读器" }
+                        require(order.size < 4096) { msg(R.string.ebook_chapter_limit) }
                         order.add(a.local("idref") to !a.local("linear").equals("no", true))
                     }
                 }
@@ -131,13 +140,13 @@ internal data class EpubPackage(val title: String, val author: String, val chapt
             val readable = order.mapNotNull { (id, linear) ->
                 val item = items[id] ?: return@mapNotNull null
                 if (item.type !in html || !parts.has(item.path)) return@mapNotNull null
-                require(item.path !in encrypted) { "电子书正文已加密，请用授权阅读器打开" }
+                require(item.path !in encrypted) { msg(R.string.ebook_body_encrypted) }
                 item.path to linear
             }
             val primary = readable.filter { it.second }.ifEmpty { readable }
-            require(primary.isNotEmpty()) { "没有可预览的 EPUB 正文，可能已加密或排版不受支持" }
+            require(primary.isNotEmpty()) { msg(R.string.epub_no_text) }
             val chapters = primary.mapIndexed { i, (path, _) ->
-                EpubChapter(path, titles[path] ?: "第 " + (i + 1) + " 章")
+                EpubChapter(path, titles[path] ?: msg(R.string.chapter_number, i + 1))
             }
             return EpubPackage(title.toString().clean(), author.toString().clean(), chapters, items.values
                 .filter { it.type in images && it.path !in encrypted }.map { it.path }.toSet())

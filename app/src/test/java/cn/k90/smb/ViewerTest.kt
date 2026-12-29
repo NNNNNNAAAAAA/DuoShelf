@@ -3,7 +3,7 @@ package cn.k90.smb
 import org.junit.Assert.*
 import org.junit.Test
 
-class ViewerTest {
+class ViewerTest : LocalizedTest() {
     @Test fun directImageTypesIgnoreCase() {
         for (name in listOf("RAW.final.JPEG", "相册.JFIF", "A.HeIF", "cover.WEBP", "全景照.avif")) {
             assertTrue(isPicture(name))

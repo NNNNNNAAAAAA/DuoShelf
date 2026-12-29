@@ -24,15 +24,15 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** A virtualised chapter list keeps the chooser small even for very long books. */
-internal fun Screen.chapterPicker(book: EpubBook, selected: Int, choose: (Int) -> Unit): Dialog = with(ui) {
+internal fun Screen.chapterPicker(book: ReadingBook, selected: Int, choose: (Int) -> Unit): Dialog = with(ui) {
     val dialog = Dialog(this@chapterPicker)
     dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
     val panel = column().apply { pad(14); background = shape(card, 22) }
     panel.put(row().apply {
-        flex(label("章节目录", 19, ink, true).apply { pad(8, 2) })
-        put(iconButton(Glyph.CLOSE, "关闭") { dialog.dismiss() }, 44, 44)
+        flex(label(msg(R.string.chapter_list), 19, ink, true).apply { pad(8, 2) })
+        put(iconButton(Glyph.CLOSE, msg(R.string.close)) { dialog.dismiss() }, 44, 44)
     })
-    val field = input("筛选章节", placeholder = "输入章节名或序号")
+    val field = input(msg(R.string.filter_chapters), placeholder = msg(R.string.chapter_query))
     panel.put(field, top = 8)
     val all = book.chapters.indices.toList()
     var shown = all
@@ -65,7 +65,7 @@ internal fun Screen.chapterPicker(book: EpubBook, selected: Int, choose: (Int) -
             choose(index)
         }
     }
-    val empty = label("没有匹配的章节", 14, muted).apply { gravity = Gravity.CENTER }
+    val empty = label(msg(R.string.no_chapters), 14, muted).apply { gravity = Gravity.CENTER }
     panel.put(FrameLayout(ctx).apply {
         addView(list, FrameLayout.LayoutParams(MATCH, MATCH))
         addView(empty, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -99,7 +99,7 @@ internal fun Screen.chapterPicker(book: EpubBook, selected: Int, choose: (Int) -
 }
 
 /** Decode the visible page only. Do not retain image buffers in the activity's saved state. */
-internal fun EpubBook.illustrations(page: PreviewPage, width: Int, valid: () -> Boolean): List<Pair<BookPicture, Bitmap>> {
+internal fun ReadingBook.illustrations(page: PreviewPage, width: Int, valid: () -> Boolean): List<Pair<BookPicture, Bitmap>> {
     var remaining = min(3L * MIB, Runtime.getRuntime().maxMemory() / 48)
     val images = ArrayList<Pair<BookPicture, Bitmap>>()
     pictures(page, valid) { part, bytes ->

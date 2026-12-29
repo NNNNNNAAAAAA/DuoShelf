@@ -75,14 +75,22 @@ internal class ContentChecks(
         }
     }
 
-    private fun done(verb: String) {
-        waitFor("archive job") { TransferService.current?.running == false }
+    private fun runArchive(action: Int, operation: Int) {
+        // Preparing an archive happens asynchronously. A previous result can still be visible.
+        val before = TransferService.current
+        val verb = msg(operation)
+        click(msg(action))
+        waitFor("new archive job ($verb)") {
+            TransferService.current?.let { it !== before && !it.running } == true
+        }
         val job = requireNotNull(TransferService.current)
         val p = job.view()
         check(p.phase == Phase.COMPLETE) { p.phase.toString() + " " + p.info }
-        check(job.request is ArchiveRequest && job.request.operation == verb)
-        waitFor("archive history") { History(context).entries().firstOrNull()?.optString("operation") == verb }
-        click("返回文件列表")
+        check(job.request is ArchiveRequest && job.request.operation == verb) {
+            "Expected $verb, got " + (job.request as? BatchRequest)?.operation + " (" + job.request.javaClass.simpleName + ")"
+        }
+        waitFor("archive history") { History(context).entries().firstOrNull()?.operationLabel() == verb }
+        click(msg(R.string.back_to_files))
         waitFor("archive return") { screen.active && !tab.loading }
     }
 
@@ -94,7 +102,7 @@ internal class ContentChecks(
         val loose = File(source, "多选 + 文件.bin")
         go(Place.Device(source))
         longPress("图片")
-        click("多选")
+        click(msg(R.string.multi_select))
         open("相册")
         open(loose.name)
         check(tab.choosing && tab.selected.size == 3 && tab.selected.count { it.item.folder } == 2)
@@ -108,58 +116,59 @@ internal class ContentChecks(
                 runner.waitForIdleSync()
             }
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            waitFor("TV selection drawer") { screen.tvDrawer != null && screen.frame.findFocus()?.contentDescription == "复制" }
+            waitFor("TV selection drawer") { screen.tvDrawer != null && screen.frame.findFocus()?.contentDescription == msg(R.string.copy) }
             repeat(2) { press(KeyEvent.KEYCODE_DPAD_UP) }
-            waitFor("TV compression") { screen.frame.findFocus()?.contentDescription == "压缩" }
+            waitFor("TV compression") { screen.frame.findFocus()?.contentDescription == msg(R.string.compress) }
             capture("tv-pack")
             press(KeyEvent.KEYCODE_DPAD_CENTER)
-        } else click("压缩")
-        edit("压缩包名称", "出行")
-        waitFor("empty password hint") { has("密码留空将不加密") }
-        waitFor("summary counts") { has("2 个文件夹 · 1 个文件") }
+        } else click(msg(R.string.compress))
+        edit(msg(R.string.archive_name), "出行")
+        waitFor("empty password hint") { has(msg(R.string.archive_no_password)) }
+        waitFor("summary counts") {
+            has(msg(R.string.compress_many, 3)) &&
+                has(msg(R.string.folder_count, 2) + " · " + msg(R.string.file_count, 1))
+        }
         capture("pack")
-        click("核对选择")
+        click(msg(R.string.review_selection))
         waitFor("summary items") { has("图片/") && has("相册/") && has(loose.name) }
         ui {
-            val window = WindowInspector.getGlobalWindowViews().last { it.all().filterIsInstance<TextView>().any { t -> t.text == "本次压缩" } }
-            check(window.all().first { it.contentDescription == "关闭" }.performClick())
+            val window = WindowInspector.getGlobalWindowViews().last { it.all().filterIsInstance<TextView>().any { t -> t.text == msg(R.string.archive_selection) } }
+            check(window.all().first { it.contentDescription == msg(R.string.close) }.performClick())
         }
-        edit("压缩包密码", testKey)
-        waitFor("encryption hint") { has("将用 AES 加密内容") }
+        edit(msg(R.string.archive_password), testKey)
+        waitFor("encryption hint") { has(msg(R.string.archive_zip_aes)) }
         click("TAR")
-        waitFor("loss of encryption warning") { has("改用不加密的格式") }
-        click("取消")
+        waitFor("loss of encryption warning") { has(msg(R.string.switch_plain)) }
+        click(msg(R.string.cancel))
         waitFor("ZIP and password retained") {
-            has(".zip") && windows().filterIsInstance<EditText>().any { it.contentDescription == "压缩包密码" && it.text.toString() == testKey }
+            has(".zip") && windows().filterIsInstance<EditText>().any { it.contentDescription == msg(R.string.archive_password) && it.text.toString() == testKey }
         }
-        click("选择位置")
-        click("浏览本机文件夹")
+        click(msg(R.string.choose_location))
+        click(msg(R.string.browse_local))
         waitFor("choose output subfolder") {
             val list = windows().filterIsInstance<android.widget.ListView>().lastOrNull()
             val index = list?.let { l -> (0 until l.count).firstOrNull { l.getItemAtPosition(it) == output } }
             list != null && index != null && list.performItemClick(list.getChildAt(index - list.firstVisiblePosition), index, index.toLong())
         }
-        waitFor("empty target") { has("此处没有子文件夹") }
-        click("保存到这里")
+        waitFor("empty target") { has(msg(R.string.no_subfolders)) }
+        click(msg(R.string.save_here))
         waitFor("saved archive form") {
-            windows().filterIsInstance<EditText>().any { it.contentDescription == "压缩包密码" && it.text.toString() == testKey }
+            windows().filterIsInstance<EditText>().any { it.contentDescription == msg(R.string.archive_password) && it.text.toString() == testKey }
         }
-        click("开始压缩")
-        done("压缩")
+        runArchive(R.string.start_compress, R.string.compress)
         check(File(output, "出行.zip").isFile)
         go(Place.Device(output))
         open("出行.zip")
-        edit("解压文件夹名", "展开")
+        edit(msg(R.string.extract_folder), "展开")
         capture("extract")
-        edit("压缩包密码", testKey)
-        click("查看清单")
+        edit(msg(R.string.archive_password), testKey)
+        click(msg(R.string.list_archive))
         waitFor("contents") { has("图片/图.txt") }
         ui {
-            val close = WindowInspector.getGlobalWindowViews().last { it.all().filterIsInstance<TextView>().any { t -> t.text == "压缩包清单" } }
-            check(close.all().first { it.contentDescription == "关闭" }.performClick())
+            val close = WindowInspector.getGlobalWindowViews().last { it.all().filterIsInstance<TextView>().any { t -> t.text == msg(R.string.archive_contents) } }
+            check(close.all().first { it.contentDescription == msg(R.string.close) }.performClick())
         }
-        click("开始解压")
-        done("解压")
+        runArchive(R.string.start_extract, R.string.extract)
         check(File(output, "展开/图片/图.txt").readText() == "双栖文件")
         check(File(output, "展开/相册/图.txt").readText() == "另一张")
         check(File(output, "展开/相册/留空").isDirectory)
@@ -261,13 +270,13 @@ internal class ContentChecks(
                 if (screen.tv) {
                     ui { check(readingFocus()) }
                     key(KeyEvent.KEYCODE_DPAD_RIGHT)
-                } else ui { check(doc.frame.all().first { it.contentDescription == "下一页" }.performClick()) }
+                } else ui { check(doc.frame.all().first { it.contentDescription == msg(R.string.next_page) }.performClick()) }
                 waitFor("document page two") { has("2 / 2") && has("第二页结束") }
                 if (screen.tv) {
                     key(KeyEvent.KEYCODE_DPAD_LEFT)
                     waitFor("document previous") { has("1 / 2") }
                     key(KeyEvent.KEYCODE_DPAD_CENTER)
-                    waitFor("TV reader shortcuts") { (doc.frame.findFocus() as? TextView)?.text == "编码" }
+                    waitFor("TV reader shortcuts") { (doc.frame.findFocus() as? TextView)?.text == msg(R.string.encoding) }
                     key(KeyEvent.KEYCODE_DPAD_UP)
                     waitFor("TV return to reading") { readingFocus() }
                     key(KeyEvent.KEYCODE_DPAD_RIGHT)
@@ -276,7 +285,7 @@ internal class ContentChecks(
                 }
             }
             ui {
-                check(doc.frame.all().first { it.contentDescription == "放大字号" }.performClick())
+                check(doc.frame.all().first { it.contentDescription == msg(R.string.font_larger) }.performClick())
                 doc.finish()
             }
             waitFor("return to list") { screen.active && !tab.loading }

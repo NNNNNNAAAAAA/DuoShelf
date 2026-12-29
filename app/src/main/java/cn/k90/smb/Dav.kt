@@ -60,11 +60,11 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
             val status = response.code
             response.close()
             throw RemoteProblem(when (status) {
-                401, 403 -> "WebDAV 登录失败或没有所需权限"
-                301, 302, 307, 308 -> "请输入重定向后的 WebDAV 地址，凭据不会自动转发"
-                404 -> "WebDAV 路径不存在"
-                412 -> "远端文件已变化，请重新选择"
-                else -> "WebDAV 请求失败（HTTP $status）"
+                401, 403 -> msg(R.string.dav_denied)
+                301, 302, 307, 308 -> msg(R.string.dav_redirect)
+                404 -> msg(R.string.dav_missing)
+                412 -> msg(R.string.remote_changed)
+                else -> msg(R.string.dav_request_failed, status)
             })
         }
         return response
@@ -75,26 +75,26 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
         val base = root.pathSegments.filter(String::isNotEmpty)
         val request = Builder().url(root).header("Depth", if (folder) "1" else "0").method("PROPFIND", properties)
         val xml = send(request).use { response ->
-            if (response.code != 207) throw RemoteProblem("地址未返回 WebDAV 多状态响应")
+            if (response.code != 207) throw RemoteProblem(msg(R.string.dav_multistatus))
             val input = response.body!!.byteStream()
             val out = ByteArrayOutputStream()
             val chunk = ByteArray(16 * KIB)
             while (true) {
                 val n = input.read(chunk)
                 if (n <= 0) break
-                if (out.size() + n > 12 * MIB) throw RemoteProblem("WebDAV 目录过大，请直接进入子目录")
+                if (out.size() + n > 12 * MIB) throw RemoteProblem(msg(R.string.dav_folder_large))
                 out.write(chunk, 0, n)
             }
             out.toString("UTF-8").removePrefix("\uFEFF")
         }
         // Decode as UTF-8 before parsing so encoding declarations can't hide a DTD.
         if (xml.contains("<!DOCTYPE", true) || xml.contains("<!ENTITY", true))
-            throw RemoteProblem("WebDAV 响应含有不支持的 XML 声明")
+            throw RemoteProblem(msg(R.string.dav_xml))
         val parser = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
             isExpandEntityReferences = false
         }.newDocumentBuilder()
-        parser.setEntityResolver { _, _ -> throw RemoteProblem("拒绝外部 XML 实体") }
+        parser.setEntityResolver { _, _ -> throw RemoteProblem(msg(R.string.xml_external)) }
         val doc = parser.parse(InputSource(StringReader(xml)))
         val nodes = doc.getElementsByTagNameNS("DAV:", "response")
         fun Element.prop(tag: String) = getElementsByTagNameNS("DAV:", tag).item(0)?.textContent?.trim().orEmpty()
@@ -118,7 +118,7 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
     }
     private fun update(request: Builder, vararg codes: Int) {
         send(request).use {
-            if (it.code !in codes) throw RemoteProblem("WebDAV 操作未确认完成（HTTP " + it.code + "）")
+            if (it.code !in codes) throw RemoteProblem(msg(R.string.dav_unconfirmed, it.code))
         }
     }
 
@@ -142,7 +142,7 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
     fun requireStrongTag(tag: String) {
         if (tag.length < 2 || !tag.startsWith('"') || !tag.endsWith('"') ||
             tag.drop(1).dropLast(1).any { it == '"' || it <= ' ' || it.code == 127 })
-            throw RemoteProblem("WebDAV 缺少强 ETag，无法确认文件版本，已保留原件")
+            throw RemoteProblem(msg(R.string.dav_etag))
     }
 
     fun remove(path: String, tag: String) {
@@ -156,8 +156,8 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
         private var size = -1L
         override fun stamp(): Stamp {
             resetStream()
-            val meta = properties(path, false).singleOrNull() ?: throw RemoteProblem("WebDAV 文件信息不完整")
-            if (meta.item.folder || meta.item.size < 0) throw RemoteProblem("WebDAV 未返回文件长度")
+            val meta = properties(path, false).singleOrNull() ?: throw RemoteProblem(msg(R.string.dav_incomplete))
+            if (meta.item.folder || meta.item.size < 0) throw RemoteProblem(msg(R.string.dav_no_length))
             tag = meta.etag
             size = meta.item.size
             return Stamp(size, meta.item.modified, 0, 0, 0, tag)
@@ -175,7 +175,7 @@ internal class Dav(private val login: Login, private val client: OkHttpClient = 
             }
             if (!valid) {
                 response.close()
-                throw RemoteProblem("该 WebDAV 服务未正确响应按偏移读取，已停止以保护文件")
+                throw RemoteProblem(msg(R.string.dav_range))
             }
             return response.body!!.byteStream()
         }

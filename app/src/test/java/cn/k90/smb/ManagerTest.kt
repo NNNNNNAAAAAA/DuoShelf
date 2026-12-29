@@ -7,7 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
 
-class ManagerTest {
+class ManagerTest : LocalizedTest() {
     @Test fun smbServerWithOrWithoutPath() {
         val plain = Address.parse("192.0.2.12",Protocol.SMB,"445")
         assertEquals("",plain.start)
@@ -137,7 +137,7 @@ class ManagerTest {
         tab.query = "filter"
         tab.focusIndex = 42
         tab.enter(Place.Device(File("/Download")))
-        tab.order = Order.EXT
+        tab.chooseSort(Order.EXT)
         tab.grid = true
         tab.rows = listOf(Entry(Item("not retained",false,0,0)))
         tab.selected.add(Entry(Item("private", false, 1, 0), File("/private")))

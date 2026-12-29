@@ -3,23 +3,25 @@ package cn.k90.smb
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
-enum class Phase(val title: String, val terminal: Boolean = false) {
-    OPENING("正在连接"),
-    SCANNING("检查项目"),
-    HOLDING("已暂停"),
-    REMOVING("正在移动"),
-    RETAINED("已复制，原件需核对", true),
-    CHECKPOINT("检查断点"),
-    PROBING("正在测速"),
-    COPYING("正在复制"),
-    VERIFYING("校验文件"),
-    RETRYING("等待重连"),
-    PUBLISHING("保存文件"),
-    PAUSED("已暂停", true),
-    CANCELLED("已取消", true),
-    FAILED("未完成", true),
-    TUNED("测速完成", true),
-    COMPLETE("传输完成", true)
+enum class Phase(private val titleId: Int, val terminal: Boolean = false) {
+    OPENING(R.string.connecting),
+    SCANNING(R.string.scanning),
+    HOLDING(R.string.paused),
+    REMOVING(R.string.moving),
+    RETAINED(R.string.review_originals, true),
+    CHECKPOINT(R.string.checking_resume),
+    PROBING(R.string.testing_speed),
+    COPYING(R.string.copying),
+    VERIFYING(R.string.verifying_file),
+    RETRYING(R.string.waiting_reconnect),
+    PUBLISHING(R.string.saving_file),
+    PAUSED(R.string.paused, true),
+    CANCELLED(R.string.cancelled, true),
+    FAILED(R.string.incomplete, true),
+    TUNED(R.string.speed_test_finished, true),
+    COMPLETE(R.string.transfer_finished, true);
+
+    val title get() = msg(titleId)
 }
 
 data class Progress(
@@ -37,7 +39,8 @@ data class Progress(
     val trials: List<Trial> = emptyList(),
     val startOffset: Long = 0L,
     val retries: Int = 0,
-    val ceiling: Int = 0
+    val ceiling: Int = 0,
+    val detailCount: Int = 0
 ) {
     val fraction get() = if (total > 0) (done.toDouble() / total).coerceIn(0.0, 1.0)
         else if (phase == Phase.COMPLETE) 1.0 else 0.0

@@ -1,0 +1,1138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Archive and reader controls -->
+    <string name="archive_gbk_names">强制按旧版中文编码读取文件名（GBK）</string>
+    <string name="document_pages">%1$d / %2$d</string>
+    <string name="document_tv_turn_pages">%1$d / %2$d\u2003左右翻页 · 确定调出工具</string>
+    <string name="document_tv_tools">%1$d / %2$d\u2003确定调出工具</string>
+    <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>
+    <string name="pdf_range">请输入 1 至 %1$d 的页码</string>
+    <string name="pdf_opening">正在绘制第 %1$d 页…</string>
+    <string name="pdf_description">PDF 第 %1$d 页，共 %2$d 页</string>
+    <string name="chapter_label">%1$d　%2$s</string>
+    <string name="chapter_current">第 %1$d 章 · %2$s</string>
+    <string name="chapter_parts">第 %1$d 章 · 第 %2$d / %3$d 节 · %4$s</string>
+    <string name="chapter_tv">%1$d / %2$d 章\u2003左右翻阅 · 确认选目录</string>
+    <string name="chapter_loading">正在打开第 %1$d 章…</string>
+
+    <!-- Address -->
+    <string name="invalid_address">请输入有效的服务器地址</string>
+    <string name="protocol_mismatch">地址和所选协议不一致，请核对连接方式</string>
+    <string name="credentials_in_address">请单独填写用户名和密码，地址中不能包含登录信息</string>
+    <string name="address_query">服务器地址不支持查询参数或片段</string>
+    <string name="check_ipv6">地址格式有误，请检查 IPv6 地址</string>
+    <string name="ipv6_bracket">IPv6 地址缺少右方括号</string>
+    <string name="invalid_ipv6">IPv6 地址无效</string>
+    <string name="invalid_host">主机名无效</string>
+    <string name="invalid_port">请输入有效的端口</string>
+    <string name="invalid_path_encoding">地址中的目录编码无效</string>
+    <string name="conflicting_path">地址和起始路径包含不同的目录，请保留一处</string>
+    <string name="invalid_start_folder">起始目录无效</string>
+
+    <!-- ArchiveActions -->
+    <string name="select_files">请先选择文件或文件夹</string>
+    <string name="reconnect_archive">请重新连接后打开压缩包</string>
+    <string name="archive_default_name">归档 %1$s 项</string>
+    <string name="extract_title">解压 %1$s</string>
+    <string name="compress_title">压缩 %1$s</string>
+    <string name="compress_many">压缩 %1$s 个项目</string>
+    <string name="extract_folder">解压文件夹名</string>
+    <string name="archive_name">压缩包名称</string>
+    <string name="archive_password">压缩包密码</string>
+    <string name="password_if_any">密码（如有）</string>
+    <string name="set_password">设置密码（可选）</string>
+    <string name="show">显示</string>
+    <string name="hide">隐藏</string>
+    <string name="extract_unique">创建独立文件夹，重名时自动编号</string>
+    <string name="archive_plain">此格式不支持加密。同名时自动编号</string>
+    <string name="archive_no_password">密码留空将不加密。设置密码后仍可看到文件名</string>
+    <string name="archive_zip_aes">将用 AES 加密内容，文件名仍可见。中文密码跨设备使用建议选 7z</string>
+    <string name="archive_aes">将用 AES 加密内容，文件名仍可见。密码仅用于本次任务</string>
+    <string name="rar_single">RAR4 / RAR5 单卷</string>
+    <string name="archive_cache_hint">查看清单或解压会将整个包暂存到本机，完成后清理</string>
+    <string name="keep_archive">保留原压缩包</string>
+    <string name="folder_count">%1$s 个文件夹</string>
+    <string name="file_count">%1$s 个文件</string>
+    <string name="review_selection">核对选择</string>
+    <string name="archive_selection">本次压缩</string>
+    <string name="first_three_hundred">…仅显示前 300 项</string>
+    <string name="switch_plain">改用不加密的格式？</string>
+    <string name="switch_erases_password">%1$s 不支持密码。切换会清空已输入的密码，生成的压缩包将不加密。</string>
+    <string name="clear_and_switch">清空并切换</string>
+    <string name="archive_remote_hint">远程文件只读，压缩包保存到本机</string>
+    <string name="new_folder">新建文件夹</string>
+    <string name="save_locally">保存到本机</string>
+    <string name="choose_location">选择位置</string>
+    <string name="choose_local_location">选择本机位置</string>
+    <string name="current_folder">当前目录</string>
+    <string name="downloads_folder">下载目录</string>
+    <string name="device_storage">本机存储</string>
+    <string name="browse_local">浏览本机文件夹</string>
+    <string name="task_running">当前有任务运行，请完成后重试</string>
+    <string name="save_name_required">请输入保存名称</string>
+    <string name="reading_archive">正在读取压缩包</string>
+    <string name="cache_local_size">暂存到本机 · %1$s</string>
+    <string name="stop">停止</string>
+    <string name="start_task_failed">无法启动任务，请检查传输中心和系统限制</string>
+    <string name="open_with">打开方式</string>
+    <string name="list_archive">查看清单</string>
+    <string name="start_extract">开始解压</string>
+    <string name="start_compress">开始压缩</string>
+    <string name="archive_contents">压缩包清单</string>
+    <string name="list_limit">仅展示前 %1$s 项</string>
+    <string name="entry_count">%1$s 项</string>
+    <string name="encrypted">已加密</string>
+
+    <!-- ArchiveFolders -->
+    <string name="parent_folder">上一级目录</string>
+    <string name="choose_save_folder">选择保存目录</string>
+    <string name="cancel">取消</string>
+    <string name="save_here">保存到这里</string>
+    <string name="loading_folder">正在读取目录…</string>
+    <string name="no_subfolders">此处没有子文件夹</string>
+
+    <!-- ArchiveNames -->
+    <string name="extracted_files">解压文件</string>
+    <string name="unsafe_name">包含不安全的名称或编码有误</string>
+    <string name="archive_path_invalid">压缩包中有绝对路径或无效路径</string>
+    <string name="too_many_entries">项目过多或目录过深，请分批处理</string>
+    <string name="invalid_size">文件大小异常或超过上限</string>
+    <string name="extract_too_large">解压后体积过大或可用空间不足</string>
+    <string name="archive_many_folders">压缩包中的目录过多</string>
+    <string name="archive_name_conflict">有重名项目或文件与文件夹冲突，请分开处理</string>
+
+    <!-- ArchiveReader -->
+    <string name="writing_locally">正在写入本机</string>
+    <string name="extract_sequential">按顺序解压，大小随进度更新</string>
+    <string name="rar_multiple">暂不支持分卷 RAR，请用其他应用打开首卷</string>
+    <string name="encrypted_names">文件名已加密，请填写压缩包密码</string>
+    <string name="archive_needs_password">请填写压缩包密码</string>
+    <string name="zip_multiple">不支持分卷或目录不完整的 ZIP</string>
+    <string name="unsupported_seven_entry">不支持此 7z 项目</string>
+    <string name="seven_missing_name">7z 文件缺少名称</string>
+    <string name="seven_incomplete">7z 数据不完整</string>
+    <string name="tar_header">TAR 包含特殊文件或头部损坏</string>
+    <string name="tar_trailing">TAR 结尾包含其他数据</string>
+    <string name="tar_incomplete">TAR 包不完整</string>
+    <string name="extract_length">解压数据长度不符</string>
+    <string name="archive_links">压缩包中包含链接或特殊文件</string>
+    <string name="extract_folder_changed">解压目录已变化</string>
+    <string name="extract_interrupted">解压过程中读取中断</string>
+    <string name="extract_path_changed">解压路径已变化</string>
+    <string name="extract_oversized">解压数据超出声明大小</string>
+    <string name="low_space">没有足够的存储空间</string>
+    <string name="compressed_eof">压缩数据提前结束</string>
+    <string name="rar_index_limit">RAR 索引过大，请用其他应用打开</string>
+    <string name="tar_limit">TAR 解压内容过大</string>
+
+    <!-- ArchiveRequest -->
+    <string name="extract">解压</string>
+    <string name="compress">压缩</string>
+    <string name="too_many_selected">选择的项目过多</string>
+    <string name="duplicate_selection">不能重复选择同一项目</string>
+    <string name="archive_changed">压缩包已变化，请重新选择</string>
+    <string name="archive_cache_full">本机缓存空间不足，无法读取远程压缩包</string>
+    <string name="archive_caching">正在读取远程压缩包到应用缓存</string>
+    <string name="check_before_extract">解压前检查</string>
+    <string name="check_before_compress">压缩前检查</string>
+    <string name="archive_inside_source">压缩包不能保存在所选文件夹内部</string>
+    <string name="destination_denied">无法打开目标目录，请检查存储权限</string>
+    <string name="saving">正在保存</string>
+    <string name="extracted_count">已解压 %1$s 个项目</string>
+    <string name="compressed_count">已压缩 %1$s 个项目</string>
+    <string name="seven_memory">7z 所需内存过大，请使用其他应用打开</string>
+    <string name="enter_archive_password">请输入压缩包密码</string>
+    <string name="cannot_read_archive">无法读取压缩包，请检查密码、格式、完整性和本机空间</string>
+    <string name="compress_failed">压缩失败，请检查可用空间、访问权限和源文件</string>
+    <string name="cleanup_failed">未能清理临时项目，请检查目标目录中的 %1$s</string>
+
+    <!-- ArchiveWriter -->
+    <string name="cannot_compress_links">不能压缩符号链接、重解析点或特殊文件</string>
+    <string name="password_unsupported">当前格式不支持密码</string>
+    <string name="item_count">%1$s 个项目</string>
+    <string name="rar_read_only">RAR 仅支持解压</string>
+    <string name="checking_source">正在核对源目录</string>
+
+    <!-- Benchmark -->
+    <string name="empty_speed_test">空文件无法测速</string>
+
+    <!-- BrowserPages -->
+    <string name="close">关闭</string>
+    <string name="home">首页</string>
+    <string name="transfer_center">传输中心</string>
+    <string name="connections">远程连接</string>
+    <string name="my_favorites">我的收藏</string>
+    <string name="trash">回收站</string>
+    <string name="share">共享</string>
+    <string name="new_tab">新建标签</string>
+    <string name="windows">窗口管理</string>
+    <string name="tab_hint">独立浏览其他目录</string>
+    <string name="enable_dual">开启双栏</string>
+    <string name="disable_dual">收起双栏</string>
+    <string name="dual_side">左右两个窗口</string>
+    <string name="dual_hint">竖屏上下排列，横屏左右排列</string>
+    <string name="new_system_window">新系统窗口</string>
+    <string name="system_window_hint">由 Android 管理独立任务和分屏</string>
+    <string name="tab_number">标签 %1$s</string>
+    <string name="current">当前</string>
+    <string name="close_tab_number">关闭标签 %1$s</string>
+    <string name="windows_count">窗口管理 · %1$s</string>
+    <string name="back">返回</string>
+    <string name="local">本机</string>
+    <string name="remote">远程</string>
+    <string name="transfers">传输</string>
+    <string name="app_name">双栖文件</string>
+    <string name="app_short_name">双栖</string>
+    <string name="favorites">收藏</string>
+
+    <!-- Checkpoint -->
+    <string name="checkpoint_version">断点版本不匹配</string>
+    <string name="checkpoint_corrupt">断点数据已损坏</string>
+
+    <!-- ClipboardActions -->
+    <string name="connection_removed">连接已移除</string>
+    <string name="refresh_select">请刷新后重新选择</string>
+    <string name="select_first">请先选择项目</string>
+    <string name="open_parent_first">请先从收藏打开所在目录再操作</string>
+    <string name="cut_hint">已剪切，进入目标目录后粘贴</string>
+    <string name="copy_hint">已复制，可切换目录或窗口粘贴</string>
+    <string name="copy_first">请先复制或剪切</string>
+    <string name="open_destination">请先进入目标文件夹</string>
+    <string name="already_here">所选项目已在此目录</string>
+    <string name="paste_again">选择或位置已变化，请重新粘贴</string>
+    <string name="copy_details">在目标创建副本，原件保留。同名项目自动改名。</string>
+    <string name="direct_move_details">将在同一 SMB 共享内直接移动。遇到同名项目会自动改名。</string>
+    <string name="local_move_details">目标校验通过后，本机原文件移入回收站，空目录会移除。</string>
+    <string name="remote_move_details">全部复制并校验后，将从源设备删除已核对的原文件。远端删除无法通过本机回收站恢复。</string>
+    <string name="move_question">移动「%1$s」？</string>
+    <string name="move_many_question">移动这 %1$s 个项目？</string>
+    <string name="copy_question">复制「%1$s」？</string>
+    <string name="copy_many_question">复制这 %1$s 个项目？</string>
+    <string name="source_target">从\u0020\u0020%1$s\n\n到\u0020\u0020%2$s</string>
+    <string name="confirm_move">确认移动</string>
+    <string name="confirm_copy">确认复制</string>
+    <string name="clipboard_retained">当前有任务运行，剪贴板已保留</string>
+    <string name="resolve_resume">请先处理已保存的传输断点</string>
+    <string name="no_remote_size">服务器没有返回文件长度</string>
+    <string name="transfer_start_failed">无法启动传输，请检查当前任务和系统限制</string>
+    <string name="item_changed_retry">项目已变化，请刷新后重试</string>
+    <string name="destination_taken">目标名称已被占用</string>
+
+    <!-- Connections -->
+    <string name="connection_missing">未找到此连接</string>
+    <string name="sign_in_manager">请先在文件管理器中登录</string>
+    <string name="password_unlock_failed">无法解锁保存的密码，请重新登录</string>
+
+    <!-- Dav -->
+    <string name="dav_denied">WebDAV 登录失败或没有所需权限</string>
+    <string name="dav_redirect">请输入重定向后的 WebDAV 地址，凭据不会自动转发</string>
+    <string name="dav_missing">WebDAV 路径不存在</string>
+    <string name="remote_changed">远端文件已变化，请重新选择</string>
+    <string name="dav_request_failed">WebDAV 请求失败（HTTP %1$s）</string>
+    <string name="dav_multistatus">地址未返回 WebDAV 多状态响应</string>
+    <string name="dav_folder_large">WebDAV 目录过大，请直接进入子目录</string>
+    <string name="dav_xml">WebDAV 响应含有不支持的 XML 声明</string>
+    <string name="xml_external">拒绝外部 XML 实体</string>
+    <string name="dav_unconfirmed">WebDAV 操作未确认完成（HTTP %1$s）</string>
+    <string name="dav_etag">WebDAV 缺少强 ETag，无法确认文件版本，已保留原件</string>
+    <string name="dav_incomplete">WebDAV 文件信息不完整</string>
+    <string name="dav_no_length">WebDAV 未返回文件长度</string>
+    <string name="dav_range">该 WebDAV 服务未正确响应按偏移读取，已停止以保护文件</string>
+
+    <!-- DirectoryPage -->
+    <string name="jump_parent">跳转到上级目录</string>
+    <string name="all_shares">全部共享</string>
+    <string name="up">上一级</string>
+    <string name="add_favorite">添加收藏</string>
+    <string name="unfavorite_folder">取消收藏此目录</string>
+    <string name="favorite_folder">收藏此目录</string>
+    <string name="remove_favorite">取消收藏</string>
+    <string name="selected_count">已选 %1$s 项</string>
+    <string name="folder_actions">目录操作</string>
+    <string name="trash_long_press">长按可永久删除</string>
+    <string name="favorite_sources">本机与远程收藏</string>
+    <string name="recent_hundred">最近修改的 100 个本机文件</string>
+    <string name="local_files">本机文件</string>
+    <string name="file_actions">文件操作</string>
+    <string name="folder_path">目录层级 · %1$s</string>
+    <string name="unmount">卸载</string>
+    <string name="mount">挂载</string>
+    <string name="deselect_all">取消全选</string>
+    <string name="select_all">全选</string>
+    <string name="search">搜索</string>
+    <string name="list_view">列表显示</string>
+    <string name="grid_view">网格显示</string>
+    <string name="done">完成</string>
+    <string name="opening">正在打开…</string>
+    <string name="specify_share">指定共享名</string>
+    <string name="sign_in_again">重新登录</string>
+    <string name="manage_permissions">管理本机权限</string>
+    <string name="reload">重新加载</string>
+    <string name="trash_empty">回收站为空</string>
+    <string name="no_favorites_match">没有匹配的收藏</string>
+    <string name="tv_favorite_hint">选中文件或文件夹，按右键选择「添加收藏」</string>
+    <string name="favorite_hint">点星标或长按文件、文件夹即可收藏</string>
+    <string name="no_shares">没有列出可用共享</string>
+    <string name="no_items_match">没有匹配的项目</string>
+    <string name="enter_share">手动填写共享名</string>
+    <string name="favorited">已收藏</string>
+    <string name="pending_move">待移动</string>
+    <string name="pending_copy">待复制</string>
+    <string name="shared_folder">共享文件夹</string>
+    <string name="folder">文件夹</string>
+    <string name="filter_folder">筛选当前目录</string>
+    <string name="search_folder">搜索当前目录</string>
+    <string name="copy">复制</string>
+    <string name="cut">剪切</string>
+    <string name="trash_action">移走</string>
+    <string name="delete">删除</string>
+    <string name="select_destination">请选择目标目录</string>
+    <string name="from_storage">来自 %1$s</string>
+    <string name="pick_location">选位置</string>
+    <string name="paste_count">粘贴 %1$s 项</string>
+    <string name="cancel_paste">取消粘贴</string>
+
+    <!-- DirectoryUpdates -->
+    <string name="grant_storage_first">请先允许管理本机文件</string>
+    <string name="refresh_failed">刷新失败，稍后重试</string>
+    <string name="refresh_paused">自动刷新暂停，请手动刷新</string>
+
+    <!-- DiskTree -->
+    <string name="cannot_read_local_folder">无法读取本机目录，请检查权限</string>
+    <string name="regular_files_only">仅支持普通文件</string>
+    <string name="local_source_changed">本机源文件已变化</string>
+    <string name="create_folder_failed">无法创建文件夹，请检查权限和同名项目</string>
+    <string name="destination_full">目标空间不足</string>
+    <string name="no_overwrite">目标已存在，未覆盖</string>
+    <string name="type_changed">文件类型已变化</string>
+
+    <!-- DocumentActivity -->
+    <string name="reopen_from_folder">请从目录重新打开文件</string>
+    <string name="reading">正在读取…</string>
+    <string name="back_to_files">返回文件列表</string>
+    <string name="find_text">查找文字</string>
+    <string name="previous_page">上一页</string>
+    <string name="next_page">下一页</string>
+    <string name="contents">目录</string>
+    <string name="go_to_page">跳页</string>
+    <string name="encoding">编码</string>
+    <string name="font_smaller">缩小字号</string>
+    <string name="font_larger">放大字号</string>
+    <string name="reading_temporary">正在临时读取 %1$s</string>
+    <string name="preview_unavailable">暂时无法预览</string>
+    <string name="retry">重试</string>
+    <string name="change_chapter">切换章节</string>
+    <string name="open_in_app">用其他应用打开</string>
+    <string name="select_page">选择预览页</string>
+    <string name="select_encoding">选择文本编码</string>
+    <string name="automatic">自动</string>
+    <string name="find_chapter">在本章中查找</string>
+    <string name="enter_query">输入关键词</string>
+    <string name="find_next">查找下一处</string>
+    <string name="text_not_found">预览范围内未找到匹配文字</string>
+
+    <!-- DocumentParts -->
+    <string name="document_invalid_parts">文档有重名或无效组件</string>
+    <string name="document_missing_body">找不到文档正文，请用其他应用打开</string>
+    <string name="document_too_large">文档结构较大，超出轻量预览上限</string>
+    <string name="document_bad_size">文档数据大小异常</string>
+    <string name="document_corrupt">文档内容校验失败</string>
+    <string name="document_xml">文档包含不支持的 XML 声明</string>
+    <string name="external_entities">拒绝外部实体</string>
+    <string name="document_complex">文档结构过于复杂</string>
+
+    <!-- DownloadStore -->
+    <string name="save_via_local">请通过本机目录保存文件</string>
+    <string name="resume_unreadable">断点无法读取，已停止以保护本地文件</string>
+    <string name="task_changed">任务已更改，请刷新传输列表后重试</string>
+    <string name="unfinished_download">已有未完成的下载，请先继续或丢弃断点</string>
+    <string name="create_download_folder">无法创建 Download 目录</string>
+    <string name="temp_create_failed">创建临时文件失败</string>
+    <string name="temp_download_failed">无法创建 Download 临时文件</string>
+    <string name="space_needed">本机空间不足，还需写入 %1$s，当前可用 %2$s</string>
+    <string name="folder_needs_permission">需要本机文件管理权限才能访问所选目录</string>
+    <string name="system_download_unsupported">此版本无法打开系统下载条目</string>
+    <string name="temp_query_failed">无法查询 Download 临时文件</string>
+    <string name="temp_missing">选定目录中未找到临时文件</string>
+    <string name="resume_expired">断点文件已过期、已发布或不再属于本应用，请丢弃旧断点</string>
+    <string name="temp_open_failed">无法打开 Download 临时文件</string>
+    <string name="temp_invalid">临时条目状态异常，未发布</string>
+    <string name="download_publish_failed">发布到 Download 失败</string>
+    <string name="temp_clean_failed">无法清理所选目录中的临时文件</string>
+    <string name="temp_remove_failed">未能删除临时条目</string>
+    <string name="download_stalled">写入 Download 时未取得进展</string>
+
+    <!-- EpubBook -->
+    <string name="epub_incomplete">EPUB 目录不完整</string>
+    <string name="epub_open_failed">无法打开 EPUB，文件可能已损坏或使用了不支持的格式</string>
+    <string name="chapter_truncated">仅预览本章前 256 Ki 字符</string>
+    <string name="chapter_unavailable">这一章无法预览，可从目录切换章节或用其他应用打开</string>
+    <string name="illustration">插图</string>
+    <string name="chapter_empty">这一章没有可预览的正文，请切换章节。</string>
+
+    <!-- EpubPackage -->
+    <string name="ebook_entity">电子书包含不支持的实体声明</string>
+    <string name="ebook_declaration">电子书包含不支持的文档声明</string>
+    <string name="epub_metadata">找不到 EPUB 的书籍信息</string>
+    <string name="ebook_encrypted">电子书已加密，请用授权阅读器打开</string>
+    <string name="ebook_resources">电子书资源过多或标识重复</string>
+    <string name="ebook_chapter_limit">电子书超过 4096 章，请使用其他阅读器</string>
+    <string name="ebook_body_encrypted">电子书正文已加密，请用授权阅读器打开</string>
+    <string name="epub_no_text">没有可预览的 EPUB 正文，可能已加密或排版不受支持</string>
+    <string name="chapter_number">第 %1$s 章</string>
+
+    <!-- EpubViews -->
+    <string name="chapter_list">章节目录</string>
+    <string name="filter_chapters">筛选章节</string>
+    <string name="chapter_query">输入章节名或序号</string>
+    <string name="no_chapters">没有匹配的章节</string>
+
+    <!-- FavoriteActions -->
+    <string name="favorite_access">本机 · 需要文件访问权限</string>
+    <string name="favorite_unavailable">本机 · 文件不存在或存储未连接</string>
+    <string name="sign_in_needed">待登录</string>
+    <string name="connection_changed_retry">连接已更改，请刷新后重试</string>
+    <string name="favorite_added">已加入收藏</string>
+    <string name="favorite_removed">已取消收藏</string>
+    <string name="connection_reopen">连接已更改，请重新打开</string>
+    <string name="local_unavailable">本机位置不可用，请检查原文件或存储设备</string>
+    <string name="original_connection_gone">原连接已更改或移除</string>
+    <string name="open_folder">打开文件夹</string>
+    <string name="open_file">打开文件</string>
+    <string name="another_app">选择其他应用</string>
+    <string name="keep_originals">保留原文件和目录</string>
+    <string name="open_containing">打开所在目录</string>
+    <string name="open_new_tab">在新标签中打开</string>
+    <string name="multi_select">多选</string>
+
+    <!-- FileActions -->
+    <string name="name_required">请填写名称</string>
+    <string name="ok">确定</string>
+    <string name="task_active">当前有一个任务正在运行</string>
+    <string name="resolve_checkpoint">请先处理已有断点</string>
+    <string name="duplicate_here">在这里创建副本</string>
+    <string name="choose_target">选择目标位置</string>
+    <string name="name">名称</string>
+    <string name="new_folder_at">在「%1$s」新建文件夹</string>
+    <string name="share_by_name">按名称打开共享</string>
+    <string name="unmount_here">卸载当前位置</string>
+    <string name="mount_documents">挂载到系统文件</string>
+    <string name="smb_read_only">只读 SMB</string>
+    <string name="switch_connection">切换连接</string>
+    <string name="select_multiple">选择多个项目</string>
+    <string name="sort_by">排序方式</string>
+    <string name="reverse_sort">反向</string>
+    <string name="sort_hint">仅记住此处的排序，再选一次切换升降序</string>
+    <string name="refresh_folder">刷新目录</string>
+    <string name="location_new_tab">在新标签打开当前位置</string>
+    <string name="go_home">返回首页</string>
+    <string name="rename">重命名</string>
+    <string name="file_name">文件名</string>
+    <string name="rename_remote">重命名远端项目</string>
+    <string name="restore">恢复</string>
+    <string name="delete_permanently_question">永久删除？</string>
+    <string name="delete_permanently_body">将从本机移除「%1$s」及其中内容。此操作无法撤销。</string>
+    <string name="delete_forever">永久删除</string>
+    <string name="restore_original">恢复到原目录</string>
+    <string name="irreversible">无法撤销</string>
+    <string name="temporary_full_file">临时读取完整文件 · %1$s</string>
+    <string name="read_on_demand">按需读取远程文件</string>
+    <string name="preview_as_text">按文本预览</string>
+    <string name="first_text_limit">只读前 256 KiB</string>
+    <string name="share_file">分享…</string>
+    <string name="archive_formats">ZIP、7z 或 TAR</string>
+    <string name="move_to_trash">移入回收站</string>
+    <string name="remote_delete_hint">从服务器删除，无法从本机回收站恢复</string>
+    <string name="copy_to_downloads">复制到本机下载目录</string>
+    <string name="save_download">直接保存到 Download</string>
+    <string name="advanced_transfer">高级传输选项</string>
+    <string name="speed_concurrency_hash">测速、并发与校验</string>
+    <string name="specify_hash">指定 SHA-256 校验值</string>
+    <string name="mount_folder">挂载此文件夹</string>
+    <string name="mount_hint">在系统文件选择器中提供只读访问</string>
+    <string name="properties">属性</string>
+    <string name="select_file">请先选择文件</string>
+    <string name="trash_one">可从本机回收站恢复「%1$s」。</string>
+    <string name="trash_multiple">将移动 %1$s 个项目及其内容，稍后可恢复。</string>
+    <string name="trash_question">移入回收站？</string>
+    <string name="send_to_trash">移入</string>
+    <string name="open_tabs">已打开的标签</string>
+    <string name="other_connections">其他连接</string>
+
+    <!-- Format -->
+    <string name="duration_seconds">%1$s 秒</string>
+    <string name="calculating">计算中</string>
+    <string name="duration_hours">%1$s 时 %2$s 分</string>
+    <string name="duration_minutes">%1$s 分 %2$s 秒</string>
+
+    <!-- Home -->
+    <string name="storage_used">已用 %1$s%%</string>
+    <string name="open">打开</string>
+    <string name="free_of">可用\u0020\u0020/\u0020\u0020%1$s</string>
+    <string name="file_manager">文件管理</string>
+    <string name="settings">设置</string>
+    <string name="free_space">%1$s 可用</string>
+    <string name="downloads">下载</string>
+    <string name="pictures">图片</string>
+    <string name="video">视频</string>
+    <string name="audio">音频</string>
+    <string name="documents">文档</string>
+    <string name="archives">压缩包</string>
+    <string name="packages">安装包</string>
+    <string name="recent_files">最近文件</string>
+    <string name="dual_pane">双栏浏览</string>
+    <string name="new_version_found">发现新版本 %1$s</string>
+    <string name="update_downloaded">更新包已下载，点按安装</string>
+    <string name="view_changes">查看更新内容</string>
+    <string name="add">添加</string>
+    <string name="all">全部</string>
+    <string name="list_shares_hint">SMB 2 · SMB 3\u0020\u0020\u0020/\u0020\u0020\u0020自动列出共享</string>
+    <string name="other_servers">其他服务器</string>
+    <string name="add_connection">添加连接</string>
+    <string name="resume_transfer">继续传输</string>
+    <string name="manage_mounts">挂载管理</string>
+    <string name="remote_control">遥控器操作</string>
+    <string name="tv_hint">文件列表按右键打开操作栏，上下选择，确认执行。左键返回原来位置，菜单键也能打开操作栏。</string>
+    <string name="open_windows">打开窗口管理</string>
+    <string name="file_settings">文件管理设置</string>
+    <string name="hide_dotfiles">隐藏点开头的文件</string>
+    <string name="show_hidden">显示隐藏文件</string>
+    <string name="hidden_visible">当前显示隐藏项目</string>
+    <string name="hidden_invisible">当前不显示隐藏项目</string>
+    <string name="disable_refresh">关闭目录自动刷新</string>
+    <string name="enable_refresh">开启目录自动刷新</string>
+    <string name="refresh_on_hint">已开启 · 仅在前台检查当前目录，保留定位</string>
+    <string name="refresh_off_hint">已关闭 · 可在目录菜单手动刷新</string>
+    <string name="refresh_on">已开启目录自动刷新</string>
+    <string name="refresh_off">已关闭目录自动刷新</string>
+    <string name="disable_thumbnails">关闭本机缩略图</string>
+    <string name="enable_thumbnails">显示本机缩略图</string>
+    <string name="local_thumbnail_hint">图片与视频预览只在本机生成</string>
+    <string name="unmetered">仅非计费网络</string>
+    <string name="all_networks">所有网络</string>
+    <string name="no_auto_read">不自动读取</string>
+    <string name="remote_thumbnails">远程图片缩略图</string>
+    <string name="memory_only">仅在内存缓存</string>
+    <string name="thumbnail_policy_hint">按需读取可见图片，单张最多 4 MiB。较大的 JPEG 尝试读取内嵌缩略图。关闭后仍可点开图片。</string>
+    <string name="file_access">本机文件权限</string>
+    <string name="access_granted">已允许管理本机文件</string>
+    <string name="access_required">管理和保存文件需要授权</string>
+    <string name="download_without_access">单文件复制到 Download 免授权</string>
+    <string name="system_mounts">系统挂载</string>
+    <string name="mount_share_hint">将 SMB 共享加入 Android 文件选择器</string>
+    <string name="window_options">多窗口与双栏</string>
+    <string name="version_updates">版本与更新</string>
+    <string name="current_release">当前 %1$s\u0020\u0020\u0020·\u0020\u0020\u0020GitHub Releases</string>
+    <string name="about">关于双栖文件</string>
+    <string name="two_way">本机和远端\u0020\u0020\u0020·\u0020\u0020\u0020双向传输</string>
+    <string name="about_text">支持 SMB 2 / 3、SFTP、FTP、FTPS 和 WebDAV。\n\n长按文件或目录可复制、剪切和多选。打开本机或远端目标目录后粘贴。窗口按钮可创建标签或开启双栏，电视列表按右键可直接操作，左键回到原行。\n\nSMB 挂载使用 Android 文档接口，支持按需读取。未选择保存的密码仅保留在进程内。</string>
+    <string name="got_it">知道了</string>
+    <string name="view_details">查看详情</string>
+    <string name="awaiting_resume">等待续传</string>
+    <string name="discard_checkpoint">丢弃断点</string>
+    <string name="discard_question">丢弃断点？</string>
+    <string name="discard_hint">仅移除本次未完成的临时文件。</string>
+    <string name="discard">丢弃</string>
+    <string name="clear_bad_checkpoint">清理损坏的断点记录</string>
+    <string name="clear_checkpoint_question">清理断点？</string>
+    <string name="clear_checkpoint_hint">只移除无法读取的记录。无法确定归属的临时条目会保留。</string>
+    <string name="clean">清理</string>
+    <string name="completed">已完成</string>
+    <string name="clear_history">清空记录</string>
+    <string name="clear_history_question">清空记录？</string>
+    <string name="clear_history_hint">源文件和目标文件都会保留。</string>
+    <string name="clear">清空</string>
+    <string name="no_transfers">还没有完成的传输</string>
+    <string name="transfer_empty_hint">长按复制或剪切，在本机或远端目录粘贴</string>
+    <string name="saved_destination">保存到\u0020\u0020%1$s</string>
+    <string name="open_directory">打开目录</string>
+    <string name="copy_hash">复制摘要</string>
+    <string name="select_original_account">选择原连接账户</string>
+    <string name="add_original_server">请先添加原服务器连接</string>
+
+    <!-- LocalFiles -->
+    <string name="invalid_name">名称无效或过长</string>
+    <string name="many_duplicates">同名文件过多</string>
+    <string name="path_not_managed">路径不在可管理的存储空间内</string>
+    <string name="unsafe_storage_path">不可操作存储根目录、越界路径或符号链接</string>
+    <string name="protected_folder">该目录受保护</string>
+    <string name="folder_read_denied">无法读取此文件夹，请确认访问权限</string>
+    <string name="new_folder_conflict">无法新建文件夹，可能存在同名项目</string>
+    <string name="move_denied">无法移动或重命名，请检查访问权限</string>
+    <string name="folder_inside_itself">无法把文件夹放到它自己或子目录中</string>
+    <string name="source_gone">源文件已不存在</string>
+    <string name="move_across_volumes">跨存储空间请使用复制，核对结果后再移走原件</string>
+    <string name="create_destination_failed">无法创建目标文件夹</string>
+    <string name="unreadable_subfolders">部分子目录无法读取，原件保留</string>
+    <string name="source_changed_kept">复制中源文件发生变化，原文件已保留</string>
+    <string name="create_trash_failed">无法建立回收站</string>
+    <string name="trash_record_failed">无法创建回收记录</string>
+    <string name="restore_folder_failed">无法恢复原目录</string>
+    <string name="empty_folder_failed">无法清空此目录</string>
+
+    <!-- MainActivity -->
+    <string name="view_task">查看任务</string>
+    <string name="storage_legacy_reason">读取和管理本机文件、保存文件需要设备的存储权限。</string>
+    <string name="storage_reason">查看本机存储、复制和移动文件需要系统的文件访问权限。浏览远程共享、将单个文件复制到 Download 可以不授权。</string>
+    <string name="allow_files">允许管理本机文件</string>
+    <string name="grant_access">去授权</string>
+    <string name="storage_settings_missing">系统未提供文件访问设置，请在设备设置中授权</string>
+    <string name="local_task_active">已有本机操作正在执行</string>
+    <string name="operation_done">%1$s 已完成</string>
+    <string name="stopped_keep_completed">已停止，已完成的项目会保留</string>
+    <string name="local_task_failed">本机操作失败，请检查可用空间和访问权限</string>
+    <string name="show_progress">查看传输进度</string>
+
+    <!-- Network -->
+    <string name="ssh_key_changed">SSH 主机密钥已变化，已拒绝连接。请先核对服务器。</string>
+    <string name="check_fingerprint">请核对 SSH 主机指纹</string>
+    <string name="invalid_directory_path">目录路径无效</string>
+    <string name="sftp_login_failed">SFTP 登录失败，请核对用户名、密码和登录方式</string>
+    <string name="read_regular_only">只能读取普通文件</string>
+    <string name="ftps_cert_mismatch">FTPS 数据连接与登录连接的服务器证书不一致</string>
+    <string name="ftps_unexpected_data">FTPS 上传收到了意外的数据</string>
+    <string name="ftp_refused">FTP 服务器拒绝连接</string>
+    <string name="ftp_login_failed">FTP 登录失败，请核对账户或加密方式</string>
+    <string name="ftp_binary_mode">无法切换到二进制传输</string>
+    <string name="ftp_directory">FTP 目录无法读取，请核对路径和权限</string>
+    <string name="no_file_info">服务器无法返回文件信息</string>
+    <string name="ftp_read_failed">FTP 读取失败，请确认文件权限和 REST 断点支持</string>
+
+    <!-- OfficePreview -->
+    <string name="office_structure">文档结构异常</string>
+    <string name="office_other_app">请使用其他应用打开此格式</string>
+    <string name="office_unavailable">无法预览，文档可能已加密、损坏或排版过于复杂。可用其他应用打开</string>
+    <string name="no_slides">没有可预览的幻灯片</string>
+    <string name="slide_number">第 %1$s 张幻灯片</string>
+    <string name="ppt_text">PPT 文字</string>
+    <string name="word_text">Word 正文</string>
+    <string name="limited_formatting">不含完整排版</string>
+    <string name="truncated">已截断</string>
+    <string name="too_much_sheet_text">表格文本过多，请用其他应用打开</string>
+    <string name="no_sheets">没有可预览的工作表</string>
+    <string name="sheet">工作表</string>
+    <string name="sheet_empty">（空工作表）</string>
+    <string name="excel_values">Excel · 原始值及公式缓存</string>
+
+    <!-- OpenFiles -->
+    <string name="internal_storage">内部存储</string>
+    <string name="file">文件</string>
+    <string name="file_access_expired">文件授权已结束</string>
+    <string name="read_only">仅允许读取</string>
+
+    <!-- PasteRequest -->
+    <string name="open_share">请进入具体的共享目录</string>
+    <string name="local_downloads">本机下载目录</string>
+    <string name="settings_changed">连接设置已变化，请重新选择</string>
+    <string name="account_changed">账户信息已变化，请重新选择</string>
+    <string name="move">移动</string>
+
+    <!-- PdfActivity -->
+    <string name="reopen_pdf">请从目录重新打开 PDF</string>
+    <string name="fit_width_short">适宽</string>
+    <string name="fit_width">适合宽度</string>
+    <string name="zoom_out">缩小</string>
+    <string name="zoom_in">放大</string>
+    <string name="full_page">整页</string>
+    <string name="fit_page">适合整页</string>
+    <string name="zoom_double">放大两倍</string>
+    <string name="pdf_tv_pan">方向键平移 · 确认还原</string>
+    <string name="pdf_tv_hint">左右翻页 · 确认放大 · 下键跳页</string>
+    <string name="drag_to_pan">拖动查看</string>
+    <string name="swipe_hint">滑动翻页 · 点页码跳转</string>
+    <string name="jump_to_page">跳至指定页</string>
+    <string name="page_number">页码</string>
+    <string name="go">跳转</string>
+    <string name="pdf_password_wrong">密码不正确，或此 PDF 的加密方式暂不支持</string>
+    <string name="pdf_needs_password">这份 PDF 需要密码</string>
+    <string name="pdf_locked">PDF 需要密码或当前系统不支持此加密方式，请用其他应用打开</string>
+    <string name="pdf_protected">PDF · 密码保护</string>
+    <string name="pdf_password">PDF 密码</string>
+    <string name="pdf_enter_password">输入打开密码</string>
+    <string name="password_required">请填写密码</string>
+    <string name="open_pdf">打开 PDF</string>
+
+    <!-- PdfChannel -->
+    <string name="page_memory">页面过大，设备内存不足</string>
+    <string name="pdf_isolation">未连接到隔离的 PDF 服务</string>
+    <string name="pdf_invalid">PDF 可能已损坏，或系统暂不支持此文件</string>
+    <string name="pdf_timeout">PDF 预览服务无响应，请重试或用其他应用打开</string>
+    <string name="pdf_read_failed">无法读取 PDF，请检查文件或重新打开</string>
+
+    <!-- PhotoActivity -->
+    <string name="reopen_image">请从目录重新打开图片</string>
+    <string name="image_reconnect">连接已更改，请重新打开图片</string>
+    <string name="retry_image">无法预览这张图片，点此重试</string>
+    <string name="previous_image">上一张</string>
+    <string name="next_image">下一张</string>
+    <string name="fit_screen">适应屏幕</string>
+    <string name="image_tv_pan">方向键平移\u0020\u0020\u0020·\u0020\u0020\u0020确认还原</string>
+    <string name="image_tv_hint">左右切换\u0020\u0020\u0020·\u0020\u0020\u0020确认放大\u0020\u0020\u0020·\u0020\u0020\u0020菜单选择打开方式</string>
+
+    <!-- PhotoSurface -->
+    <string name="preview_cancelled">预览已取消</string>
+    <string name="image_decode_failed">无法解码图片</string>
+
+    <!-- PreviewSource -->
+    <string name="preview_unknown_size">无法确定文件长度，请用其他应用打开</string>
+    <string name="local_file_changed">本机文件已变化</string>
+    <string name="file_changed_retry">文件已变化，请刷新后重试</string>
+    <string name="file_short_read">文件读取不完整</string>
+    <string name="remote_preview_limit">远程 %1$s 预览限 %2$s MiB 且需要可用缓存空间，可用其他应用打开</string>
+    <string name="opening_kind">正在打开 %1$s…</string>
+
+    <!-- Progress -->
+    <string name="connecting">正在连接</string>
+    <string name="scanning">检查项目</string>
+    <string name="paused">已暂停</string>
+    <string name="moving">正在移动</string>
+    <string name="review_originals">已复制，原件需核对</string>
+    <string name="checking_resume">检查断点</string>
+    <string name="testing_speed">正在测速</string>
+    <string name="copying">正在复制</string>
+    <string name="verifying_file">校验文件</string>
+    <string name="waiting_reconnect">等待重连</string>
+    <string name="saving_file">保存文件</string>
+    <string name="cancelled">已取消</string>
+    <string name="incomplete">未完成</string>
+    <string name="speed_test_finished">测速完成</string>
+    <string name="transfer_finished">传输完成</string>
+
+    <!-- Release -->
+    <string name="update_url_invalid">更新地址无效</string>
+    <string name="update_redirects">更新地址重定向过多</string>
+    <string name="update_data_limit">更新信息长度超限</string>
+    <string name="update_invalid">更新包校验失败</string>
+
+    <!-- RemoteDelete -->
+    <string name="delete_changed">项目已经变化，请刷新后重新选择</string>
+    <string name="delete_size_limit">总大小超出范围，请分批删除</string>
+    <string name="delete_unsafe_path">路径含有不明确的文件名，已停止删除</string>
+    <string name="delete_protected">不能删除传输临时项目或回收站</string>
+    <string name="select_to_delete">请先选择要删除的项目</string>
+    <string name="selection_duplicates">选择中有重复项目</string>
+    <string name="delete_special">不能删除链接、重解析点或特殊文件</string>
+    <string name="delete_unknown_length">无法核对文件长度，已停止删除</string>
+    <string name="delete_too_many">文件夹层级过深或项目过多，请分批删除</string>
+
+    <!-- RemoteDeleteActions -->
+    <string name="dav_delete_folder">请进入 WebDAV 文件夹，选择文件删除</string>
+    <string name="cannot_delete">不能删除此项目</string>
+    <string name="delete_busy">所选项目正在传输，请稍后再删除</string>
+    <string name="selection_changed">目录或选择已变化，请重新选择</string>
+    <string name="wait_for_task">请先等待当前操作完成</string>
+    <string name="delete_pending">所选项目还有传输断点，请先完成或取消传输</string>
+    <string name="counting_remote">正在统计远程项目…</string>
+    <string name="rechecking_remote">正在复核远程项目…</string>
+    <string name="delete_progress">正在删除 %1$s / %2$s</string>
+    <string name="remote_deleted">已从服务器删除 %1$s 项</string>
+    <string name="delete_stopped">删除已停止</string>
+    <string name="delete_failed">未能完成删除</string>
+    <string name="delete_partial">部分项目已删除</string>
+    <string name="delete_confirmed">已确认删除 %1$s / %2$s 项。</string>
+    <string name="delete_check_server">已删除的内容无法撤销，请刷新核对服务器上的剩余项目。</string>
+    <string name="delete_confirmed_count">已确认删除 %1$s 项</string>
+    <string name="delete_server_warning">将从服务器删除，无法从本机回收站恢复。</string>
+    <string name="more_selected">另有 %1$s 个所选项目</string>
+    <string name="folder_count_recursive">%1$s 个文件夹（含子目录）</string>
+    <string name="hidden_count">其中包含 %1$s 个隐藏项目</string>
+    <string name="remote_delete_question">删除远程项目？</string>
+    <string name="confirm_delete">确认删除</string>
+
+    <!-- RemotePages -->
+    <string name="my_servers">我的服务器</string>
+    <string name="connect_nas">连接家中的 NAS</string>
+    <string name="nas_hint">输入服务器地址和账号，即可列出 SMB 共享。共享名可以留空。</string>
+    <string name="add_smb">添加 SMB 连接</string>
+    <string name="manage">管理</string>
+    <string name="mount_empty_hint">进入任意 SMB 共享或子目录，点「挂载」即可在系统文件选择器中使用。</string>
+    <string name="choose_protocol">选择连接方式</string>
+    <string name="open_connection">打开连接</string>
+    <string name="new_tab_open">在新标签打开</string>
+    <string name="list_all_shares">列出全部共享</string>
+    <string name="edit_connection">编辑连接</string>
+    <string name="edit_password_hint">更改连接需要重新输入密码</string>
+    <string name="sign_out">退出登录</string>
+    <string name="sign_out_hint">移除保存的密码，并卸载此连接的共享</string>
+    <string name="sign_out_question">退出登录？</string>
+    <string name="sign_out_detail">保留服务器地址和用户名。正在读取的任务请先暂停。</string>
+    <string name="remove_connection">移除连接</string>
+    <string name="server_files_unchanged">不会修改服务器文件</string>
+    <string name="remove_connection_question">移除连接？</string>
+    <string name="remove_connection_hint">将同时移除该连接的密码、系统挂载和收藏。服务器文件不受影响。</string>
+    <string name="remove">移除</string>
+    <string name="connection_options">连接选项 %1$s</string>
+    <string name="finish_transfer_first">请先结束使用此连接的传输</string>
+    <string name="open_share_title">打开共享</string>
+    <string name="share_hint">共享名，例如 downloads</string>
+    <string name="invalid_share">共享名无效</string>
+    <string name="connect_to">连接 %1$s</string>
+    <string name="smb_sign_in_hint">登录后自动列出共享，无需指定文件夹。</string>
+    <string name="plaintext_warning">此协议会明文传输账户和内容。仅在可信网络内使用。</string>
+    <string name="server_address">服务器地址</string>
+    <string name="address_hint">IP、主机名或完整地址</string>
+    <string name="port">端口</string>
+    <string name="username">用户名</string>
+    <string name="windows_account">Windows 账户</string>
+    <string name="password">密码</string>
+    <string name="enter_password">请输入密码</string>
+    <string name="connection_name">连接名称</string>
+    <string name="connection_name_hint">选填，默认用服务器地址</string>
+    <string name="domain">域</string>
+    <string name="optional">选填</string>
+    <string name="start_path">起始路径</string>
+    <string name="optional_share_hint">留空列出共享，也可填 downloads</string>
+    <string name="dav_path_hint">选填，例如 /dav</string>
+    <string name="share_subfolder">共享或子目录（可选）</string>
+    <string name="more_options">更多选项\u0020\u0020＋</string>
+    <string name="less_options">收起选项\u0020\u0020−</string>
+    <string name="save_password">在此设备加密保存密码</string>
+    <string name="connect_save">连接并保存</string>
+    <string name="enter_username">请输入用户名</string>
+    <string name="connecting_wait">正在连接…</string>
+    <string name="verify_host">核对 SSH 主机指纹</string>
+    <string name="verify_host_hint">请与服务器提供的指纹核对。确认后，该连接仅信任这把主机密钥。</string>
+    <string name="fingerprint_matches">指纹一致</string>
+    <string name="mount_detail">在 Android 文件选择器中显示为只读位置。支持该接口的应用可按需读取你选中的文件。</string>
+    <string name="mount_no_password">当前未保存密码，进程结束后需重新登录。</string>
+    <string name="mount_read_only">只读挂载</string>
+    <string name="mounted">已挂载，可在系统文件选择器中打开</string>
+    <string name="unmount_question">卸载 %1$s？</string>
+    <string name="unmount_detail">系统文件选择器将不再提供此位置。远端文件保持原样。</string>
+    <string name="readonly">只读</string>
+    <string name="unmount_title">卸载 %1$s</string>
+    <string name="mount_instructions">只读接入 Android 文件选择器。进入 SMB 共享或子目录后可挂载当前位置。</string>
+    <string name="browse_connections">浏览远程连接</string>
+
+    <!-- RemoteTree -->
+    <string name="name_taken_refresh">目标名称已被占用，请刷新后重试</string>
+    <string name="folder_required">无法操作链接或非目录</string>
+    <string name="remote_item_changed">远端项目已变化</string>
+    <string name="ftp_operation_failed">FTP 操作失败（%1$s），请检查目录与权限</string>
+    <string name="ftp_write_denied">FTP 服务器拒绝写入</string>
+    <string name="dav_delete_warning">WebDAV 文件夹可能包含其他设备刚加入的文件，请进入目录选择文件删除</string>
+    <string name="dav_keep_folders">保留 WebDAV 空目录以避免递归删除</string>
+
+    <!-- ShareDocuments -->
+    <string name="mount_summary">SMB 只读</string>
+    <string name="mount_unavailable">挂载不可用</string>
+    <string name="remote_size_error">无法获取远程文件大小</string>
+    <string name="proxy_unsupported">当前设备不支持代理文件描述符</string>
+
+    <!-- Smb -->
+    <string name="account_invalid">请输入有效的账户信息</string>
+    <string name="disconnected">连接已断开，请重新登录</string>
+    <string name="not_disk_share">该共享不是文件目录</string>
+    <string name="smb_guest">服务器只返回了访客身份，请使用可读取共享的 Windows 账户</string>
+    <string name="wrong_resume_server">连接的服务器与断点不一致</string>
+    <string name="tls_failed">TLS 验证失败，请检查服务器证书、域名和设备时间</string>
+    <string name="smb_login_failed">登录失败，请检查用户名、域和密码。请使用账户密码，不能使用 PIN。</string>
+    <string name="account_locked">账户已被锁定或禁用，请检查 Windows 账户状态</string>
+    <string name="folder_not_empty">目录中仍有项目，请刷新后核对</string>
+    <string name="server_delete_denied">服务器不允许删除，请检查权限和只读属性</string>
+    <string name="share_permission_denied">没有所需的访问权限，请核对共享和文件权限</string>
+    <string name="path_gone">文件或路径已不存在，请刷新目录</string>
+    <string name="server_full">服务器剩余空间不足</string>
+    <string name="sharing_violation">文件可能正在写入，请等待写入结束后重试</string>
+    <string name="share_not_found">未找到该共享，请核对共享名</string>
+    <string name="task_blocked">任务无法继续</string>
+    <string name="unknown_host">无法解析主机名，请核对 NAS 地址</string>
+    <string name="read_interrupted">读取中断或文件提前结束，请检查网络及源文件</string>
+    <string name="network_error">无法连接或连接已中断，请核对 Wi-Fi、NAS 地址和端口</string>
+    <string name="operation_failed">操作失败（%1$s），请检查连接和共享设置</string>
+    <string name="smb_request_failed">SMB 请求失败（%1$s）</string>
+
+    <!-- SmbTree -->
+    <string name="smb_invalid_path">SMB 路径含有不支持的字符</string>
+    <string name="smb_link_changed">不能操作链接或已变化的 SMB 文件</string>
+    <string name="write_limit_missing">服务器没有提供有效的写入上限</string>
+    <string name="smb_write_incomplete">SMB 写入未完成</string>
+    <string name="smb_write_length">SMB 写入长度不一致</string>
+
+    <!-- TextPreview -->
+    <string name="no_text">（没有可预览的文字）</string>
+    <string name="binary_or_encoding">文件可能是二进制，或编码不匹配。可切换编码或选择其他应用</string>
+    <string name="text_truncated">仅预览前 256 KiB</string>
+
+    <!-- TransferActivity -->
+    <string name="within_share">共享内移动</string>
+    <string name="verify_each">逐项回读校验</string>
+    <string name="copied_needs_review">已复制，需核对原件</string>
+    <string name="local_route">本机 → 本机</string>
+    <string name="local_move">本机移动</string>
+    <string name="local_copy">本机复制</string>
+    <string name="discard_chunks">仅删除本次传输的临时分片。远端和已完成的文件会保留。</string>
+    <string name="android_storage_required">此版本的 Android 需要存储权限才能保存文件</string>
+    <string name="hash_format">SHA-256 应为 64 位十六进制，也可以留空</string>
+    <string name="foreground_failed">无法启动前台任务，请核对连接后重试</string>
+    <string name="loading_task">正在读取任务…</string>
+
+    <!-- TransferEngine -->
+    <string name="source_length_error">文件提前结束或返回长度异常</string>
+    <string name="local_io_failed">本地文件读写失败，请检查可用空间和下载目录</string>
+    <string name="incomplete_chunk">下载分片不完整</string>
+    <string name="resume_bad_length">临时文件长度异常，无法安全续传</string>
+    <string name="unfinished_chunks">仍有分片未完成</string>
+    <string name="read_chunk_failed">读取本地分片时发生错误</string>
+    <string name="verify_repair">本地校验未通过，继续下载可修复损坏分片</string>
+    <string name="hash_mismatch">与指定 SHA-256 不符，未发布。实际值 %1$s</string>
+
+    <!-- TransferJob -->
+    <string name="hold_hint">本次传输已暂停，继续时需要保持连接</string>
+    <string name="read_remote_archive">读取远程压缩包</string>
+    <string name="extracting">正在解压</string>
+    <string name="compressing">正在压缩</string>
+    <string name="extraction_done">解压完成</string>
+    <string name="compression_done">压缩完成</string>
+    <string name="reconnect_delay">%1$s 秒后重新连接 · 第 %2$s / 3 次</string>
+    <string name="task_cancelled">本次任务已取消</string>
+    <string name="cancel_cleanup_failed">取消时无法清理临时文件，请重试</string>
+    <string name="resume_unavailable">断点不可用，请检查存储空间</string>
+    <string name="resume_saved">断点已保存，可重新选择并发和分块</string>
+    <string name="restart_transfer">尚未写入文件，可重新开始</string>
+    <string name="resolve_other_transfer">请先处理另一个未完成的传输</string>
+    <string name="resume_original_folder">请从传输中心按原目录续传</string>
+    <string name="resume_hash_fixed">已指定的 SHA-256 不可在续传时更改，请按原摘要继续或丢弃断点</string>
+
+    <!-- TransferPages -->
+    <string name="speed_unit">MB/s</string>
+    <string name="speed_value">%1$s MB/s</string>
+    <string name="active_transfer">%1$s %2$s · %3$s MB/s · %4$s</string>
+    <string name="kib_count">%1$d KiB</string>
+    <string name="menu_choice">%1$s ﹀</string>
+    <string name="progress_bytes">%1$s / %2$s</string>
+    <string name="from_path">从\u0020\u0020%1$s</string>
+    <string name="to_path">到\u0020\u0020%1$s</string>
+    <string name="resume_bytes">已保存 %1$s，续传前会重新校验</string>
+    <string name="workers">%1$s 路</string>
+    <string name="parallel_read_hint">使用同一文件的不同偏移，块大小按服务器上限调整。</string>
+    <string name="request_limit">为限制内存，每次实际请求最多 %1$s KiB。</string>
+    <string name="parallel_reads">并发读取</string>
+    <string name="block_size">请求块大小</string>
+    <string name="auto_test">自动测速</string>
+    <string name="start_speed_test">开始测速</string>
+    <string name="test_again">重新测速</string>
+    <string name="recommended_result">推荐 %1$s\u0020\u0020\u0020·\u0020\u0020\u0020%2$s MB/s</string>
+    <string name="test_details">查看测速明细</string>
+    <string name="segment_test">同段读取测速</string>
+    <string name="auto_test_hint">在同一段数据上比较 1、2、4、6、8 路和不同分块，自动选择参数。只读取，不保存。</string>
+    <string name="single_range">单路按偏移读取</string>
+    <string name="integrity">完整性校验</string>
+    <string name="integrity_hint">自动回读并比对每段，也可以填入源文件的 SHA-256。</string>
+    <string name="expected_hash">预期 SHA-256</string>
+    <string name="hash_hint">选填，64 位十六进制</string>
+    <string name="keep_hash">沿用建立断点时的摘要</string>
+    <string name="verify_resume">校验断点并继续</string>
+    <string name="copy_local">复制到本机</string>
+    <string name="auto_rename">同名文件将自动改名保存</string>
+    <string name="same_range_speed">同段读取\u0020\u0020·\u0020\u0020MB/s</string>
+    <string name="benchmark_summary">偏移 %1$s\u0020\u0020\u0020·\u0020\u0020\u0020每次 %2$s\u0020\u0020\u0020·\u0020\u0020\u0020未写盘</string>
+    <string name="benchmark_tie" formatted="false">速度差在 3% 以内时，优先使用更少的并发和更小的块。</string>
+    <string name="live_speed">实时速度</string>
+    <string name="pause">暂停</string>
+    <string name="return_to_browse">返回浏览</string>
+    <string name="stop_speed_test">停止测速</string>
+    <string name="cancel_transfer">取消传输</string>
+    <string name="cancel_transfer_question">取消传输？</string>
+    <string name="stop_batch_hint">停止传输并尝试清理临时项目，已经保存的项目会保留。</string>
+    <string name="cancel_chunk_hint">会删除本次传输的临时分片。想稍后继续，可以选择暂停。</string>
+    <string name="keep_task">保留任务</string>
+    <string name="resume">继续</string>
+    <string name="saving_resume">正在保存断点…</string>
+    <string name="stopping">正在停止…</string>
+    <string name="remote_read_speed">远程读取速度</string>
+    <string name="verification_speed">校验速度</string>
+    <string name="test_group">只读测速\u0020\u0020·\u0020\u0020第 %1$s 组</string>
+    <string name="transfer_speed">实时传输速度</string>
+    <string name="processed">已处理</string>
+    <string name="remaining">剩余 %1$s</string>
+    <string name="connection_count">%1$s 个连接</string>
+    <string name="checking_chunks">检查已保存的分片，损坏部分将重新读取</string>
+    <string name="verifying_chunks">回读本机文件，比对分段摘要并计算 SHA-256</string>
+    <string name="benchmark_read_only">同一文件、同一偏移，仅读取，不写盘</string>
+    <string name="average_retries">本轮平均 %1$s MB/s\u0020\u0020\u0020·\u0020\u0020\u0020重试 %2$s 次</string>
+    <string name="preparing_transfer">正在准备传输…</string>
+    <string name="move_done">移动完成</string>
+    <string name="copy_done">复制完成</string>
+    <string name="restore_clipboard">重新放入剪贴板</string>
+    <string name="check_before_paste">请核对源目录后重新粘贴</string>
+    <string name="saved_to">已保存到</string>
+    <string name="file_size">文件大小</string>
+    <string name="copy_average">本轮复制均速</string>
+    <string name="elapsed">本轮 %1$s 秒</string>
+    <string name="hash_and_chunks_ok">分片与源摘要均匹配</string>
+    <string name="all_chunks_ok">所有分片回读一致</string>
+    <string name="local_hash">本地 SHA-256</string>
+    <string name="copy_checksum">复制校验值</string>
+    <string name="checksum_copied">已复制 SHA-256</string>
+    <string name="recommendation">推荐设置</string>
+    <string name="max_read">%1$s MB/s\u0020\u0020\u0020·\u0020\u0020\u0020单次读取上限 %2$s</string>
+    <string name="copy_recommended">按推荐设置复制</string>
+    <string name="back_to_settings">返回调整参数</string>
+    <string name="resume_point">断点\u0020\u0020%1$s / %2$s</string>
+
+    <!-- TransferService -->
+    <string name="already_running">已有任务运行中</string>
+    <string name="transfer_progress">传输进度</string>
+
+    <!-- TransferTypes -->
+    <string name="smb_caption">Windows、Samba 及 NAS</string>
+    <string name="sftp_caption">通过 SSH 安全传输</string>
+    <string name="ftps_caption">显式 TLS 加密</string>
+    <string name="plain_caption">明文传输，仅限可信网络</string>
+    <string name="davs_caption">使用系统信任的证书</string>
+    <string name="host_and_port">请填写有效的主机名或 IP 及端口</string>
+    <string name="invalid_remote_path">共享名或文件路径无效</string>
+    <string name="size_over_tib">文件大小异常或超过 1 TiB</string>
+    <string name="invalid_read_limit">服务器未返回有效的读取上限</string>
+    <string name="resume_source_changed">远端文件已变化，已阻止续传。请丢弃旧断点后重新选择文件。</string>
+    <string name="stopped">操作已停止</string>
+
+    <!-- TreeCopy -->
+    <string name="invalid_filename">文件名无效</string>
+    <string name="no_valid_selection">未选中有效项目</string>
+    <string name="folder_changed">文件夹内容已变化，请刷新后重新选择</string>
+    <string name="selection_stale">所选项目已变化，请刷新后重新选择</string>
+    <string name="select_parent_only">所选项目包含父目录，请只选父目录</string>
+    <string name="reconnect_changed">重新连接时源文件已变化，原件保留</string>
+    <string name="reconnect_interrupted">重新连接后读取仍然中断，原件保留</string>
+    <string name="replay_mismatch">重读内容不一致，原件保留</string>
+    <string name="length_changed">文件长度已变化，原件保留</string>
+    <string name="transfer_eof">读取中断或文件提前结束，原件保留</string>
+    <string name="transfer_changed">传输时文件发生变化，原件保留</string>
+    <string name="source_kept">源文件有变化，已保留</string>
+    <string name="transfer_special">不能传输符号链接、重解析点或特殊文件</string>
+    <string name="move_pending">不能移动未完成的传输文件</string>
+    <string name="selection_too_large">目录过深或项目过多，请分批选择</string>
+    <string name="unknown_or_large">无法确定文件长度，或单个文件超过 1 TiB</string>
+    <string name="case_conflict">源目录包含仅大小写不同的同名项目，请分开复制</string>
+    <string name="transfer_batches">请分批选择要传输的项目</string>
+    <string name="paste_into_itself">不能将文件夹粘贴到自身或子目录</string>
+    <string name="too_many_conflicts">同名项目过多</string>
+    <string name="read_back">回读目标\u0020\u0020\u0020·\u0020\u0020\u0020%1$s</string>
+    <string name="verify_target_failed">目标校验失败，源文件保留</string>
+    <string name="verify_before_move">移动前确认目标\u0020\u0020\u0020·\u0020\u0020\u0020%1$s</string>
+    <string name="destination_changed">目标文件已变化，源文件保留</string>
+    <string name="removing_checked">核对并移走原件\u0020\u0020\u0020·\u0020\u0020\u0020%1$s</string>
+    <string name="checking_paths">检查路径、文件大小和同名项目</string>
+    <string name="moving_on_server">在共享内移动</string>
+    <string name="moved_directly">已在同一 SMB 共享内直接移动</string>
+    <string name="verified_saving">校验通过，正在保存</string>
+    <string name="unconfirmed_removals">目标已复制，%1$s 个原项目未能确认移除，请核对权限和内容</string>
+    <string name="verified_move">移动完成，已核验全部目标文件</string>
+    <string name="verified_copy">复制完成，已核验全部目标文件</string>
+    <string name="job_cancelled">任务已取消</string>
+    <string name="originals_kept">未移除原件</string>
+    <string name="saved_check_folders">已保存 %1$s 项，请核对源目录和目标目录</string>
+    <string name="temporary_left">有 %1$s 个临时项目未清理</string>
+
+    <!-- TvFileActions -->
+    <string name="switch_panes">切换到另一栏</string>
+    <string name="end_multi_select">退出多选</string>
+    <string name="more_actions">更多文件操作</string>
+    <string name="extract_or_view">解压或查看</string>
+    <string name="tv_action_hint">← 返回列表\u0020\u0020\u0020\u0020\u0020\u0020↑↓ 选择\u0020\u0020\u0020\u0020\u0020\u0020确认</string>
+
+    <!-- UpdateActivity -->
+    <string name="allow_updates">允许安装更新</string>
+    <string name="install_permission">请在系统设置中允许双栖文件安装应用。返回这里后，再点一次「安装更新」确认。</string>
+    <string name="go_settings">去设置</string>
+    <string name="install_settings_missing">系统未提供此设置，请通过 GitHub 下载并手动安装</string>
+    <string name="checking_package">正在验证安装包…</string>
+    <string name="package_changed">更新包已变化或签名不匹配，请重新下载</string>
+    <string name="installer_missing">设备没有可用的安装程序，请从 GitHub 手动安装</string>
+    <string name="licenses">开源许可</string>
+    <string name="license_components">双栖文件与第三方组件</string>
+    <string name="open_github">请在浏览器打开 github.com/%1$s</string>
+    <string name="app_brand">双栖文件\u0020\u0020·\u0020\u0020DuoShelf</string>
+    <string name="installed">已安装</string>
+    <string name="version_available">新版本 %1$s 可用</string>
+    <string name="never_checked">还没有检查过更新</string>
+    <string name="last_check">最近检查\u0020\u0020%1$s</string>
+    <string name="install_update">安装更新</string>
+    <string name="download_update">下载更新包</string>
+    <string name="processing">正在处理…</string>
+    <string name="check_updates">检查更新</string>
+    <string name="auto_check">自动检查更新</string>
+    <string name="auto_download">自动下载更新包</string>
+    <string name="update_privacy">自动检查和下载每天在非计费网络进行。只访问本项目的 GitHub 发布页，不发送账号和文件信息。验证签名后由你确认安装。</string>
+    <string name="github_source">GitHub 源码</string>
+    <string name="releases">发行记录</string>
+    <string name="all_releases">查看所有版本</string>
+    <string name="licenses_offline">离线查看第三方组件和许可声明</string>
+
+    <!-- Updates -->
+    <string name="updates">版本更新</string>
+    <string name="verified_install">更新包已验证，点按确认安装</string>
+    <string name="tap_updates">点按查看更新内容</string>
+    <string name="app_version_available">双栖文件 %1$s 可用</string>
+    <string name="checking_updates">正在检查更新…</string>
+    <string name="preparing_update">正在准备更新包…</string>
+    <string name="up_to_date">已是最新版本</string>
+    <string name="update_downloading">正在下载更新包\u0020\u0020%1$s%%</string>
+    <string name="checking_signature">正在核对更新包签名…</string>
+    <string name="signature_verified">签名和 SHA-256 已通过验证</string>
+    <string name="update_check_failed">无法获取版本信息，请检查 GitHub 连接后重试</string>
+    <string name="update_download_failed">更新包下载失败或内容不完整，可稍后重试</string>
+    <string name="update_rejected">更新包的版本、包名或签名不符合要求，已拒绝安装</string>
+
+    <!-- ViewerFile -->
+    <string name="share_files">分享文件</string>
+    <string name="no_apps">没有可用的应用</string>
+    <string name="choose_app">选择可打开此文件的应用</string>
+    <string name="no_app_type">没有可打开此类型文件的应用</string>
+    <string name="external_open_failed">无法交给其他应用打开，请检查访问权限</string>
+    <string name="preview_pdf">预览 PDF</string>
+    <string name="view_image">查看图片</string>
+    <string name="preview_document">预览文档</string>
+    <string name="preview_text">预览文本</string>
+    <string name="archive_open">解压或查看清单</string>
+
+    <!-- Workspace -->
+    <string name="modified">时间</string>
+    <string name="size">大小</string>
+    <string name="type">类型</string>
+    <string name="item_changed_select">项目已变化，请刷新后重新选择</string>
+
+    <!-- ZipDirectory -->
+    <string name="invalid_zip_directory">ZIP 目录损坏、分卷或项目过多</string>
+
+    <!-- Language -->
+    <string name="language">语言</string>
+    <string name="follow_system">跟随系统</string>
+    <string name="app_language">应用语言</string>
+    <string name="language_failed">无法更改语言，请稍后重试</string>
+    <string name="office_encrypted">文档已加密，请用其他应用打开</string>
+    <string name="mobi_invalid">无法打开此电子书，数据不完整或已损坏</string>
+    <string name="mobi_unsupported">暂不支持这本书的格式或排版，请用其他阅读器打开</string>
+    <string name="read_book">阅读 %1$s</string>
+    <string name="html_page">网页</string>
+    <string name="html_source">源码</string>
+    <string name="markdown_layout">排版</string>
+    <string name="preview_markdown">预览 Markdown</string>
+    <string name="preview_web">预览网页</string>
+    <string name="html_offline">离线 · 不运行脚本</string>
+    <string name="html_fallback">无法显示排版，已切换到源码</string>
+    <string name="html_truncated">仅预览前 2 MiB</string>
+    <string name="preview_code">预览代码</string>
+    <string name="syntax_colors">语法高亮</string>
+    <string name="book_cover">封面</string>
+
+    <!-- Receiving from other apps -->
+    <string name="incoming_title">接收文件</string>
+    <string name="incoming_source">其他应用</string>
+    <string name="incoming_access">无法读取共享文件，请从原应用重新分享并允许读取。</string>
+    <string name="incoming_invalid">无法接收这些内容。请检查文件名，每次最多分享 256 个文件。</string>
+    <string name="incoming_text">分享的文字</string>
+    <string name="incoming_file">分享的文件</string>
+    <string name="incoming_save">保存到…</string>
+    <string name="incoming_destination">保存位置</string>
+    <string name="incoming_change">另选文件夹</string>
+    <string name="incoming_use">选择此文件夹</string>
+    <string name="incoming_save_now">保存文件</string>
+    <string name="incoming_unknown">大小未知</string>
+    <string name="incoming_prompt">选择本机或远程文件夹</string>
+    <string name="incoming_more">查看全部（%1$s）</string>
+    <string name="incoming_remote">保存到这台服务器？</string>
+</resources>

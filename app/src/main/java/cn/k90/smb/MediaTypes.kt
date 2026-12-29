@@ -36,9 +36,13 @@ private val knownTypes = buildMap {
     types("application/vnd.apple.mpegurl", "m3u8")
     types("application/pdf", "pdf")
     types("text/plain", "txt log srt ass lrc nfo")
-    types("text/markdown", "md markdown")
+    types("text/html", "html htm")
+    types("application/xhtml+xml", "xhtml")
+    types("text/markdown", "md markdown mdown mkd mkdn")
     types("text/csv", "csv")
     types("application/epub+zip", "epub")
+    types("application/x-mobipocket-ebook", "mobi")
+    types("application/vnd.amazon.mobi8-ebook", "azw3")
     types("application/msword", "doc")
     types("application/vnd.ms-excel", "xls")
     types("application/vnd.ms-powerpoint", "ppt")
@@ -54,6 +58,8 @@ private val knownTypes = buildMap {
     types("image/heif", "heif")
     types("image/avif", "avif")
 }
+
+internal fun knownExtension(type: String) = knownTypes.entries.firstOrNull { it.value == type }?.key
 
 fun mediaType(name: String): String {
     val extension = name.substringAfterLast('.', "").lowercase()

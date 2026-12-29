@@ -16,7 +16,7 @@ internal enum class ArchiveFormat(val label: String, val suffix: String, val pas
             ".tgz" -> TAR_GZ
             else -> entries.firstOrNull { it.suffix == end }
         }
-        fun stem(name: String) = name.dropLast(ending(name)?.length ?: 0).ifBlank { "解压文件" }
+        fun stem(name: String) = name.dropLast(ending(name)?.length ?: 0).ifBlank { msg(R.string.extracted_files) }
     }
 }
 
@@ -32,7 +32,7 @@ internal class ArchiveNames(private val capacity: Long = MAX_EXPANDED) {
             require(!value.endsWith('.') && !value.endsWith(' ') &&
                 !value.equals(LocalFiles.TRASH, true) && !LocalFiles.temporary.matches(value.lowercase()) &&
                 !value.startsWith(".duoshelf-stage-", true) && '\uFFFD' !in value &&
-                value.none { it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' }) { "包含不安全的名称或编码有误" }
+                value.none { it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' }) { msg(R.string.unsafe_name) }
             return value
         }
 
@@ -54,25 +54,25 @@ internal class ArchiveNames(private val capacity: Long = MAX_EXPANDED) {
         private set
 
     fun add(raw: String, directory: Boolean, size: Long): String {
-        require(raw.length in 1..2048 && '\\' !in raw && !raw.startsWith('/')) { "压缩包中有绝对路径或无效路径" }
+        require(raw.length in 1..2048 && '\\' !in raw && !raw.startsWith('/')) { msg(R.string.archive_path_invalid) }
         val value = if (directory) raw.removeSuffix("/") else raw
         val parts = value.split('/')
         paths += value.length
-        require(++count <= MAX_ENTRIES && parts.size <= 64 && paths <= 4_000_000L) { "项目过多或目录过深，请分批处理" }
-        require(size in 0..(MAX_EXPANDED - total) && (!directory || size == 0L)) { "文件大小异常或超过上限" }
+        require(++count <= MAX_ENTRIES && parts.size <= 64 && paths <= 4_000_000L) { msg(R.string.too_many_entries) }
+        require(size in 0..(MAX_EXPANDED - total) && (!directory || size == 0L)) { msg(R.string.invalid_size) }
         total += size
-        require(total <= capacity) { "解压后体积过大或可用空间不足" }
+        require(total <= capacity) { msg(R.string.extract_too_large) }
         var parent = root
         for ((i, segment) in parts.withIndex()) {
             val name = part(segment)
             val last = i == parts.lastIndex
             val folder = !last || directory
             val node = parent.children.getOrPut(name.lowercase()) {
-                require(++nodes <= MAX_ENTRIES * 2) { "压缩包中的目录过多" }
+                require(++nodes <= MAX_ENTRIES * 2) { msg(R.string.archive_many_folders) }
                 Node(name, folder, false)
             }
             require(node.name == name && node.directory == folder && !(last && node.explicit)) {
-                "有重名项目或文件与文件夹冲突，请分开处理"
+                msg(R.string.archive_name_conflict)
             }
             if (last) node.explicit = true
             parent = node

@@ -9,29 +9,35 @@ internal object OfficePreview {
     private const val SLIDES = 80
     private const val ROWS = 300
     private const val COLS = 20
-    private const val PER_PAGE = 18
     private const val CELL = 512
 
-    fun supports(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("docx", "xlsx", "pptx")
+    fun supports(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("docx", "xlsx", "pptx", "doc", "xls", "ppt")
 
     fun read(file: File, name: String, valid: () -> Boolean = { true }): PreviewDocument {
         try {
+            if (!valid()) throw Stopped()
+            val extension = name.substringAfterLast('.').lowercase()
+            when (extension) {
+                "doc" -> return LegacyWord.read(file, valid)
+                "xls" -> return LegacyExcel.read(file, valid)
+                "ppt" -> return LegacySlides.read(file, valid)
+            }
             val count = checkZipDirectory(file, 8192)
             return ZipFile(file).use { zip ->
-                require(zip.size() == count) { "文档结构异常" }
+                require(zip.size() == count) { msg(R.string.office_structure) }
                 val parts = OfficeParts(zip, valid)
-                when (name.substringAfterLast('.').lowercase()) {
+                when (extension) {
                     "docx" -> prose(parts, false)
                     "pptx" -> prose(parts, true)
                     "xlsx" -> sheets(parts)
-                    else -> throw LocalFailure("请使用其他应用打开此格式")
+                    else -> throw LocalFailure(msg(R.string.office_other_app))
                 }
             }
         } catch (e: Exception) {
             when (e) {
-                is Stopped -> throw e
+                is Stopped, is LocalFailure -> throw e
                 is IllegalArgumentException -> throw e
-                else -> throw LocalFailure("无法预览，文档可能已加密、损坏或排版过于复杂。可用其他应用打开", e)
+                else -> throw LocalFailure(msg(R.string.office_unavailable), e)
             }
         }
     }
@@ -39,7 +45,7 @@ internal object OfficePreview {
     private fun prose(parts: OfficeParts, slides: Boolean): PreviewDocument {
         val paths = if (slides) parts.orderedParts("ppt", "presentation", "sldId", "slides").map { it.second }
             else listOf("word/document.xml")
-        require(paths.isNotEmpty()) { "没有可预览的幻灯片" }
+        require(paths.isNotEmpty()) { msg(R.string.no_slides) }
         var remaining = TEXT_CAP
         var limited = paths.size > SLIDES
         val pages = ArrayList<PreviewPage>()
@@ -66,11 +72,11 @@ internal object OfficePreview {
                 }
             })
             if (out.lastOrNull()?.isHighSurrogate() == true) out.deleteCharAt(out.lastIndex)
-            pages.addAll(TextPreview.pages(out.toString().trimEnd(), if (slides) "第 " + (i + 1) + " 张幻灯片" else ""))
+            pages.addAll(TextPreview.pages(out.toString().trimEnd(), if (slides) msg(R.string.slide_number, i + 1) else ""))
             if (remaining == 0) { limited = true; break }
         }
-        val mode = if (slides) "PPT 文字" else "Word 正文"
-        return PreviewDocument(mode + " · 不含完整排版" + if (limited) " · 已截断" else "", pages)
+        val mode = if (slides) msg(R.string.ppt_text) else msg(R.string.word_text)
+        return PreviewDocument(mode + " · " + msg(R.string.limited_formatting) + if (limited) " · " + msg(R.string.truncated) else "", pages)
     }
 
     private fun strings(parts: OfficeParts): List<String> {
@@ -94,7 +100,7 @@ internal object OfficePreview {
                     "t" -> include = false
                     "si" -> {
                         total += current.length
-                        require(total <= MIB && values.size < 60_000) { "表格文本过多，请用其他应用打开" }
+                        require(total <= MIB && values.size < 60_000) { msg(R.string.too_much_sheet_text) }
                         values.add(current.toString())
                     }
                 }
@@ -104,7 +110,7 @@ internal object OfficePreview {
 
     private fun sheets(parts: OfficeParts): PreviewDocument {
         val sheets = parts.orderedParts("xl", "workbook", "sheet", "worksheets")
-        require(sheets.isNotEmpty()) { "没有可预览的工作表" }
+        require(sheets.isNotEmpty()) { msg(R.string.no_sheets) }
         val shared = strings(parts)
         val pages = ArrayList<PreviewPage>()
         var limited = sheets.size > SHEETS
@@ -161,16 +167,9 @@ internal object OfficePreview {
                     "row" -> { row?.let { rows.add(it) }; row = null }
                 }
             })
-            val width = (rows.maxOfOrNull { it.size } ?: 1).coerceAtLeast(2)
-            val columns = List(width) { if (it == 0) "#" else ('A' + it - 1).toString() }
-            val title = name.ifBlank { "工作表" }
-            for (chunk in rows.chunked(PER_PAGE)) {
-                val grid = listOf(columns) + chunk
-                pages.add(PreviewPage(title, grid.joinToString("\n") { it.joinToString("\t") }, grid))
-            }
-            if (rows.isEmpty()) pages.add(PreviewPage(title, "（空工作表）"))
+            appendSheetPages(pages, name, rows)
             if (budget <= 0) break
         }
-        return PreviewDocument("Excel · 原始值及公式缓存" + if (limited) " · 已截断" else "", pages)
+        return PreviewDocument(msg(R.string.excel_values) + if (limited) " · " + msg(R.string.truncated) else "", pages)
     }
 }

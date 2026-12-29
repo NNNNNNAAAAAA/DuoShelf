@@ -92,6 +92,13 @@ class DeviceChecks : Instrumentation() {
                 finish(Activity.RESULT_OK, result)
                 return
             }
+            if (args.getString("mode") == "languages") {
+                check(android.os.Build.VERSION.SDK_INT >= 29)
+                LanguageChecks(this, ::note).run()
+                result.putString("stream", "\nDUOSHELF_QA_PASS\n")
+                finish(Activity.RESULT_OK, result)
+                return
+            }
             if (args.getString("mode") == "recover") {
                 recoverFixtures(targetContext)
                 result.putString("stream", "\nDUOSHELF_QA_PASS\n")

@@ -10,7 +10,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-class TreeCopyTest {
+class TreeCopyTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
     private val files by lazy { LocalFiles(listOf(Volume("fixture",folder.root.canonicalFile))) }
     private val disk by lazy { DiskTree(files) }

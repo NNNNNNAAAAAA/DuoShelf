@@ -25,10 +25,10 @@ class Login(val server: Server, val user: String, val domain: String, private va
             val pin: String = "") : Closeable {
     private var closed = false
     init {
-        require(user.isNotBlank() && user.none { it < ' ' } && password.none { it == '\r' || it == '\n' }) { "请输入有效的账户信息" }
+        require(user.isNotBlank() && user.none { it < ' ' } && password.none { it == '\r' || it == '\n' }) { msg(R.string.account_invalid) }
     }
     @Synchronized fun secret(): CharArray {
-        check(!closed) { "连接已断开，请重新登录" }
+        check(!closed) { msg(R.string.disconnected) }
         return password.copyOf()
     }
     @Synchronized fun context(): AuthenticationContext {
@@ -61,7 +61,7 @@ internal class Link private constructor(
         .replace("SMB_", "SMB ").replace('_', '.')
 
     fun disk(name: String): DiskShare = session.connectShare(name) as? DiskShare
-        ?: throw IllegalArgumentException("该共享不是文件目录")
+        ?: throw IllegalArgumentException(msg(R.string.not_disk_share))
 
     override fun close() {
         // Each Link has a dedicated SMBClient. Drop its transport after closing all
@@ -86,7 +86,7 @@ internal class Link private constructor(
                 val connection = client.connect(login.server.host, login.server.port)
                 val session = connection.authenticate(auth)
                 if (session.isGuest || session.isAnonymous) {
-                    throw IllegalArgumentException("服务器只返回了访客身份，请使用可读取共享的 Windows 账户")
+                    throw IllegalArgumentException(msg(R.string.smb_guest))
                 }
                 return Link(client, connection, session)
             } catch (e: Throwable) {
@@ -129,7 +129,7 @@ object Smb {
     }
 
     fun open(login: Login, remote: Remote, playback: Boolean = false): Reader {
-        require(login.server == remote.server) { "连接的服务器与断点不一致" }
+        require(login.server == remote.server) { msg(R.string.wrong_resume_server) }
         val link = Link.open(login, playback)
         try {
             // FILE_OPEN never creates a file. Deny concurrent writers and replacements
@@ -150,7 +150,7 @@ internal class SmbReader(private val link: Link, private val file: SmbFile, priv
     override val maxRead = link.maxRead
     override fun stamp(): Stamp {
         val info = file.fileInformation
-        require(!info.standardInformation.isDirectory) { "只能读取普通文件" }
+        require(!info.standardInformation.isDirectory) { msg(R.string.read_regular_only) }
         val basic = info.basicInformation
         return Stamp(info.standardInformation.endOfFile, basic.lastWriteTime.windowsTimeStamp,
             basic.changeTime.windowsTimeStamp, basic.creationTime.windowsTimeStamp,
@@ -209,26 +209,26 @@ fun Throwable.explain(): String {
     if (generateSequence(this) { it.cause }.take(12).any {
             it is javax.net.ssl.SSLHandshakeException || it is javax.net.ssl.SSLPeerUnverifiedException ||
                 it is java.security.cert.CertificateException
-        }) return "TLS 验证失败，请检查服务器证书、域名和设备时间"
+        }) return msg(R.string.tls_failed)
     val status = apiError()?.status?.name
     return when (status) {
-        "STATUS_LOGON_FAILURE", "STATUS_WRONG_PASSWORD", "STATUS_NO_SUCH_USER" -> "登录失败，请检查用户名、域和密码。请使用账户密码，不能使用 PIN。"
-        "STATUS_ACCOUNT_LOCKED_OUT", "STATUS_ACCOUNT_DISABLED" -> "账户已被锁定或禁用，请检查 Windows 账户状态"
-        "STATUS_DIRECTORY_NOT_EMPTY" -> "目录中仍有项目，请刷新后核对"
-        "STATUS_CANNOT_DELETE" -> "服务器不允许删除，请检查权限和只读属性"
-        "STATUS_ACCESS_DENIED" -> "没有所需的访问权限，请核对共享和文件权限"
-        "STATUS_OBJECT_NAME_NOT_FOUND", "STATUS_OBJECT_PATH_NOT_FOUND" -> "文件或路径已不存在，请刷新目录"
-        "STATUS_OBJECT_NAME_COLLISION" -> "目标已存在，未覆盖"
-        "STATUS_DISK_FULL" -> "服务器剩余空间不足"
-        "STATUS_SHARING_VIOLATION" -> "文件可能正在写入，请等待写入结束后重试"
-        "STATUS_BAD_NETWORK_NAME" -> "未找到该共享，请核对共享名"
+        "STATUS_LOGON_FAILURE", "STATUS_WRONG_PASSWORD", "STATUS_NO_SUCH_USER" -> msg(R.string.smb_login_failed)
+        "STATUS_ACCOUNT_LOCKED_OUT", "STATUS_ACCOUNT_DISABLED" -> msg(R.string.account_locked)
+        "STATUS_DIRECTORY_NOT_EMPTY" -> msg(R.string.folder_not_empty)
+        "STATUS_CANNOT_DELETE" -> msg(R.string.server_delete_denied)
+        "STATUS_ACCESS_DENIED" -> msg(R.string.share_permission_denied)
+        "STATUS_OBJECT_NAME_NOT_FOUND", "STATUS_OBJECT_PATH_NOT_FOUND" -> msg(R.string.path_gone)
+        "STATUS_OBJECT_NAME_COLLISION" -> msg(R.string.no_overwrite)
+        "STATUS_DISK_FULL" -> msg(R.string.server_full)
+        "STATUS_SHARING_VIOLATION" -> msg(R.string.sharing_violation)
+        "STATUS_BAD_NETWORK_NAME" -> msg(R.string.share_not_found)
         null -> when (this) {
-            is LocalFailure, is RemoteProblem, is HostIdentity, is SourceChanged, is IllegalArgumentException -> message ?: "任务无法继续"
-            is java.net.UnknownHostException -> "无法解析主机名，请核对 NAS 地址"
-            is ReadFailure -> "读取中断或文件提前结束，请检查网络及源文件"
-            is IOException -> "无法连接或连接已中断，请核对 Wi-Fi、NAS 地址和端口"
-            else -> "操作失败（" + javaClass.simpleName + "），请检查连接和共享设置"
+            is LocalFailure, is RemoteProblem, is HostIdentity, is SourceChanged, is IllegalArgumentException -> message ?: msg(R.string.task_blocked)
+            is java.net.UnknownHostException -> msg(R.string.unknown_host)
+            is ReadFailure -> msg(R.string.read_interrupted)
+            is IOException -> msg(R.string.network_error)
+            else -> msg(R.string.operation_failed, javaClass.simpleName)
         }
-        else -> "SMB 请求失败（$status）"
+        else -> msg(R.string.smb_request_failed, status)
     }
 }

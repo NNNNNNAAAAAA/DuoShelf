@@ -24,8 +24,8 @@ internal interface PrivateStorage {
 }
 
 fun Context.volumes(): List<Volume> {
-    (applicationContext as? PrivateStorage)?.privateVolume?.let { return listOf(Volume("内部存储", it)) }
-    val primary = Volume("内部存储", Environment.getExternalStorageDirectory())
+    (applicationContext as? PrivateStorage)?.privateVolume?.let { return listOf(Volume(msg(R.string.internal_storage), it)) }
+    val primary = Volume(msg(R.string.internal_storage), Environment.getExternalStorageDirectory())
     if (Build.VERSION.SDK_INT < 30) return listOf(primary)
     return listOf(primary) + getSystemService(StorageManager::class.java).storageVolumes.mapNotNull {
         val dir = it.directory
@@ -67,9 +67,9 @@ class OpenFiles : ContentProvider() {
             val action = if (share) Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = android.content.ClipData.newRawUri("文件", uri)
+                clipData = android.content.ClipData.newRawUri(msg(R.string.file), uri)
             } else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-            if (action.clipData == null) action.clipData = android.content.ClipData.newRawUri("文件", uri)
+            if (action.clipData == null) action.clipData = android.content.ClipData.newRawUri(msg(R.string.file), uri)
             return action.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
@@ -79,7 +79,7 @@ class OpenFiles : ContentProvider() {
         val segments = uri.pathSegments
         if (segments.size != 2) throw FileNotFoundException()
         return synchronized(handles) { handles[segments[0]]?.takeIf { it.item.name == segments[1] } }
-            ?: throw FileNotFoundException("文件授权已结束")
+            ?: throw FileNotFoundException(msg(R.string.file_access_expired))
     }
     override fun getType(uri: Uri) = mediaType(resolve(uri).item.name)
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
@@ -98,7 +98,7 @@ class OpenFiles : ContentProvider() {
         return cursor
     }
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        if (mode != "r") throw FileNotFoundException("仅允许读取")
+        if (mode != "r") throw FileNotFoundException(msg(R.string.read_only))
         val app = requireNotNull(context)
         val item = resolve(uri)
         return item.open(app, valid = { runCatching { resolve(uri) === item }.getOrDefault(false) },

@@ -11,13 +11,13 @@ internal data class Request(
     override val folder: String = ""
 ) : TransferRequest {
     override val name get() = remote.name
-    override val route get() = remote.server.protocol.title + " → 本机"
+    override val route get() = remote.server.protocol.title + " → " + msg(R.string.local)
     override fun uses(id: String) = profileId == id
     override fun close() = login.close()
 }
 
 internal class TransferJob(val request: TransferRequest) {
-    val control = Control()
+    val control = if (request is IncomingRequest) Control(request::cancel) else Control()
     val meter = Meter(request.plan)
     @Volatile var running = true
         private set
@@ -26,13 +26,13 @@ internal class TransferJob(val request: TransferRequest) {
     fun view(): Progress {
         val progress = meter.view()
         return if (!running || !control.holding || progress.phase.terminal) progress else
-            progress.copy(phase = Phase.HOLDING, rate = 0.0, info = "本次传输已暂停，继续时需要保持连接")
+            progress.copy(phase = Phase.HOLDING, rate = 0.0, info = msg(R.string.hold_hint))
     }
 
     fun phaseTitle(progress: Progress) = when {
-        request is ArchiveRequest && progress.phase == Phase.CHECKPOINT -> "读取远程压缩包"
-        request is ArchiveRequest && progress.phase == Phase.COPYING -> "正在" + request.operation
-        request is ArchiveRequest && progress.phase == Phase.COMPLETE -> request.operation + "完成"
+        request is ArchiveRequest && progress.phase == Phase.CHECKPOINT -> msg(R.string.read_remote_archive)
+        request is ArchiveRequest && progress.phase == Phase.COPYING -> if (request.extract) msg(R.string.extracting) else msg(R.string.compressing)
+        request is ArchiveRequest && progress.phase == Phase.COMPLETE -> if (request.extract) msg(R.string.extraction_done) else msg(R.string.compression_done)
         else -> progress.phase.title
     }
 
@@ -49,7 +49,7 @@ internal class TransferJob(val request: TransferRequest) {
             check(request is Request)
             withRetries(control, { attempt, seconds ->
                 meter.begin(Progress(Phase.RETRYING, request.size, record?.completed() ?: 0,
-                    plan = request.plan, retries = attempt, info = "$seconds 秒后重新连接 · 第 $attempt / 3 次"))
+                    plan = request.plan, retries = attempt, info = msg(R.string.reconnect_delay, seconds, attempt)))
             }) { attempt ->
                 meter.begin(Progress(total = request.size, plan = request.plan, retries = attempt))
                 Sources { Network.open(request.login, request.remote) }.use { sources ->
@@ -64,17 +64,17 @@ internal class TransferJob(val request: TransferRequest) {
             val final = when {
                 stopped == Stop.CANCEL -> try {
                     if (pending != null) store.discard(pending)
-                    current.copy(phase = Phase.CANCELLED, info = "本次任务已取消")
+                    current.copy(phase = Phase.CANCELLED, info = msg(R.string.task_cancelled))
                 } catch (_: Exception) {
-                    current.copy(phase = Phase.FAILED, info = "取消时无法清理临时文件，请重试")
+                    current.copy(phase = Phase.FAILED, info = msg(R.string.cancel_cleanup_failed))
                 }
                 stopped == Stop.PAUSE && pending != null -> {
                     val persisted = runCatching { store.load() }.getOrNull()
-                    if (persisted == null) current.copy(phase = Phase.FAILED, info = "断点不可用，请检查存储空间")
+                    if (persisted == null) current.copy(phase = Phase.FAILED, info = msg(R.string.resume_unavailable))
                     else current.copy(phase = Phase.PAUSED, total = persisted.stamp.size,
-                        done = persisted.completed(), info = "断点已保存，可重新选择并发和分块")
+                        done = persisted.completed(), info = msg(R.string.resume_saved))
                 }
-                stopped == Stop.PAUSE -> current.copy(phase = Phase.PAUSED, info = "尚未写入文件，可重新开始")
+                stopped == Stop.PAUSE -> current.copy(phase = Phase.PAUSED, info = msg(R.string.restart_transfer))
                 else -> current.copy(phase = Phase.FAILED, total = (request as? Request)?.size ?: 0, done = pending?.completed() ?: 0,
                     info = e.explain())
             }
@@ -111,7 +111,7 @@ internal class TransferJob(val request: TransferRequest) {
         val persisted = store.load()
         if (stamp.size != request.size) throw SourceChanged()
         if (persisted != null && persisted.remote != request.remote)
-            throw LocalFailure("请先处理另一个未完成的传输")
+            throw LocalFailure(msg(R.string.resolve_other_transfer))
         if (persisted != null) primary.confirm(persisted, control)
         val handles = sources.obtain(minOf(request.plan.workers, partCount(stamp.size).coerceAtLeast(1)), control)
         val max = handles.minOf { it.maxRead }
@@ -122,9 +122,9 @@ internal class TransferJob(val request: TransferRequest) {
             control.check()
             store.create(request.remote, stamp, sample, request.plan, request.expected, request.folder, request.profileId)
         } else {
-            if (persisted.localFolder() != request.folder) throw LocalFailure("请从传输中心按原目录续传")
+            if (persisted.localFolder() != request.folder) throw LocalFailure(msg(R.string.resume_original_folder))
             if (persisted.expected.isNotEmpty() && persisted.expected != request.expected)
-                throw LocalFailure("已指定的 SHA-256 不可在续传时更改，请按原摘要继续或丢弃断点")
+                throw LocalFailure(msg(R.string.resume_hash_fixed))
             persisted.copy(plan = request.plan, expected = request.expected, profileId = request.profileId)
         }
         record = state

@@ -9,7 +9,7 @@ import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-class DocumentTest {
+class DocumentTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun textBomsLegacyAndExplicit() {
@@ -39,7 +39,11 @@ class DocumentTest {
         assertEquals("📄\n完成", pages.last().text)
         assertTrue(TextPreview.supports("注释.SRT"))
         assertFalse(TextPreview.supports("电影.ts"))
-        assertFalse(OfficePreview.supports("Word.doc"))
+        for (ext in listOf("doc", "XLS", "pPt", "DOCX", "xlsx", "pptx")) {
+            assertTrue(OfficePreview.supports("文件.$ext"))
+            assertTrue(canPreviewDocument("文件.$ext"))
+            assertFalse(OfficePreview.supports("文件.$ext.part"))
+        }
     }
 
     private fun archive(vararg parts: Pair<String, String>): File {

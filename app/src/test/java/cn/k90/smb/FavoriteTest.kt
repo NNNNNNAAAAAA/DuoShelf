@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-class FavoriteTest {
+class FavoriteTest : LocalizedTest() {
     private val host = Place.Share("home", "", "")
     private val share = host.copy(share = "影视")
     private val dir = share.copy(path = "电影\\合集")

@@ -56,7 +56,7 @@ object Checkpoint {
         val input = DataInputStream(CheckedInputStream(BufferedInputStream(stream), crc))
         return with(input) {
             val v = readInt()
-            require(v in 0x4B390001..VERSION) { "断点版本不匹配" }
+            require(v in 0x4B390001..VERSION) { msg(R.string.checkpoint_version) }
             val server = Server(readUTF(), readInt(), if (v >= 0x4B390002) Protocol.valueOf(readUTF()) else Protocol.SMB)
             val remote = Remote(server, readUTF(), readUTF())
             val stamp = Stamp(readLong(), readLong(), readLong(), readLong(), readLong(), readUTF())
@@ -66,7 +66,7 @@ object Checkpoint {
                 if (readBoolean()) record.parts[i] = ByteArray(32).also { readFully(it) }
             }
             val computed = crc.value
-            require(computed == readLong() && read() == -1) { "断点数据已损坏" }
+            require(computed == readLong() && read() == -1) { msg(R.string.checkpoint_corrupt) }
             record
         }
     }

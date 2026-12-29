@@ -25,10 +25,13 @@ class TransferService : Service() {
 
         @Synchronized
         internal fun start(context: Context, request: TransferRequest) {
-            check(current?.running != true) { "已有任务运行中" }
+            check(current?.running != true) { msg(R.string.already_running) }
             current = TransferJob(request)
             try {
-                context.startForegroundService(Intent(context, TransferService::class.java))
+                val service = Intent(context, TransferService::class.java)
+                // Extend only explicitly granted incoming read access for this job's lifetime.
+                if (request is IncomingRequest) request.grantTo(service)
+                context.startForegroundService(service)
             } catch (e: Exception) {
                 current = null
                 throw e
@@ -43,13 +46,14 @@ class TransferService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var active: TransferJob? = null
+    private var latestStart = 0
     private val notices by lazy { getSystemService(NotificationManager::class.java) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
-        notices.createNotificationChannel(NotificationChannel(CHANNEL, "传输进度", NotificationManager.IMPORTANCE_LOW))
+        notices.createNotificationChannel(NotificationChannel(CHANNEL, msg(R.string.transfer_progress), NotificationManager.IMPORTANCE_LOW))
     }
 
     private fun notification(job: TransferJob): Notification {
@@ -60,10 +64,10 @@ class TransferService : Service() {
         val pause = PendingIntent.getService(this, 1, Intent(this, TransferService::class.java).setAction(PAUSE),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val label = when (p.phase) {
-            Phase.COPYING, Phase.PROBING -> speed(p.rate) + " MB/s   ·   " +
-                if (p.total > 0) "剩余 " + eta(p.total - p.done, p.rate) else formatSize(p.done)
+            Phase.COPYING, Phase.PROBING -> msg(R.string.speed_value, speed(p.rate)) + "   ·   " +
+                if (p.total > 0) msg(R.string.remaining, eta(p.total - p.done, p.rate)) else formatSize(p.done)
             Phase.VERIFYING, Phase.CHECKPOINT -> formatSize(p.done) + " / " + formatSize(p.total)
-            else -> p.info.ifEmpty { "双栖文件" }
+            else -> p.info.ifEmpty { msg(R.string.app_name) }
         }
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_transfer)
@@ -75,7 +79,7 @@ class TransferService : Service() {
             .setOngoing(true)
             .setProgress(1000, (1000 * p.fraction).toInt(), p.total == 0L)
         if (!p.phase.terminal && p.phase !in setOf(Phase.PUBLISHING, Phase.REMOVING) && !job.request.benchmark) {
-            builder.addAction(Notification.Action.Builder(null, if (job.control.holding) "继续" else "暂停", pause).build())
+            builder.addAction(Notification.Action.Builder(null, if (job.control.holding) msg(R.string.resume) else msg(R.string.pause), pause).build())
         }
         return builder.build()
     }
@@ -91,9 +95,10 @@ class TransferService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        latestStart = startId
         if (intent?.action == PAUSE) {
             active?.pause()
-            if (active == null) stopSelf()
+            if (active == null) stopSelfResult(startId)
             return START_NOT_STICKY
         }
         val job = current
@@ -121,11 +126,12 @@ class TransferService : Service() {
                 if (wake.isHeld) wake.release()
                 handler.post {
                     FileClipboard.filesChanged()
-                    if (active === job) {
+                    // A second job may have been handed off while the first was saving history.
+                    // Never let an earlier completion revoke the next service's URI grants.
+                    if (active === job && current?.running != true && stopSelfResult(latestStart)) {
                         active = null
                         handler.removeCallbacks(refresh)
                         stopForeground(STOP_FOREGROUND_REMOVE)
-                        stopSelf()
                     }
                 }
             }

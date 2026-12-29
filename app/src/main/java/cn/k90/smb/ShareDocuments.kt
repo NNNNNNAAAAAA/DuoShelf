@@ -62,7 +62,7 @@ class ShareDocuments : DocumentsProvider() {
             cursor.newRow().add(Root.COLUMN_ROOT_ID, m.id)
                 .add(Root.COLUMN_DOCUMENT_ID, DocumentKey(m.id, "").encode())
                 .add(Root.COLUMN_TITLE, m.title)
-                .add(Root.COLUMN_SUMMARY, p.name + " · SMB 只读")
+                .add(Root.COLUMN_SUMMARY, p.name + " · " + msg(R.string.mount_summary))
                 .add(Root.COLUMN_ICON, R.drawable.ic_launcher)
                 .add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_EJECT)
                 .add(Root.COLUMN_MIME_TYPES, "*/*")
@@ -80,7 +80,7 @@ class ShareDocuments : DocumentsProvider() {
     private fun resolve(id: String): Pair<Mount, DocumentKey> {
         val key = try { DocumentKey.decode(id) } catch (_: Exception) { throw FileNotFoundException() }
         val m = book.mounts().firstOrNull { it.id == key.mount && book.ready(it.profile) }
-            ?: throw FileNotFoundException("挂载不可用")
+            ?: throw FileNotFoundException(msg(R.string.mount_unavailable))
         return m to key
     }
 
@@ -121,7 +121,7 @@ class ShareDocuments : DocumentsProvider() {
     }
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor {
-        if (mode != "r") throw FileNotFoundException("只读挂载")
+        if (mode != "r") throw FileNotFoundException(msg(R.string.mount_read_only))
         signal?.throwIfCanceled()
         val (m, key) = resolve(documentId)
         if (key.path.isEmpty()) throw FileNotFoundException()
@@ -137,7 +137,7 @@ internal fun openRemoteDescriptor(
     listedSize: Long? = null, available: () -> Boolean
 ): ParcelFileDescriptor {
     val app = ctx.applicationContext
-    if (!available()) throw FileNotFoundException("文件授权已结束")
+    if (!available()) throw FileNotFoundException(msg(R.string.file_access_expired))
     val known = listedSize?.takeIf { it >= 0 }
     val smb = remote.server.protocol == Protocol.SMB
     fun openSmb() = Connections(app).login(profileId).use { Smb.open(it, remote, playback = true) }
@@ -187,7 +187,7 @@ internal fun openRemoteDescriptor(
     } catch (e: Throwable) {
         closeSource()
         if (e !is Exception) throw e
-        throw FileNotFoundException("无法获取远程文件大小").apply { initCause(e) }
+        throw FileNotFoundException(msg(R.string.remote_size_error)).apply { initCause(e) }
     }
     val handlerThread = HandlerThread("DuoShelf-reader")
     try {
@@ -222,6 +222,6 @@ internal fun openRemoteDescriptor(
         handlerThread.quitSafely()
         closeSource()
         if (e !is Exception) throw e
-        throw FileNotFoundException("当前设备不支持代理文件描述符").apply { initCause(e) }
+        throw FileNotFoundException(msg(R.string.proxy_unsupported)).apply { initCause(e) }
     }
 }

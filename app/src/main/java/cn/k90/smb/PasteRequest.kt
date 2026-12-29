@@ -15,19 +15,19 @@ internal sealed interface TransferRequest : Closeable {
 /** A snapshot prevents a clipboard from following a later edit to an account or host. */
 internal data class Storage(val profile: Profile? = null, val share: String = "") {
     val local get() = profile == null
-    val label get() = if (profile == null) "本机" else profile.name + if (profile.isSmb) " / " + share else ""
-    val protocol get() = profile?.protocol?.title ?: "本机"
-    init { require(if (profile == null) share.isEmpty() else validName(share)) { "请进入具体的共享目录" } }
-    fun display(folder: String): String = if (local) folder.ifEmpty { "本机下载目录" }
+    val label get() = if (profile == null) msg(R.string.local) else profile.name + if (profile.isSmb) " / " + share else ""
+    val protocol get() = profile?.protocol?.title ?: msg(R.string.local)
+    init { require(if (profile == null) share.isEmpty() else validName(share)) { msg(R.string.open_share) } }
+    fun display(folder: String): String = if (local) folder.ifEmpty { msg(R.string.local_downloads) }
         else label + folder.ifEmpty { "/" }
 
     fun login(book: Connections): Login? {
         val p = profile ?: return null
-        if (p != book.profile(p.id)) throw RemoteProblem("连接设置已变化，请重新选择")
+        if (p != book.profile(p.id)) throw RemoteProblem(msg(R.string.settings_changed))
         val login = book.login(p.id)
         if (login.server != p.server || login.user != p.user || login.domain != p.domain || login.pin != p.pin) {
             login.close()
-            throw RemoteProblem("账户信息已变化，请重新选择")
+            throw RemoteProblem(msg(R.string.account_changed))
         }
         return login
     }
@@ -38,9 +38,9 @@ internal data class Storage(val profile: Profile? = null, val share: String = ""
 
 internal data class FileClip(val source: Storage, val items: List<Picked>, val move: Boolean) {
     init { require(items.isNotEmpty()) }
-    val name get() = if (items.size == 1) items.first().item.name else items.size.toString() + " 个项目"
+    val name get() = if (items.size == 1) items.first().item.name else msg(R.string.item_count, items.size)
     fun directMove(to: Storage) = move && items.size == 1 && source.profile?.isSmb == true && source == to
-    val verb get() = if (move) "移动" else "复制"
+    val verb get() = if (move) msg(R.string.move) else msg(R.string.copy)
     val origin get() = items.map { it.path.parentPath() }.distinct().singleOrNull()?.let { source.display(it) } ?: source.label
 }
 
@@ -49,6 +49,7 @@ internal interface BatchRequest : TransferRequest {
     val destination: Storage
     val operation get() = clip.verb
     val target get() = destination.display(folder)
+    val origin get() = clip.origin
     override val plan get() = Plan(1)
     override val benchmark get() = false
     override val name get() = clip.name

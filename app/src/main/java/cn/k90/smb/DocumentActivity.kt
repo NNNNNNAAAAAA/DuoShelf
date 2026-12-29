@@ -5,7 +5,8 @@ import android.content.Intent
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.Spannable
-import android.text.SpannableString
+import android.text.SpannableStringBuilder
+import android.text.style.ForegroundColorSpan
 import android.text.style.BackgroundColorSpan
 import android.view.Gravity
 import android.view.KeyEvent
@@ -19,10 +20,14 @@ import java.util.UUID
 
 /** Read-only. Only a short-lived process-local ticket crosses the activity boundary. */
 class DocumentActivity : Screen() {
-    private class Session(val file: ViewerFile, val revision: Long) {
+    private class Session(val file: ViewerFile, val revision: Long, asText: Boolean) {
+        val html = if (TextPreview.hasLayout(file.item.name))
+            HtmlState(!asText, MarkdownPreview.supports(file.item.name)) else null
         val office = OfficePreview.supports(file.item.name)
-        val epub = isEpub(file.item.name)
-        var book: EpubBook? = null
+        val bookKind = ebookKind(file.item.name)
+        val ebook get() = bookKind != null
+        var book: ReadingBook? = null
+        var colors = true
         var chapter = 0
         val valid get() = file.remote == null || revision == Connections.revision
         var bytes: ByteArray? = null
@@ -37,11 +42,11 @@ class DocumentActivity : Screen() {
 
     companion object {
         private val waiting = linkedMapOf<String, Session>()
-        internal fun intent(ctx: Context, file: ViewerFile): Intent {
+        internal fun intent(ctx: Context, file: ViewerFile, asText: Boolean = false): Intent {
             val token = UUID.randomUUID().toString()
             synchronized(waiting) {
                 if (waiting.size >= 6) waiting.remove(waiting.keys.first())
-                waiting[token] = Session(file, Connections.revision)
+                waiting[token] = Session(file, Connections.revision, asText)
             }
             return Intent(ctx, DocumentActivity::class.java).putExtra("document", token)
         }
@@ -55,32 +60,44 @@ class DocumentActivity : Screen() {
     private lateinit var next: View
     private lateinit var position: TextView
     private lateinit var mode: TextView
+    private var html: HtmlPane? = null
     private var pendingReadingFocus = true
     @Volatile private var generation = 0
     @Volatile private var displayVersion = 0
     private var picker: android.app.Dialog? = null
+    private val provider = PreviewRead()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val token = intent.getStringExtra("document")
         val request = lastNonConfigurationInstance as? Session ?: synchronized(waiting) { waiting.remove(token) }
         if (request == null || !request.valid) {
-            toast("请从目录重新打开文件")
+            toast(msg(R.string.reopen_from_folder))
             finish()
             return
         }
         session = request
         build()
-        if (request.document == null) load() else showPage(request.scroll)
+        if (request.document == null) load() else showPage(request.scroll, restorePosition = request.html != null)
     }
 
     override fun onStart() {
         super.onStart()
         if (::session.isInitialized && !session.valid) finish()
     }
+    override fun onResume() {
+        super.onResume()
+        html?.current?.onResume()
+    }
+    override fun onPause() {
+        html?.current?.onPause()
+        super.onPause()
+    }
     override fun onDestroy() {
+        html?.dispose()
         generation++
         displayVersion++
+        provider.cancel()
         picker?.dismiss()
         if (!isChangingConfigurations && ::session.isInitialized) {
             session.book?.let { book -> background.execute { book.close() } }
@@ -88,21 +105,38 @@ class DocumentActivity : Screen() {
         super.onDestroy()
     }
     override fun onRetainNonConfigurationInstance(): Any? =
-        if (::session.isInitialized) session.apply { scroll = content.scrollY } else null
+        if (::session.isInitialized) {
+            html?.remember()
+            if (content.visibility == View.VISIBLE) session.scroll = content.scrollY
+            session
+        } else null
     override fun back() = finish()
 
     private fun build() = with(ui) {
         val page = column().apply { pad(12, 8) }
-        status = label("正在读取…", 12, muted).apply { singleLineEnd() }
+        val incoming = session.file.incoming != null
+        status = label(msg(R.string.reading), 12, muted).apply { singleLineEnd() }
         page.put(row().apply {
-            put(iconButton(Glyph.BACK, "返回文件列表") { finish() }, 44, 44)
+            put(iconButton(Glyph.BACK, msg(if (incoming) R.string.back else R.string.back_to_files)) { finish() }, 44, 44)
             flex(column().apply {
                 put(label(session.file.item.name, 16, ink, true).apply { singleLineEnd() })
                 put(status, top = 3)
             }, 10)
-            put(iconButton(Glyph.SEARCH, "查找文字") { search() }, 44, 44, left = 5)
-            put(iconButton(Glyph.OPEN, "打开方式") { external() }, 44, 44, left = 5)
+            put(iconButton(Glyph.SEARCH, msg(R.string.find_text)) { search() }, 44, 44, left = 5)
+            put(iconButton(if (incoming) Glyph.DOWNLOAD else Glyph.OPEN,
+                msg(if (incoming) R.string.incoming_save else R.string.open_with)) { external() }, 44, 44, left = 5)
         })
+        session.html?.let { state ->
+            html = HtmlPane(this@DocumentActivity, state, ::switchHtml).also { it.attach(page) }
+            // WebView can reflow after a zoom, resize or embedded image decode.
+            // Reflect the actual scroll limits, without a timer or script in the page.
+            page.viewTreeObserver.addOnPreDrawListener {
+                html?.current?.let { view ->
+                    paging(view, view.canScrollVertically(-1), view.canScrollVertically(1))
+                }
+                true
+            }
+        }
         body = column().apply { pad(13, 14) }
         content = scroll(body).apply {
             background = if (tv) ripple(card, 15) else shape(card, 15)
@@ -121,47 +155,71 @@ class DocumentActivity : Screen() {
             }
         }
         page.put(content, MATCH, 0, 1f, 10)
-        previous = iconButton(Glyph.BACK, "上一页") { step(-1) }
-        next = iconButton(Glyph.NEXT, "下一页") { step(1) }
+        previous = iconButton(Glyph.BACK, msg(R.string.previous_page)) { step(-1) }
+        next = iconButton(Glyph.NEXT, msg(R.string.next_page)) { step(1) }
         position = label("…", 13, accent, true).apply { gravity = Gravity.CENTER }
         mode = when {
-            session.epub -> link("目录") { chapters() }
-            session.office -> link("跳页") { jump() }
-            else -> link("编码") { chooseEncoding() }
+            session.ebook -> link(msg(R.string.contents)) { chapters() }
+            session.office -> link(msg(R.string.go_to_page)) { jump() }
+            else -> link(msg(R.string.encoding)) { chooseEncoding() }
         }
         page.put(row().apply {
             put(previous, 42, 42)
             flex(position)
             put(next, 42, 42)
             put(mode, WRAP, left = 6)
-            put(iconButton(Glyph.MINUS, "缩小字号") { zoom(-2) }, 42, 42, left = 5)
-            put(iconButton(Glyph.PLUS, "放大字号") { zoom(2) }, 42, 42, left = 5)
+            put(iconButton(Glyph.MINUS, msg(R.string.font_smaller)) { zoom(-2) }, 42, 42, left = 5)
+            put(iconButton(Glyph.PLUS, msg(R.string.font_larger)) { zoom(2) }, 42, 42, left = 5)
         }, top = 9)
         display(page)
     }
 
+    private fun switchHtml(page: Boolean) {
+        val state = session.html ?: return
+        if (session.document == null) return
+        if (state.page == page) {
+            if (tv) readingTarget().requestFocusFromTouch()
+            return
+        }
+        if (!state.page) session.scroll = content.scrollY
+        state.page = page
+        pendingReadingFocus = true
+        showPage(session.scroll, restorePosition = true)
+    }
+
     private fun load() {
-        if (session.epub) { readChapter(session.chapter); return }
+        if (session.ebook) { readChapter(session.chapter); return }
         val pass = ++generation
         val s = session
         val file = s.file
         val app = applicationContext
+        val signal = provider.begin(file)
         val encoding = s.encoding
         val cached = s.bytes
+        html?.let {
+            it.remember()
+            it.dispose()
+            content.visibility = View.VISIBLE
+        }
         s.document = null
         pendingReadingFocus = true
         s.index = 0
         s.hit = -1
-        status.text = if (s.office && file.remote != null) "正在临时读取 " + formatSize(file.item.size) else "正在读取…"
+        status.text = if (s.office && (file.remote != null || file.incoming != null) && file.item.size > 0)
+            msg(R.string.reading_temporary, formatSize(file.item.size)) else msg(R.string.reading)
         position.text = "…"
         body.removeAllViews()
         fun valid() = generation == pass && s.valid
         async({
             if (s.office) {
-                null to file.documentFile(app, ::valid) { OfficePreview.read(it, file.item.name, ::valid) }
+                null to file.documentFile(app, ::valid, signal) { OfficePreview.read(it, file.item.name, ::valid) }
             } else {
-                val data = cached ?: file.prefix(app, TextPreview.BYTES, ::valid)
-                data to TextPreview.decode(data, file.item.size > data.size, encoding)
+                // Probe one byte beyond the text prefix. Third-party size metadata can be missing or stale.
+                val limit = TextPreview.limit(file.item.name)
+                val data = cached ?: file.prefix(app, if (file.incoming == null) limit else limit + 1, ::valid, signal)
+                val truncated = if (file.incoming == null) file.item.size > data.size else data.size > limit
+                val prefix = if (data.size > limit) data.copyOf(limit) else data
+                data to TextPreview.decode(prefix, truncated, encoding, file.item.name)
             }
         }) { result ->
             if (!valid()) return@async
@@ -174,14 +232,15 @@ class DocumentActivity : Screen() {
     }
 
     private fun showFailure(error: Throwable) {
-        status.text = "暂时无法预览"
+        status.text = msg(R.string.preview_unavailable)
         position.text = "—"
         body.removeAllViews()
         body.put(ui.label(error.explain(), 15, ui.muted))
-        val retry = ui.button("重试", false) { load() }
+        val retry = ui.button(msg(R.string.retry), false) { load() }
         body.put(retry, top = 14)
-        if (session.book != null) body.put(ui.button("切换章节", false) { chapters() }, top = 9)
-        body.put(ui.button("用其他应用打开") { external() }, top = 9)
+        if (session.book != null) body.put(ui.button(msg(R.string.change_chapter), false) { chapters() }, top = 9)
+        val other = if (session.file.incoming != null) R.string.incoming_save else R.string.open_in_app
+        body.put(ui.button(msg(other)) { external() }, top = 9)
         if (tv) retry.requestFocusFromTouch()
     }
 
@@ -195,25 +254,30 @@ class DocumentActivity : Screen() {
     private fun readChapter(chapter: Int, lastPage: Boolean = false) {
         val s = session
         if (!s.valid) { finish(); return }
+        val kind = s.bookKind ?: return
         val book = s.book
         if (book != null && chapter !in book.chapters.indices) return
         val version = ++generation
         displayVersion++
         val app = applicationContext
+        val signal = provider.begin(s.file)
         s.chapter = chapter
         s.document = null
         s.hit = -1
         pendingReadingFocus = true
         body.removeAllViews()
-        status.text = if (book == null) s.file.readStatus("EPUB") else getString(R.string.chapter_loading, chapter + 1)
+        status.text = if (book == null) s.file.readStatus(kind) else getString(R.string.chapter_loading, chapter + 1)
         position.text = "…"
         fun valid() = version == generation && s.valid
         background.execute {
             var opened = book
             val result = runCatching {
-                val reader = book ?: EpubBook.open(s.file.prepareDocument(app, "EPUB", 128, ::valid) { done ->
-                    handler.post { if (valid()) status.text = s.file.readStatus("EPUB", done) }
-                }, ::valid).also { opened = it }
+                val reader = book ?: run {
+                    val source = s.file.prepareDocument(app, kind, 128, ::valid, signal) { done ->
+                        handler.post { if (valid()) status.text = s.file.readStatus(kind, done) }
+                    }
+                    if (kind == "EPUB") EpubBook.open(source, ::valid) else MobiBook.open(source, ::valid)
+                }.also { opened = it }
                 reader.chapter(chapter, ::valid)
             }
             handler.post {
@@ -234,7 +298,7 @@ class DocumentActivity : Screen() {
 
     private fun jump() {
         val pages = session.document?.pages ?: return
-        actions("选择预览页") {
+        actions(msg(R.string.select_page)) {
             for ((i, page) in pages.withIndex()) {
                 option(if (i == session.index) Glyph.CHECK else Glyph.FILE,
                     (i + 1).toString() + "   " + page.title.ifEmpty { page.text.trimStart().take(24) }) {
@@ -247,9 +311,15 @@ class DocumentActivity : Screen() {
         }
     }
 
-    private fun chooseEncoding() = actions("选择文本编码") {
+    private fun chooseEncoding() = actions(msg(R.string.select_encoding)) {
+        if (html?.current == null) CodeSyntax.language(session.file.item.name)?.let { language ->
+            option(if (session.colors) Glyph.CHECK else Glyph.FILE, msg(R.string.syntax_colors), language) {
+                session.colors = !session.colors
+                showPage(content.scrollY)
+            }
+        }
         for (charset in TextPreview.encodings) {
-            option(if (charset == session.encoding) Glyph.CHECK else Glyph.FILE, charset) {
+            option(if (charset == session.encoding) Glyph.CHECK else Glyph.FILE, charset.ifEmpty { msg(R.string.automatic) }) {
                 session.encoding = charset
                 load()
             }
@@ -257,10 +327,15 @@ class DocumentActivity : Screen() {
     }
 
     private fun external() {
-        if (session.valid) openElsewhere(session.file, choose = true) else finish()
+        if (session.valid) previewAction(session.file) else finish()
     }
 
     private fun zoom(delta: Int) {
+        html?.takeIf { it.current != null }?.let {
+            it.zoom(delta)
+            position.text = it.scale
+            return
+        }
         val font = (session.font + delta).coerceIn(12, 30)
         val fraction = content.scrollY.toDouble() / body.height.coerceAtLeast(1)
         session.font = font
@@ -269,10 +344,14 @@ class DocumentActivity : Screen() {
     }
 
     private fun step(delta: Int) {
+        html?.current?.let {
+            if (delta < 0) it.pageUp(false) else it.pageDown(false)
+            return
+        }
         val pages = session.document?.pages ?: return
         val target = session.index + delta
         if (target !in pages.indices) {
-            if (session.epub) readChapter(session.chapter + delta, lastPage = delta < 0)
+            if (session.ebook) readChapter(session.chapter + delta, lastPage = delta < 0)
             return
         }
         session.index = target
@@ -282,10 +361,11 @@ class DocumentActivity : Screen() {
 
     private fun search() {
         if (session.document == null) return
-        actions(if (session.epub) "在本章中查找" else "查找文字") {
-            val input = ui.input("查找文字", session.query, "输入关键词")
+        actions(if (session.ebook) msg(R.string.find_chapter) else msg(R.string.find_text)) {
+            val last = html?.takeIf { it.current != null }?.query ?: session.query
+            val input = ui.input(msg(R.string.find_text), last, msg(R.string.enter_query))
             root.put(input)
-            root.put(ui.button("查找下一处") {
+            root.put(ui.button(msg(R.string.find_next)) {
                 val query = input.text.toString().trim()
                 if (query.isBlank()) return@button
                 done()
@@ -300,6 +380,10 @@ class DocumentActivity : Screen() {
     }
 
     private fun find(query: String) {
+        html?.takeIf { it.current != null }?.let {
+            it.find(query)
+            return
+        }
         val s = session
         val pages = s.document?.pages ?: return
         for (delta in 0..pages.size) {
@@ -314,10 +398,21 @@ class DocumentActivity : Screen() {
             showPage()
             return
         }
-        toast("预览范围内未找到匹配文字")
+        toast(msg(R.string.text_not_found))
     }
 
-    private fun showPage(y: Int = 0) {
+    private fun paging(reader: View, hasPrevious: Boolean, hasNext: Boolean) {
+        fun enable(button: View, enabled: Boolean) {
+            if (button.isEnabled == enabled) return
+            if (!enabled && button.hasFocus()) reader.requestFocus()
+            button.isEnabled = enabled
+            button.alpha = if (enabled) 1f else 0.35f
+        }
+        enable(previous, hasPrevious)
+        enable(next, hasNext)
+    }
+
+    private fun showPage(y: Int = 0, restorePosition: Boolean = false) {
         val s = session
         val document = s.document ?: return
         val page = document.pages[s.index]
@@ -328,6 +423,16 @@ class DocumentActivity : Screen() {
             document.pages.size == 1 -> getString(R.string.chapter_current, s.chapter + 1, document.note)
             else -> getString(R.string.chapter_parts, s.chapter + 1, s.index + 1, document.pages.size, document.note)
         }
+        val pane = html
+        if (pane != null) {
+            if (pane.show(document.html)) {
+                content.visibility = View.GONE
+                position.text = pane.scale
+                pane.current?.post { focusReadingWhenReady() }
+                return
+            }
+            content.visibility = View.VISIBLE
+        }
         val counter = when {
             !tv || !wide -> R.string.document_pages
             page.rows.isEmpty() && document.pages.size > 1 -> R.string.document_tv_turn_pages
@@ -337,11 +442,7 @@ class DocumentActivity : Screen() {
             else getString(if (tv && wide) R.string.chapter_tv else R.string.document_pages, s.chapter + 1, chapters)
         val hasPrevious = s.index > 0 || s.chapter > 0
         val hasNext = s.index < document.pages.lastIndex || s.chapter + 1 < (chapters ?: 0)
-        for ((view, enabled) in listOf(previous to hasPrevious, next to hasNext)) {
-            if (!enabled && view.hasFocus()) content.requestFocus()
-            view.isEnabled = enabled
-            view.alpha = if (enabled) 1f else 0.35f
-        }
+        paging(content, hasPrevious, hasNext)
         if (tv && content.hasFocus()) pendingReadingFocus = true
         body.removeAllViews()
         if (page.title.isNotBlank()) body.put(ui.label(page.title, 15, ui.accent, true), top = 2)
@@ -351,18 +452,31 @@ class DocumentActivity : Screen() {
         }
         val hit = s.hit
         val text = ui.label("", s.font, ui.ink).apply {
-            if (!s.office && !s.epub) typeface = Typeface.MONOSPACE
+            if (!s.office && !s.ebook) typeface = Typeface.MONOSPACE
             if (android.os.Build.VERSION.SDK_INT >= 29) {
                 breakStrategy = android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE
             }
             // A multiplier also scales lines containing inline artwork, leaving a large blank gap.
-            if (s.epub) {
+            if (s.ebook) {
                 gravity = Gravity.TOP or Gravity.START
                 setLineSpacing(textSize * .30f, 1f)
             } else setLineSpacing(0f, 1.28f)
             if (!tv) setTextIsSelectable(true)
-            text = if (hit < 0) page.text else SpannableString(page.text).apply {
-                setSpan(BackgroundColorSpan(ui.peach), hit, hit + s.query.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+            text = if (hit < 0 && (!s.colors || page.code.isEmpty())) page.text else SpannableStringBuilder(page.text).apply {
+                if (s.colors) for ((from, to, tone) in page.code) {
+                    val color = when (tone) {
+                        CodeTone.KEYWORD -> ui.violet
+                        CodeTone.TYPE -> ui.sky
+                        CodeTone.CALL -> ui.blue
+                        CodeTone.STRING -> ui.green
+                        CodeTone.NUMBER -> ui.orange
+                        CodeTone.COMMENT -> ui.muted
+                        CodeTone.KEY -> ui.accent
+                        CodeTone.TAG -> ui.rose
+                    }
+                    setSpan(ForegroundColorSpan(color), from, to, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                if (hit >= 0) setSpan(BackgroundColorSpan(ui.peach), hit, hit + s.query.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
             }
         }
         body.put(text, top = if (page.title.isBlank()) 0 else 10)
@@ -370,7 +484,7 @@ class DocumentActivity : Screen() {
             if (displayPass != displayVersion) return
             focusReadingWhenReady()
             val layout = text.layout
-            content.scrollTo(0, if (hit >= 0 && layout != null)
+            content.scrollTo(0, if (!restorePosition && hit >= 0 && layout != null)
                 text.top + layout.getLineTop(layout.getLineForOffset(hit)) - dp(20) else y)
         }
         content.post {
@@ -440,7 +554,7 @@ class DocumentActivity : Screen() {
     }
 
     private fun readingTarget(): View =
-        (body.getChildAt(body.childCount - 1) as? HorizontalScrollView) ?: content
+        html?.current ?: (body.getChildAt(body.childCount - 1) as? HorizontalScrollView) ?: content
 
     // A TV can give focus to the first toolbar button during its first window layout.
     // Wait for both the window and the document, then move focus exactly once.
@@ -460,7 +574,7 @@ class DocumentActivity : Screen() {
     private var mayTurn = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (::session.isInitialized && session.epub && session.document != null) {
+        if (::session.isInitialized && session.ebook && session.document != null) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     startX = event.rawX
@@ -496,14 +610,18 @@ class DocumentActivity : Screen() {
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> {
                     // Switch on key-up so one press cannot also open the newly focused tool.
                     if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0)
-                        toTools = content.hasFocus() && session.document != null
+                        toTools = (content.hasFocus() || html?.current?.hasFocus() == true) && session.document != null
                     if (toTools) {
                         if (event.action == KeyEvent.ACTION_UP) {
                             toTools = false
-                            if (!event.isCanceled) mode.requestFocusFromTouch()
+                            if (!event.isCanceled) (html?.alternative ?: mode).requestFocusFromTouch()
                         }
                         return true
                     }
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> if ((html?.alternative?.parent as? View)?.hasFocus() == true) {
+                    if (event.action == KeyEvent.ACTION_DOWN) readingTarget().requestFocusFromTouch()
+                    return true
                 }
                 KeyEvent.KEYCODE_DPAD_UP -> if ((mode.parent as? View)?.hasFocus() == true) {
                     if (event.action == KeyEvent.ACTION_DOWN)

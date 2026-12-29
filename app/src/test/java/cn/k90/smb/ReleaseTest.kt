@@ -6,7 +6,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-class ReleaseTest {
+class ReleaseTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun versionCodesAreUnambiguous() {

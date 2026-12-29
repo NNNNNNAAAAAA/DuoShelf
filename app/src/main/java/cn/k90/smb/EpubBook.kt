@@ -6,11 +6,19 @@ import java.util.zip.ZipFile
 
 internal data class BookPicture(val start: Int, val end: Int, val path: String)
 
+internal interface BookChapter { val label: String }
+
+internal interface ReadingBook : Closeable {
+    val chapters: List<BookChapter>
+    fun chapter(index: Int, valid: () -> Boolean): PreviewDocument
+    fun pictures(page: PreviewPage, valid: () -> Boolean, consume: (BookPicture, ByteArray) -> Unit)
+}
+
 /** A single ZIP stays open during reading. Chapter text and illustrations are fetched on demand. */
 internal class EpubBook private constructor(
     private val source: PreparedDocument, private val zip: ZipFile, val publication: EpubPackage
-) : Closeable {
-    val chapters get() = publication.chapters
+) : ReadingBook {
+    override val chapters get() = publication.chapters
 
     companion object {
         fun open(source: PreparedDocument, valid: () -> Boolean): EpubBook {
@@ -19,7 +27,7 @@ internal class EpubBook private constructor(
                 val count = checkZipDirectory(source.path)
                 val zip = ZipFile(source.path)
                 try {
-                    require(zip.size() == count) { "EPUB 目录不完整" }
+                    require(zip.size() == count) { msg(R.string.epub_incomplete) }
                     val book = EpubPackage.read(DocumentParts(zip, valid, epub = true))
                     source.check()
                     return EpubBook(source, zip, book)
@@ -30,32 +38,35 @@ internal class EpubBook private constructor(
             } catch (error: Throwable) {
                 source.close()
                 if (error is Stopped || error is IllegalArgumentException || error is LocalFailure) throw error
-                throw LocalFailure("无法打开 EPUB，文件可能已损坏或使用了不支持的格式", error)
+                throw LocalFailure(msg(R.string.epub_open_failed), error)
             }
         }
     }
 
     private fun parts(valid: () -> Boolean) = DocumentParts(zip, valid, epub = true, alreadyChecked = true)
 
-    fun chapter(index: Int, valid: () -> Boolean): PreviewDocument {
+    override fun chapter(index: Int, valid: () -> Boolean): PreviewDocument {
         if (!valid()) throw Stopped()
         try {
             source.check()
             val chapter = chapters[index]
-            val body = EpubBody(chapter.path, publication.pictures)
+            val body = BookBody { attrs ->
+                val url = attrs.local("src").ifEmpty { attrs.local("href") }
+                epubPath(chapter.path, url)?.takeIf { it in publication.pictures }
+            }
             parts(valid).parse(chapter.path, body::start, body::text, body::end)
             source.check()
             val pages = body.pages(chapter.label)
             val note = listOf("EPUB", publication.title, publication.author,
-                if (body.truncated) "仅预览本章前 256 Ki 字符" else "").filter { it.isNotBlank() }.joinToString(" · ")
+                if (body.truncated) msg(R.string.chapter_truncated) else "").filter { it.isNotBlank() }.joinToString(" · ")
             return PreviewDocument(note, pages)
         } catch (error: Exception) {
             if (error is Stopped || error is LocalFailure || error is IllegalArgumentException) throw error
-            throw LocalFailure("这一章无法预览，可从目录切换章节或用其他应用打开", error)
+            throw LocalFailure(msg(R.string.chapter_unavailable), error)
         }
     }
 
-    fun pictures(page: PreviewPage, valid: () -> Boolean, consume: (BookPicture, ByteArray) -> Unit) {
+    override fun pictures(page: PreviewPage, valid: () -> Boolean, consume: (BookPicture, ByteArray) -> Unit) {
         source.check()
         val parts = parts(valid)
         for (picture in page.pictures) {
@@ -74,7 +85,7 @@ internal class EpubBook private constructor(
 }
 
 /** Plain readable text and local, declared illustrations only. No WebView, CSS, scripts or external fetches. */
-private class EpubBody(private val path: String, private val pictures: Set<String>) {
+internal class BookBody(private val image: (Attributes) -> String?) {
     private companion object {
         const val LIMIT = 256 * KIB
         val ignored = setOf("script", "style", "noscript", "iframe", "object", "audio", "video",
@@ -126,9 +137,8 @@ private class EpubBody(private val path: String, private val pictures: Set<Strin
             }
             tag == "td" || tag == "th" -> pendingSpace = true
             tag == "img" || tag == "image" -> {
-                val url = a.local(if (tag == "img") "src" else "href")
-                val target = epubPath(path, url)?.takeIf { it in pictures }
-                val desc = a.local("alt").trim().take(80).ifBlank { "插图" }
+                val target = image(a)
+                val desc = a.local("alt").trim().take(80).ifBlank { msg(R.string.illustration) }
                 line(1)
                 if (illustrations.size == 4) flush()
                 val start = value.length
@@ -165,7 +175,7 @@ private class EpubBody(private val path: String, private val pictures: Set<Strin
 
     fun pages(label: String): List<PreviewPage> {
         flush()
-        if (pages.isEmpty()) return listOf(PreviewPage(label, "这一章没有可预览的正文，请切换章节。"))
+        if (pages.isEmpty()) return listOf(PreviewPage(label, msg(R.string.chapter_empty)))
         val heading = title.toString().trim()
         return pages.mapIndexed { index, page ->
             // Use an existing chapter heading once, without printing it twice.

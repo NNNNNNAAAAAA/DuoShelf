@@ -10,7 +10,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Two independent servers. A multi-protocol relay may never rely on a shared filesystem. */
-class RelayTest {
+class RelayTest : LocalizedTest() {
     @Test(timeout = 90_000) fun smbToDavToSmb() {
         val python = File("../.local/protocol-test/Scripts/python.exe")
         val binary = File("../.local/fixture/Fixture.exe")

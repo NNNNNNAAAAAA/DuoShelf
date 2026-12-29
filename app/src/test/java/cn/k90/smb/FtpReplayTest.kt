@@ -7,7 +7,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /** No network: present a fresh stream with independently controlled content at each open. */
-class FtpReplayTest {
+class FtpReplayTest : LocalizedTest() {
     private val data = ByteArray(640 * KIB + 37) { (it * 199 + 17).toByte() }
     private val split = 521_117
 

@@ -58,8 +58,12 @@ internal object Updates {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile var busy = false
         private set
-    @Volatile var status = ""
-        private set
+    // Resolve the current status when displayed, including after a language change.
+    @Volatile private var statusText: () -> String = { "" }
+    val status: String get() = statusText()
+    private fun report(id: Int, vararg args: Any) {
+        statusText = { msg(id, *args) }
+    }
     @Volatile var revision = 0L
         private set
 
@@ -100,12 +104,12 @@ internal object Updates {
         if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
         if (!notices.areNotificationsEnabled()) return
-        notices.createNotificationChannel(NotificationChannel(CHANNEL,"版本更新",NotificationManager.IMPORTANCE_DEFAULT))
+        notices.createNotificationChannel(NotificationChannel(CHANNEL,msg(R.string.updates),NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(ctx,NOTICE,Intent(ctx,UpdateActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val label = if (ready(ctx,release)) "更新包已验证，点按确认安装" else "点按查看更新内容"
+        val label = if (ready(ctx,release)) msg(R.string.verified_install) else msg(R.string.tap_updates)
         notices.notify(NOTICE,Notification.Builder(ctx,CHANNEL).setSmallIcon(R.drawable.ic_transfer)
-            .setContentTitle("双栖文件 " + release.name + " 可用").setContentText(label)
+            .setContentTitle(msg(R.string.app_version_available, release.name)).setContentText(label)
             .setContentIntent(open).setAutoCancel(true).build())
     }
 
@@ -116,7 +120,7 @@ internal object Updates {
         val ctx = context.applicationContext
         if (!manual && !enabled(ctx)) return false
         busy = true
-        status = if (download == null) "正在检查更新…" else "正在准备更新包…"
+        report(if (download == null) R.string.checking_updates else R.string.preparing_update)
         revision++
         worker.execute {
             var stage = if (download == null) 0 else 1
@@ -137,7 +141,7 @@ internal object Updates {
                         (it != file || installed.buildNumber() >= target.code)
                 }.forEach { it.delete() }
                 if (target.code <= installed.buildNumber()) {
-                    status = "已是最新版本"
+                    report(R.string.up_to_date)
                     ctx.getSystemService(NotificationManager::class.java).cancel(NOTICE)
                 } else {
                     val auto = enabled(ctx) && prefetch(ctx) && unmetered(ctx)
@@ -149,10 +153,10 @@ internal object Updates {
                             val temp = File(directory,"incoming-" + target.filename)
                             try {
                                 ReleaseClient.download(target,temp) {
-                                    status = "正在下载更新包  " + (it * 100 / target.size) + "%"
+                                    report(R.string.update_downloading, it * 100 / target.size)
                                 }
                                 stage = 2
-                                status = "正在核对更新包签名…"
+                                report(R.string.checking_signature)
                                 ApkTrust.verify(ctx,temp,target,installed)
                                 check(temp.renameTo(file))
                             } finally { temp.delete() }
@@ -163,17 +167,17 @@ internal object Updates {
                                 throw e
                             }
                         }
-                        status = "签名和 SHA-256 已通过验证"
-                    } else status = "发现新版本 " + target.name
+                        report(R.string.signature_verified)
+                    } else report(R.string.new_version_found, target.name)
                     if (!manual && enabled(ctx) && (old?.code != target.code || !previouslyReady && ready(ctx,target)))
                         runCatching { announce(ctx,target) }
                 }
             } catch (_: Exception) {
-                status = when (stage) {
-                    0 -> "无法获取版本信息，请检查 GitHub 连接后重试"
-                    1 -> "更新包下载失败或内容不完整，可稍后重试"
-                    else -> "更新包的版本、包名或签名不符合要求，已拒绝安装"
-                }
+                report(when (stage) {
+                    0 -> R.string.update_check_failed
+                    1 -> R.string.update_download_failed
+                    else -> R.string.update_rejected
+                })
             } finally {
                 busy = false
                 revision++

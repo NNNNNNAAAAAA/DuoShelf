@@ -12,7 +12,7 @@ internal fun MainActivity.prompt(title: String, current: String, hint: String, a
     input.imeOptions = EditorInfo.IME_ACTION_DONE
     fun finishInput() {
         val content = input.text.toString().trim()
-        if (content.isEmpty()) { input.error = "请填写名称"; return }
+        if (content.isEmpty()) { input.error = msg(R.string.name_required); return }
         dialog.done()
         accept(content)
     }
@@ -20,7 +20,7 @@ internal fun MainActivity.prompt(title: String, current: String, hint: String, a
         if (action == EditorInfo.IME_ACTION_DONE) { finishInput(); true } else false
     }
     dialog.root.put(input, top = 7)
-    dialog.root.put(ui.button("确定") { finishInput() }, top = 12)
+    dialog.root.put(ui.button(msg(R.string.ok)) { finishInput() }, top = 12)
     dialog.show()
     input.requestFocus()
 }
@@ -38,13 +38,13 @@ internal fun MainActivity.openFolder(tab: Tab, entry: Entry, new: Boolean = fals
 
 internal fun MainActivity.transferOptions(p: Profile, remote: Remote, size: Long, folder: String = "") {
     if (TransferService.current?.running == true) {
-        toast("当前有一个任务正在运行")
+        toast(msg(R.string.task_active))
         TransferActivity.launch(this)
         return
     }
     val prev = workspace.pending
     if (workspace.broken || prev != null && prev.remote != remote) {
-        toast("请先处理已有断点")
+        toast(msg(R.string.resolve_checkpoint))
         go(workspace.current, Place.Transfers)
         return
     }
@@ -59,10 +59,10 @@ internal fun MainActivity.folderOptions(tab: Tab) = actions(title(tab.at)) {
     val p = remote?.let { book.profile(it.id) }
     if (at.canPaste()) workspace.clip?.let { clip ->
         if (!clip.from(at) || !clip.move) {
-            val label = if (clip.from(at)) "在这里创建副本" else "粘贴 " + clip.items.size + " 项"
+            val label = if (clip.from(at)) msg(R.string.duplicate_here) else msg(R.string.paste_count, clip.items.size)
             option(Glyph.PASTE, label, clip.verb + " · " + clip.source.label) { paste(tab) }
         }
-        option(Glyph.TABS, "选择目标位置") { chooseDestination(tab) }
+        option(Glyph.TABS, msg(R.string.choose_target)) { chooseDestination(tab) }
     }
     at.favorite()?.let { target ->
         favoriteAction(tab, listOf(target), current = true) { label, action ->
@@ -70,74 +70,70 @@ internal fun MainActivity.folderOptions(tab: Tab) = actions(title(tab.at)) {
         }
     }
     if (here != null) {
-        option(Glyph.PLUS, "新建文件夹") {
-            prompt("新建文件夹", "", "名称") { input ->
-                localWork("新建文件夹") { files.mkdir(here, input) }
+        option(Glyph.PLUS, msg(R.string.new_folder)) {
+            prompt(msg(R.string.new_folder), "", msg(R.string.name)) { input ->
+                localWork(msg(R.string.new_folder)) { files.mkdir(here, input) }
             }
         }
     }
     if (remote != null && remote.share.isNotEmpty() && p != null) {
-        option(Glyph.PLUS, "新建文件夹", p.name) {
-            prompt("在「" + p.name + "」新建文件夹", "", "名称") { input -> remoteMkdir(remote, input) }
+        option(Glyph.PLUS, msg(R.string.new_folder), p.name) {
+            prompt(msg(R.string.new_folder_at, p.name), "", msg(R.string.name)) { input -> remoteMkdir(remote, input) }
         }
     }
     if (p?.isSmb == true) {
-        if (remote.share.isEmpty()) option(Glyph.FOLDER, "按名称打开共享") { manualShare(tab, p) }
+        if (remote.share.isEmpty()) option(Glyph.FOLDER, msg(R.string.share_by_name)) { manualShare(tab, p) }
         else {
             val mounted = book.mounts().any { it.profile == p.id && it.share == remote.share && it.path == remote.path }
-            option(if (mounted) Glyph.EJECT else Glyph.MOUNT, if (mounted) "卸载当前位置" else "挂载到系统文件", "只读 SMB", ui.violet) {
+            option(if (mounted) Glyph.EJECT else Glyph.MOUNT, if (mounted) msg(R.string.unmount_here) else msg(R.string.mount_documents), msg(R.string.smb_read_only), ui.violet) {
                 mountFolder(tab, remote)
             }
         }
     }
     if (remote != null && p != null) {
-        option(Glyph.SERVER, "切换连接", p.name) { go(tab, Place.NetworkHome) }
+        option(Glyph.SERVER, msg(R.string.switch_connection), p.name) { go(tab, Place.NetworkHome) }
     }
     if (at.canSelect()) {
-        option(Glyph.MULTI, "选择多个项目") { tab.choosing = true; render() }
+        option(Glyph.MULTI, msg(R.string.select_multiple)) { tab.choosing = true; render() }
     }
-    option(Glyph.SORT, "排序方式", tab.order.title + if (tab.reverse) " · 反向" else "") {
-        actions("排序方式") {
+    option(Glyph.SORT, msg(R.string.sort_by), tab.order.title + if (tab.reverse) " · " + msg(R.string.reverse_sort) else "") {
+        actions(msg(R.string.sort_by)) {
             Order.entries.forEach { order ->
                 option(if (order == tab.order) Glyph.CHECK else Glyph.SORT, order.title,
-                    if (order == tab.order) "再点一次切换升降序" else "") {
-                    tab.reverse = order == tab.order && !tab.reverse
-                    tab.order = order
-                    tab.index = 0
-                    tab.focusIndex = 0
-                    tab.position = null
+                    if (order == tab.order) msg(R.string.sort_hint) else "") {
+                    tab.chooseSort(order)
                     render()
                 }
             }
         }
     }
-    option(Glyph.REFRESH, "刷新目录") { refresh(tab) }
-    option(Glyph.TABS, "在新标签打开当前位置") { go(workspace.newTab(), at) }
-    option(Glyph.SPLIT, if (workspace.pair == null) "开启双栏" else "收起双栏") { workspace.dual(); refreshAll() }
-    option(Glyph.HOME, "返回首页") { go(tab, Place.Home) }
+    option(Glyph.REFRESH, msg(R.string.refresh_folder)) { refresh(tab) }
+    option(Glyph.TABS, msg(R.string.location_new_tab)) { go(workspace.newTab(), at) }
+    option(Glyph.SPLIT, if (workspace.pair == null) msg(R.string.enable_dual) else msg(R.string.disable_dual)) { workspace.dual(); refreshAll() }
+    option(Glyph.HOME, msg(R.string.go_home)) { go(tab, Place.Home) }
 }
 
 internal fun MainActivity.renameEntry(at: Place, entry: Entry) {
     val file = entry.file
     if (file != null) {
-        prompt("重命名", file.name, "文件名") { name ->
-            localWork("重命名") {
+        prompt(msg(R.string.rename), file.name, msg(R.string.file_name)) { name ->
+            localWork(msg(R.string.rename)) {
                 val result = files.rename(entry.item.checkLocal(file), name)
                 favorites.rename(Favorite.Local(file), result.name)
             }
         }
     } else if (at is Place.Share && at.share.isNotEmpty()) {
-        prompt("重命名远端项目", entry.item.name, "名称") { input -> remoteRename(at, entry.item, input) }
+        prompt(msg(R.string.rename_remote), entry.item.name, msg(R.string.name)) { input -> remoteRename(at, entry.item, input) }
     }
 }
 
 internal fun MainActivity.restoreTrashed(trashed: Trashed) {
-    localWork("恢复") { files.restore(trashed) }
+    localWork(msg(R.string.restore)) { files.restore(trashed) }
 }
 
 internal fun MainActivity.eraseTrashed(trashed: Trashed) {
-    confirm("永久删除？", "将从本机移除「" + trashed.original.name + "」及其中内容。此操作无法撤销。", "永久删除") {
-        localWork("永久删除") { files.erase(trashed) }
+    confirm(msg(R.string.delete_permanently_question), msg(R.string.delete_permanently_body, trashed.original.name), msg(R.string.delete_forever)) {
+        localWork(msg(R.string.delete_forever)) { files.erase(trashed) }
     }
 }
 
@@ -153,27 +149,29 @@ private fun MainActivity.fileOptions(tab: Tab, entry: Entry) = actions(entry.ite
     val folder = entry.item.folder
     val trashed = entry.trash
     if (trashed != null) {
-        option(Glyph.REFRESH, "恢复到原目录", trashed.original.path) { restoreTrashed(trashed) }
-        option(Glyph.TRASH, "永久删除", "无法撤销", ui.error) { eraseTrashed(trashed) }
+        option(Glyph.REFRESH, msg(R.string.restore_original), trashed.original.path) { restoreTrashed(trashed) }
+        option(Glyph.TRASH, msg(R.string.delete_forever), msg(R.string.irreversible), ui.error) { eraseTrashed(trashed) }
         return@actions
     }
     if (folder) {
-        option(Glyph.FOLDER, "打开文件夹") { openFolder(tab, entry) }
-        option(Glyph.TABS, "在新标签中打开") { openFolder(tab, entry, true) }
+        option(Glyph.FOLDER, msg(R.string.open_folder)) { openFolder(tab, entry) }
+        option(Glyph.TABS, msg(R.string.open_new_tab)) { openFolder(tab, entry, true) }
     } else {
         option(Glyph.OPEN, openLabel(entry.item.name),
             when {
                 file != null -> ""
-                isPdf(entry.item.name) || isEpub(entry.item.name) || OfficePreview.supports(entry.item.name) ||
-                    ArchiveFormat.detect(entry.item.name) != null -> "临时读取完整文件 · " + formatSize(entry.item.size)
-                else -> "按需读取远程文件"
+                isPdf(entry.item.name) || ebookKind(entry.item.name) != null || OfficePreview.supports(entry.item.name) ||
+                    ArchiveFormat.detect(entry.item.name) != null -> msg(R.string.temporary_full_file, formatSize(entry.item.size))
+                else -> msg(R.string.read_on_demand)
             }) { launchFile(tab, entry) }
-        if (!canPreviewDocument(entry.item.name) && !isPicture(entry.item.name) &&
+        if (CodeSyntax.ambiguous(entry.item.name) || TextPreview.hasLayout(entry.item.name)) {
+            option(Glyph.FILE, msg(R.string.preview_code), CodeSyntax.language(entry.item.name).orEmpty()) { launchFile(tab, entry, asText = true) }
+        } else if (!canPreviewDocument(entry.item.name) && !isPicture(entry.item.name) &&
             ArchiveFormat.detect(entry.item.name) == null && mediaType(entry.item.name).substringBefore('/') !in setOf("video", "audio")) {
-            option(Glyph.FILE, "按文本预览", "只读前 256 KiB") { launchFile(tab, entry, asText = true) }
+            option(Glyph.FILE, msg(R.string.preview_as_text), msg(R.string.first_text_limit)) { launchFile(tab, entry, asText = true) }
         }
-        option(Glyph.APPS, "打开方式", "选择其他应用") { launchFile(tab, entry, choose = true) }
-        if (file != null) option(Glyph.SHARE, "分享…") { launchFile(tab, entry, true) }
+        option(Glyph.APPS, msg(R.string.open_with), msg(R.string.another_app)) { launchFile(tab, entry, choose = true) }
+        if (file != null) option(Glyph.SHARE, msg(R.string.share_file)) { launchFile(tab, entry, true) }
     }
     at.favorite(entry)?.let { target ->
         favoriteAction(tab, listOf(target)) { label, action ->
@@ -181,58 +179,58 @@ private fun MainActivity.fileOptions(tab: Tab, entry: Entry) = actions(entry.ite
         }
     }
     if (at == Place.Favorites) favoriteParent(entry)?.let { parent ->
-        option(Glyph.UP, "打开所在目录") { go(tab, parent) }
+        option(Glyph.UP, msg(R.string.open_containing)) { go(tab, parent) }
     }
     if (at.canSelect()) {
-        option(Glyph.COPY, "复制") { copySelection(tab, false, listOf(entry)) }
-        option(Glyph.MOVE, "剪切") { copySelection(tab, true, listOf(entry)) }
-        option(Glyph.MULTI, "多选") { tab.choosing = true; tab.selected.add(entry); render() }
-        option(Glyph.ARCHIVE, "压缩", "ZIP、7z 或 TAR") { pack(tab, listOf(entry)) }
+        option(Glyph.COPY, msg(R.string.copy)) { copySelection(tab, false, listOf(entry)) }
+        option(Glyph.MOVE, msg(R.string.cut)) { copySelection(tab, true, listOf(entry)) }
+        option(Glyph.MULTI, msg(R.string.multi_select)) { tab.choosing = true; tab.selected.add(entry); render() }
+        option(Glyph.ARCHIVE, msg(R.string.compress), msg(R.string.archive_formats)) { pack(tab, listOf(entry)) }
     }
     if (file != null) {
-        option(Glyph.EDIT, "重命名") { renameEntry(at, entry) }
-        option(Glyph.TRASH, "移入回收站", "", ui.error) { confirmTrash(listOf(entry)) }
+        option(Glyph.EDIT, msg(R.string.rename)) { renameEntry(at, entry) }
+        option(Glyph.TRASH, msg(R.string.move_to_trash), "", ui.error) { confirmTrash(listOf(entry)) }
     } else if (at is Place.Share) {
         val profile = book.profile(at.id) ?: return@actions
         if (at.share.isNotEmpty()) {
-            option(Glyph.EDIT, "重命名", profile.name) { renameEntry(at, entry) }
+            option(Glyph.EDIT, msg(R.string.rename), profile.name) { renameEntry(at, entry) }
             if (canDeleteRemote(at, listOf(entry))) {
-                option(Glyph.TRASH, "删除", "从服务器删除，无法从本机回收站恢复", ui.error) {
+                option(Glyph.TRASH, msg(R.string.delete), msg(R.string.remote_delete_hint), ui.error) {
                     confirmRemoteDelete(tab, at, listOf(entry))
                 }
             }
         }
         if (!folder) {
             val remote = Remote(profile.server, at.share, child(at.path, entry.item.name))
-            option(Glyph.DRIVE, "复制到本机下载目录", "直接保存到 Download") {
+            option(Glyph.DRIVE, msg(R.string.copy_to_downloads), msg(R.string.save_download)) {
                 copyToDownloads(profile, at, entry.item)
             }
-            option(Glyph.TUNE, "高级传输选项", if (profile.isSmb) "测速、并发与校验" else "指定 SHA-256 校验值") {
+            option(Glyph.TUNE, msg(R.string.advanced_transfer), if (profile.isSmb) msg(R.string.speed_concurrency_hash) else msg(R.string.specify_hash)) {
                 transferOptions(profile, remote, entry.item.size)
             }
         } else if (profile.isSmb) {
             val target = if (at.share.isEmpty()) Place.Share(at.id, entry.item.name, "")
                 else at.copy(path = child(at.path, entry.item.name))
-            option(Glyph.MOUNT, "挂载此文件夹", "在系统文件选择器中提供只读访问", ui.violet) { mountFolder(tab, target) }
+            option(Glyph.MOUNT, msg(R.string.mount_folder), msg(R.string.mount_hint), ui.violet) { mountFolder(tab, target) }
         }
     }
-    option(Glyph.INFO, "属性") {
+    option(Glyph.INFO, msg(R.string.properties)) {
         val path = file?.path ?: (at as? Place.Share)?.let { it.share + " / " + child(it.path, entry.item.name).replace("\\"," / ") }.orEmpty()
-        val detail = listOf(path, if (folder) "文件夹" else formatSize(entry.item.size),
-            if (entry.item.modified > 0) java.text.DateFormat.getDateTimeInstance().format(java.util.Date(entry.item.modified)) else "",
+        val detail = listOf(path, if (folder) msg(R.string.folder) else formatSize(entry.item.size),
+            if (entry.item.modified > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.DEFAULT, java.text.DateFormat.DEFAULT, AppText.locale).format(java.util.Date(entry.item.modified)) else "",
             if (at is Place.Share) book.profile(at.id)?.protocol?.title.orEmpty() else "").filter { it.isNotBlank() }.joinToString("\n\n")
-        AlertDialog.Builder(this@fileOptions).setTitle(entry.item.name).setMessage(detail).setPositiveButton("关闭", null).show()
+        AlertDialog.Builder(this@fileOptions).setTitle(entry.item.name).setMessage(detail).setPositiveButton(msg(R.string.close), null).show()
     }
 }
 
 internal fun MainActivity.trashSelected(tab: Tab) = confirmTrash(tab.selected.filter { it.file != null })
 
 internal fun MainActivity.confirmTrash(targets: List<Entry>) {
-    if (targets.isEmpty()) { toast("请先选择文件"); return }
-    val message = if (targets.size == 1) "可从本机回收站恢复「" + targets.first().item.name + "」。"
-        else "将移动 " + targets.size + " 个项目及其内容，稍后可恢复。"
-    confirm("移入回收站？", message, "移入") {
-        localWork("移入回收站") { progress ->
+    if (targets.isEmpty()) { toast(msg(R.string.select_file)); return }
+    val message = if (targets.size == 1) msg(R.string.trash_one, targets.first().item.name)
+        else msg(R.string.trash_multiple, targets.size)
+    confirm(msg(R.string.trash_question), message, msg(R.string.send_to_trash)) {
+        localWork(msg(R.string.move_to_trash)) { progress ->
             for (entry in targets) {
                 val file = entry.item.checkLocal(requireNotNull(entry.file))
                 progress(file.name, 0)
@@ -242,7 +240,7 @@ internal fun MainActivity.confirmTrash(targets: List<Entry>) {
     }
 }
 
-internal fun MainActivity.chooseDestination(tab: Tab) = actions("选择目标位置") {
+internal fun MainActivity.chooseDestination(tab: Tab) = actions(msg(R.string.choose_target)) {
     val clip = workspace.clip ?: return@actions
     fun open(at: Place) {
         val existing = workspace.tabs.firstOrNull { it.at == at }
@@ -255,14 +253,14 @@ internal fun MainActivity.chooseDestination(tab: Tab) = actions("选择目标位
         }
     }
     for (other in workspace.tabs.filter { it != tab && it.at.canPaste() && !clip.from(it.at) }) {
-        option(Glyph.TABS, title(other.at), "已打开的标签") { workspace.select(other); refresh(other) }
+        option(Glyph.TABS, title(other.at), msg(R.string.open_tabs)) { workspace.select(other); refresh(other) }
     }
-    option(Glyph.DRIVE, "本机文件") { open(Place.Device(primaryRoot)) }
-    option(Glyph.DOWNLOAD, "下载目录") { open(Place.Device(File(primaryRoot, android.os.Environment.DIRECTORY_DOWNLOADS))) }
+    option(Glyph.DRIVE, msg(R.string.local_files)) { open(Place.Device(primaryRoot)) }
+    option(Glyph.DOWNLOAD, msg(R.string.downloads_folder)) { open(Place.Device(File(primaryRoot, android.os.Environment.DIRECTORY_DOWNLOADS))) }
     for (profile in book.profiles()) {
         option(Glyph.SERVER, profile.name, profile.protocol.title + " · " + profile.server) {
             open(Place.Share(profile.id, profile.firstShare, profile.firstFolder))
         }
     }
-    option(Glyph.PLUS, "其他连接") { open(Place.NetworkHome) }
+    option(Glyph.PLUS, msg(R.string.other_connections)) { open(Place.NetworkHome) }
 }

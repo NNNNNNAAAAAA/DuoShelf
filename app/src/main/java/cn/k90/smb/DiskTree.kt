@@ -17,7 +17,7 @@ internal class DiskTree(private val fs: LocalFiles) : TransferTree {
 
     override fun children(folder: String): List<Item> {
         val dir = file(folder, true)
-        val entries = dir.listFiles() ?: throw LocalFailure("无法读取本机目录，请检查权限")
+        val entries = dir.listFiles() ?: throw LocalFailure(msg(R.string.cannot_read_local_folder))
         return entries.map { f ->
             Item(f.name, f.isDirectory, if (f.isDirectory) 0 else f.length(), f.lastModified(),
                 Files.isSymbolicLink(f.toPath()) || !f.isFile && !f.isDirectory)
@@ -26,13 +26,13 @@ internal class DiskTree(private val fs: LocalFiles) : TransferTree {
 
     override fun reader(path: String): Reader {
         val src = file(path)
-        if (!Files.isRegularFile(src.toPath(), LinkOption.NOFOLLOW_LINKS)) throw LocalFailure("仅支持普通文件")
+        if (!Files.isRegularFile(src.toPath(), LinkOption.NOFOLLOW_LINKS)) throw LocalFailure(msg(R.string.regular_files_only))
         return object : Reader {
             private val input = RandomAccessFile(src, "r")
             override val maxRead = 512 * KIB
             override fun stamp(): Stamp {
                 val a = Files.readAttributes(file(path).toPath(), BasicFileAttributes::class.java, LinkOption.NOFOLLOW_LINKS)
-                if (!a.isRegularFile || input.length() != a.size()) throw LocalFailure("本机源文件已变化")
+                if (!a.isRegularFile || input.length() != a.size()) throw LocalFailure(msg(R.string.local_source_changed))
                 return Stamp(a.size(), a.lastModifiedTime().toMillis(), 0, a.creationTime().toMillis(), 0,
                     a.fileKey()?.toString().orEmpty())
             }
@@ -45,13 +45,13 @@ internal class DiskTree(private val fs: LocalFiles) : TransferTree {
     }
 
     override fun mkdir(path: String) {
-        if (!file(path).mkdir()) throw LocalFailure("无法创建文件夹，请检查权限和同名项目")
+        if (!file(path).mkdir()) throw LocalFailure(msg(R.string.create_folder_failed))
     }
 
     override fun write(path: String, length: Long, created: () -> Unit, content: (OutputStream) -> Unit) {
         val dest = file(path)
         val space = dest.parentFile!!.usableSpace
-        if (space > 0 && space < length) throw LocalFailure("目标空间不足")
+        if (space > 0 && space < length) throw LocalFailure(msg(R.string.destination_full))
         Files.newOutputStream(dest.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use {
             created()
             content(it)
@@ -61,7 +61,7 @@ internal class DiskTree(private val fs: LocalFiles) : TransferTree {
 
     override fun rename(path: String, to: String, directory: Boolean) {
         val dst = file(to).toPath()
-        if (Files.exists(dst, LinkOption.NOFOLLOW_LINKS)) throw LocalFailure("目标已存在，未覆盖")
+        if (Files.exists(dst, LinkOption.NOFOLLOW_LINKS)) throw LocalFailure(msg(R.string.no_overwrite))
         Files.move(file(path).toPath(), dst)
     }
 
@@ -74,7 +74,7 @@ internal class DiskTree(private val fs: LocalFiles) : TransferTree {
             fs.trash(src)
         } else {
             // Files.delete fails for a non-empty directory, even if another writer races this step.
-            if (directory != src.isDirectory) throw LocalFailure("文件类型已变化")
+            if (directory != src.isDirectory) throw LocalFailure(msg(R.string.type_changed))
             Files.delete(src.toPath())
         }
     }

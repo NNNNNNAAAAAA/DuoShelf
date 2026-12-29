@@ -22,6 +22,12 @@ Windows 推荐 PowerShell 7。脚本将本机 Gradle 缓存和 Android 用户目
 
 自动更新调度只对非调试包启用。调试包和 QA 包与正式版分开安装，使用各自的存储、偏好和签名身份。
 
+## 界面语言
+
+- 英文资源位于 `app/src/main/res/values/strings.xml`，中文、德语、西班牙语、俄语和乌克兰语使用对应的 `values-zh`、`values-de`、`values-es`、`values-ru` 和 `values-uk` 目录。语言选择器和系统设置的语言列表分别在 `Languages.kt` 和 `res/xml/locales_config.xml` 中维护。新增文案应同时补全六种语言，并保持格式参数的序号和类型一致。
+- 文件、协议和业务状态使用原始数据或固定标识。显示时用 Android 字符串资源插入参数。后台任务和枚举通过 `AppText` 按当前语言取值，不持有 Activity。添加主机测试时可继承 `LocalizedTest`，随测试加载与 APK 同源的资源。
+- `LanguageTest` 检查资源键、格式参数、语言列表和反复切换。专用的 Android 10 及以上模拟器可用 PowerShell 命令 `.\qa\device-checks.ps1 -Install -Mode languages` 运行真实选择器测试。测试使用 QA 包内的临时目录，结束时恢复原来的应用语言。语言测试逐次验证首页、设置、协议、历史记录、传输状态、标签和 272 / 328 / 620 dp 三档按钮布局。API 33 及以上用系统的 LocaleManager 区分设备语言和应用语言。
+
 ## 回环集成测试
 
 测试不会读写真实共享。下面的步骤在 Windows 上执行，使用 .NET Framework 4 编译器、Python 和 PowerShell 7。脚本下载指定提交的 [SMBLibrary 源码](https://github.com/TalAloni/SMBLibrary/tree/3c84fd86c0bad908265e84767a8b4921f188663d)，核对压缩包 SHA-256 后，用 PowerShell 内置 Roslyn 为 .NET Framework 编译库。仅在回环测试构建中，让异步通知的最终回复沿用原请求编号，并在关闭套接字时保留 Shutdown 和 Close，省去并发断开时可能出错的重复 Disconnect。SMB 的只读 sample 提供合成字节，scratch 共享仅在内存中接收文件。Python 回环服务器仅使用项目 .local 下独立的临时目录，用户凭据、主机密钥和测试证书均为临时生成。测试证书只用于隔离测试进程，不导入系统。
@@ -56,13 +62,14 @@ $env:DUOSHELF_ADB = Join-Path $env:ANDROID_HOME 'platform-tools\adb.exe'
 .\qa\device-checks.ps1 -Mode recover
 ```
 
+- 文件操作、收藏和阅读器回归按当前应用语言查找控件。文件名、内容和服务器样本仍保留原始中文，可在不同语言界面下检查数据是否一致。语言测试本身可从任意一种支持的语言启动。
 - 默认测试通过临时定向的 ADB reverse 连接仅监听回环的服务端，验证 SMB 共享枚举、中文目录、4 GiB 偏移、Android Keystore、只读文档提供程序、MediaStore 发布、同名保护、暂停续传和取消。
 - 对于已核对的 Android 模拟器，`ui`、`tv`、`paste`、`content`、`reader`、`playback`、`large`、`destination` 和网络协议测试默认通过模拟器的 `10.0.2.2` 访问宿主机回环服务，避免大流量与 ADB 控制共用隧道。网络协议测试也支持 `-UseAdbReverse`。各协议分别使用独立的临时目录。
 - `playback` 用两个名字访问同一份超过 4 GiB 的合成数据，分别走 SMB 普通文件和媒体读取路径。在同一偏移连续读 12 MiB，核对固定的 SHA-256，测试重开、尾部、4 GiB 边界、授权撤销、空闲 30 秒后读取和服务端返回 `STATUS_FILE_CLOSED` 后恢复。在模拟器上还会暂时阻塞一次读请求，保持同一授权的第一个描述符打开，再用第二个描述符打开文件并反复查询大小。第二次打开和查询必须在恢复第一次读取前完成，之后两个描述符均要读出正确内容。用于偏移测试的虚拟 MKV 只是确定性字节序列。测试计时仅覆盖 Android 文件接口读取，不代表视频解码或真实 NAS 吞吐。
 - 在独立模拟器上可另用 `-Mode vlc` 或 `-Mode next`。先安装相应的官方播放器，电脑需有带 libx264 的 FFmpeg。脚本生成 122 秒的 H.264 / AAC 测试图，测试服务从标准输入接收内容。用参数 `-GeneratedClipSha256` 传入首次运行输出的摘要，可复用同一段合成视频。请观察实际播放、暂停超过 30 秒再继续、拖到后半段，核对进度是否前进。约 210 秒后自动结束测试授权。脚本成功只代表完成了授权和交接，不能据此判定播放器通过。不要在个人设备上运行这些模式。
 - 用 `-Mode chooser` 走实际的「打开方式」菜单。在 Android TV 上分别选用 VLC 与 Next Player，检查是否只有一个活动的播放页、能读到片尾、返回后仍在双栖文件中。电视端的视频查看请求加上 `FLAG_ACTIVITY_NEW_TASK`，让播放器服务再次请求播放页时能复用任务。分享、音乐、文档和手机端均不加这个标志。
 - `destination` 与 `large` 运行真实传输服务，将合成内容写入 QA 自己的测试目录并核对独立摘要。大样本为 402,653,221 字节。ADB 隧道吞吐不能用于评价 NAS 速度。
-- `reader` 在 QA 私有目录和回环 SMB 共享中动态生成三页 PDF 和带插图的 EPUB。通过列表实际打开预览，检查隔离服务返回的页面像素、横竖页、缩放、跳页、损坏文件提示、章节顺序、筛选、字号、查找、插图、连续翻页、窗口重建后的页码和章节、源文件变化和退出后的远程缓存清理。电视模式还会测试方向键和焦点。
+- `reader` 在 QA 私有目录和回环 SMB 共享中动态生成三页 PDF、带插图的 EPUB、MOBI 和 AZW3、带保护标志的 MOBI、Kotlin 源码和三种 Office 97–2003 文件。通过列表实际打开预览，检查隔离服务返回的页面像素、横竖页、缩放、跳页、损坏文件提示、章节顺序、筛选、字号、查找、插图、连续翻页、窗口重建后的页码和章节、源文件变化和退出后的远程缓存清理。另检查受保护电子书不显示正文、代码逐字未改、前景语法色与背景查找色可叠加、高亮开关保留查找位置。旧 Office 测试与单元测试共用 `src/sharedTest` 的合成样本，检查文档正文、日期和公式缓存、可见工作表、按保存记录解析的幻灯片，以及加密 DOC 拒读。电视模式还会测试方向键和焦点。
 - `content` 使用 QA 私有目录和回环内存共享。测试两个目录和一个文件混选、核对清单、浏览输出位置、ZIP 密码压缩、清单、解压和历史，7z、TAR.GZ、TAR 读写，加密 RAR4 / RAR5 解压，SMB 图片缩略图、文本、Office 轻量预览及压缩包操作。在 Android TV 上还会检查多选后的右侧压缩入口和长文档的方向键翻页。两个带密码的 RAR 样本来自 Arcana 的公开回归集，测试口令只用于这些合成样本。
 - `paste` 在专用测试设备前台打开 QA 应用，验证本机到 SMB 多选复制、剪切回本机、单文件并发粘贴及传输记录。目录限于 QA 私有目录和回环内存共享。
 - `paste` 也使用同一个内存共享验证远端删除。以 `-Mode paste -Dialect 2` 和 `-Mode paste -Dialect 3` 分别运行，覆盖同名替换、取消、隐藏项、并发新增、收藏和剪贴板清理，以及遥控器右键再上键定位「删除」。确认按钮和取消按钮由真实系统对话框提供。
@@ -89,7 +96,10 @@ ffmpeg -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=2.5" -af "volu
 - PDF 使用系统 [PdfRenderer](https://developer.android.com/reference/android/graphics/pdf/PdfRenderer)，服务声明为非导出、隔离进程。主进程先按只读方式打开文件，传递文件描述符。每个阅读窗口同时只有一个绘制请求，快速操作时只保留最后一个待绘制区域。按设备内存决定每次绘制的像素上限，最多 3,145,728 像素，单边不超过 4096 像素。Android 15 起可通过 [LoadParams](https://developer.android.com/reference/android/graphics/pdf/LoadParams.Builder) 传递打开密码。
 - EPUB 只解析书中资源。按 [spine](https://www.w3.org/TR/epub-33/#sec-spine-elem) 的顺序阅读，导航文档或 NCX 提供章节名。一个阅读顺序条目视作一章，不把同一文件里的多个锚点拆成不同章节。最多 4096 个条目。单个 XML 或 XHTML 部件上限为 2 MiB，单章最多预览约 26 万个字符，长章分段显示。
 - 仅解码当前页的插图，每页最多 4 张，每张的原始图片文件最多 4 MiB，合计最多 12 MiB。按屏幕尺寸采样，解码后的总像素量也受设备内存限制。无法显示的图片保留替代文字。使用原生文字控件，不加载网页、不执行脚本。
-- 远程 PDF、EPUB 由应用私有缓存提供随机访问。临时文件和连接信息不写进启动 Intent，关闭阅读窗口时释放资源。Android 重建窗口时在同一进程内保留当前页或章节。应用进程终止后需要从目录重新打开。
+- MOBI 使用 [Palm 数据库记录和 PalmDOC 头](https://wiki.mobileread.com/wiki/MOBI)。支持无压缩、PalmDOC、HUFF/CDIC，包含 KF8 的混合文件优先使用新格式。按 [KF8 索引](https://fileformats.org/document/ebook/azw3/indexes/) 的字节位置插入分片，再按书内目录和正文标记分章。先拼接字节，之后用 UTF-8 或 Windows-1252 解码。仅处理正文主流。辅助流只提取部分 SVG 中的本书位图引用，不渲染 SVG。加密标记直接拒绝。单册解压总量上限 16 MiB，章节上限 4096，索引读取预算 8 MiB。
+- 代码的语法颜色使用 Android 原生文本样式。按扩展名选择规则，在后台对已解码前缀扫描一次，普通代码上限 256 KiB，HTML 上限 2 MiB，按 UTF-16 下标把多行标记分配到各页。每页最多应用 1200 段颜色，超出时保留原文。查找只设置背景色。
+- Office 97–2003 仅解析 [CFB](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cfb/) 根存储里的指定流，容器不超过 256 MiB。[DOC](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-doc/) 按当前片段表取正文，主流和表流分别上限 16 和 8 MiB。[XLS](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-xls/) 取最多 16 MiB 的 BIFF8 工作簿流，读取可见工作表及公式缓存。[PPT](https://learn.microsoft.com/en-us/openspecs/office_file_formats/ms-ppt/) 取最多 24 MiB 的演示文稿流，按最新保存记录和幻灯片顺序取文字。均设有 128 Ki 字符预算，不调用外部转换服务。
+- 远程 PDF、EPUB、AZW3 和 MOBI 由应用私有缓存提供随机访问。临时文件和连接信息不写进启动 Intent，关闭阅读窗口时释放资源。Android 重建窗口时在同一进程内保留当前页或章节。应用进程终止后需要从目录重新打开。
 
 ## 复测单文件速度
 
@@ -105,6 +115,21 @@ ffmpeg -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=2.5" -af "volu
 4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。Windows ADB 的标准输入可能改变 CRLF 字节，当前测试脚本以 Base64 流式传入测试包私有目录，在设备上还原并再次核对 SHA-256。
 5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-x.y.z.apk`、对应的 `.apk.sha256` 与 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
 6. 发行后运行 `.\qa\device-checks.ps1 -Mode release -ExpectedSigner 预期证书的64位十六进制摘要`，由 Android 端读取公开发行页并回下载验证。该验证不会发起系统安装。
+
+## 1.1.9 验证范围
+
+- Windows 构建正式包、调试包及两份 QA 包。26 组共 173 项主机测试通过，未跳过。Android Lint 有 0 个错误、23 个警告。6 种语言各 986 条文案。签名包较 1.1.8 增加 60 KiB。没有新增正式版运行时依赖、原生库或权限。
+- 主机调用正式预览入口验证 38 份合成及公开样本，35 份返回预览页面。Word 6、Word 95 和一本超过 4096 章的词典提示使用其他应用。样本来源包含 Apache POI、Project Gutenberg 和 libmobi。原件逐个核对 SHA-256。预览测试不保证样式、插图或所有字段与原软件一致。
+- 手机（API 37）与 Android TV（API 36）模拟器分别运行 `reader`，本机和回环 SMB 上的 PDF、EPUB、AZW3、MOBI、DOC、XLS、PPT、Kotlin 预览通过。检查了受保护文档、源文件变化、窗口重建、查找、颜色切换、实际页面像素、缓存释放和按键焦点。手机模拟器第一次启动时系统界面的无响应弹窗占用了窗口焦点，等待恢复后重新运行整套测试通过。
+- 两台模拟器均从 1.1.8 覆盖安装签名版 1.1.9。校验升级前后应用身份、首次安装时间、数据目录和新包摘要。`artifact` 模式拒绝同版本、降级、错误签名或包名。另用签名版打开 11 份手机测试文件，检查中文表格第二张工作表、幻灯片顺序、中文诗集、混合版 KF8、旧 Word 提示和 TypeScript 的长按入口。电视用遥控器在宽表格上滚到 T 列，再到工具栏和返回正文。未访问真实共享或使用真机。
+
+## 1.1.8 验证范围
+
+- 在 Windows 上构建正式包、调试包和两份 QA 包。20 组共 146 项主机测试通过，未跳过。Android Lint 有 0 个错误、23 个警告。对六套资源逐项核对键名和格式参数，检查混合中文、西里尔字母、百分号和格式占位符的文件名，验证多选复制、移动与压缩使用项目数量。英文为默认资源，其他语言由 Android 按语言标识加载。正式包内每种语言 980 条文案，较 1.1.7 增加约 416 KiB。没有新增运行时依赖或 Android 权限。
+- 手机（API 30、37）和 Android TV（API 36）模拟器通过实际的设置弹窗依次选择简体中文、英语、德语、西班牙语、俄语、乌克兰语和跟随系统。核对选中项、首页、两个标签页、原目录、搜索词、历史记录、传输状态和协议说明。每种语言检查宽度 272、328 和 620 dp 的操作按钮。电视用方向键和确认键选择。Android 13 及以上另检查系统读取到的应用语言列表。旧系统在选择西班牙语后关闭进程再冷启动，设置仍为西班牙语。
+- 中文和德语界面均使用中文文件名、压缩包密码和临时回环共享测试文件操作。若后台工具栏与前台确认按钮使用同一个词，测试只点击有焦点的窗口。检查文件内容、目标路径和删除后的实际状态。
+- 验证签名和本地更新清单，匹配的旧版能升级，同版本、低版本、包名或签名不匹配均会被拒绝。模拟器的覆盖安装前后核对应用 ID、首次安装时间、数据目录和安装包摘要。在 API 30 上先用 1.1.7 开启显示隐藏文件，直接升级到 1.1.8，再切换语言，显示隐藏文件的偏好仍然有效。
+- 所有设备操作仅限专用模拟器与合成数据，未接触真实共享。测试不代表厂商系统、多窗口或各语言排版在所有机型上均一致。
 
 ## 1.1.7 验证范围
 
@@ -194,3 +219,17 @@ ffmpeg -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=2.5" -af "volu
 - 保留早期开发版安装时，先用仅供原设备使用的本机签名轮换包，再安装从 GitHub 下载的公开版。模拟器的应用 ID、首次安装时间和数据目录 inode 保持一致。新用户只需公开版。
 - 正式 APK 的本地清单与 GitHub 回下载验证均通过。模拟旧版签名匹配时验证放行，同版本、低版本、包名和证书不符时验证拒绝。系统安装确认仍由用户完成。
 - 电视界面回归测试覆盖方向键焦点、双栏文件操作、SMB 主机共享枚举、从子目录返回共享、重新进入子目录，以及单文件下载设置。SMB 3.0、SFTP、FTP、FTPS 和两种 WebDAV 在 Android TV 36 中均通过回环读取测试。
+
+## 系统打开和接收文件
+
+[跨应用收件测试](../qa/incoming/README.md)使用独立签名的合成文件提供方，验证系统解析、临时授权、预览及单选与多选保存。发送方与应用的 UID 必须不同。模板只用于隔离的测试设备，不会随双栖文件发布。接收页可在正常的应用和 QA 包里验证，QA 包的桌面入口不导出。
+
+用独立测试目录核对文件数量、重名保护和 SHA-256。预览后返回、拒绝授权、无效文件名、声明长度不符、取消和中途更换内容的用例都应保持原目录不变。将两个本机目录、同名的不同网络目录与最近文件设为不同顺序，强制结束后重开，核对菜单和实际排列。已有 paste 模式还会向本机合成服务器的内存共享保存两份同名文件，独立回读对照摘要。
+
+## 目录排序、Markdown 和 HTML 预览
+
+- 只有用户选排序菜单时才写入偏好。不同连接、共享和路径分别保存排序。工作区快照 v3 仍保存当前窗口的可见顺序，兼容读取 v1 和 v2。旧版普通目录全局设置不套用到新目录，「最近文件」沿用原来的专用设置。
+- Markdown 复用 256 KiB 文本前缀，在后台使用 [commonmark-java](https://github.com/commonmark/commonmark-java/tree/commonmark-parent-0.33.0) 和表格、删除线、任务列表扩展。将原始 HTML 转为可阅读的文本，用行内标记显示链接文字和图片说明，勾选框用字符表示。已知语言且不超过 32 Ki 个 UTF-16 代码单元的围栏代码块复用源码着色器。块和行内嵌套上限各为 32，表格扩展限制 12000 个单元格。换行超过 24000、语法树超过 32000 个节点或无法渲染时保留可分页、查找、切换编码的原文。
+- HTML 的两个视图共用同一份字节前缀。源码按普通文本分页，内嵌的 style 和 script 区域分别复用 CSS 和 JavaScript 的着色规则。长单行文件分页时只在当前页后半段寻找换行。网页使用 [Android 本地内容加载接口](https://developer.android.com/develop/ui/views/layout/webapps/load-local-content) 在内存中渲染。固定使用保留域名作为虚拟基址，不把路径或 URI 拼入页面。仅打开源码时不创建 WebView。
+- 参照 [Android 文件访问说明](https://developer.android.com/privacy-and-security/risks/webview-unsafe-file-inclusion)、[WebSettings](https://developer.android.com/reference/android/webkit/WebSettings) 和 [WebViewClient](https://developer.android.com/reference/android/webkit/WebViewClient) 关闭脚本、文件和内容访问、网络加载。渲染副本在用户内容之前带有限制性内容安全策略。禁止导航和非内嵌资源请求，默认隐藏被拦截的内嵌页面，并按实际滚动范围启用翻页按钮。切换视图复用当前页面，重建窗口时只保留阅读状态和内容，销毁旧 WebView。
+- reader 模式用测试包私有目录和回环 SMB 检查独立排序、网页标题、内嵌图片样本、缩放、滚动、切换视图、源码着色及搜索。Markdown 另测离线排版、代码入口、原文不变及缩放保持。用 [跨应用样本](../qa/incoming/README.md) 核对单次读取和只提供 MIME 的 XHTML。

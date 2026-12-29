@@ -12,11 +12,11 @@ internal fun MainActivity.canDeleteRemote(at: Place.Share, entries: List<Entry>)
 }
 
 internal fun MainActivity.confirmRemoteDelete(tab: Tab, at: Place.Share, entries: List<Entry>) {
-    if (entries.isEmpty()) return toast("请先选择要删除的项目")
-    val profile = book.profile(at.id) ?: return toast("连接已移除")
+    if (entries.isEmpty()) return toast(msg(R.string.select_to_delete))
+    val profile = book.profile(at.id) ?: return toast(msg(R.string.connection_removed))
     if (!canDeleteRemote(at, entries)) {
         return toast(if (profile.protocol in listOf(Protocol.DAV, Protocol.DAVS))
-            "请进入 WebDAV 文件夹，选择文件删除" else "不能删除此项目")
+            msg(R.string.dav_delete_folder) else msg(R.string.cannot_delete))
     }
     DeleteAction(this, tab, at, profile, entries.toList()).start()
 }
@@ -48,18 +48,18 @@ private class DeleteAction(
         if (connections != Connections.revision) changedSelection()
         val job = TransferService.current ?: return
         if (job !== lastChecked && job.running) {
-            if (targets.inUse(job.request)) throw RemoteProblem("所选项目正在传输，请稍后再删除")
+            if (targets.inUse(job.request)) throw RemoteProblem(msg(R.string.delete_busy))
             lastChecked = job
         }
     }
 
     fun start(plan: RemoteDelete? = null): Unit = with(screen) {
-        if (!current()) return@with toast("目录或选择已变化，请重新选择")
-        if (state.localProgress != null) return@with toast("请先等待当前操作完成")
+        if (!current()) return@with toast(msg(R.string.selection_changed))
+        if (state.localProgress != null) return@with toast(msg(R.string.wait_for_task))
         if (state.pending?.let { targets.contains(it.remote) } == true)
-            return@with toast("所选项目还有传输断点，请先完成或取消传输")
+            return@with toast(msg(R.string.delete_pending))
         state.stopped = false
-        state.localProgress = if (plan == null) "正在统计远程项目…" else "正在复核远程项目…"
+        state.localProgress = if (plan == null) msg(R.string.counting_remote) else msg(R.string.rechecking_remote)
         render()
         Screen.background.execute {
             val result = runCatching {
@@ -69,7 +69,7 @@ private class DeleteAction(
                         if (plan == null) RemoteDelete.inspect(tree, directoryPath, entries.map { it.item }, ::check)
                         else {
                             plan.execute(tree, ::check, deleting = {
-                                state.localProgress = "正在删除 " + (removed.size + 1) + " / " + plan.total +
+                                state.localProgress = msg(R.string.delete_progress, removed.size + 1, plan.total) +
                                     "  ·  " + it.item.name
                             }, removed = { removed.add(it.path) })
                             plan
@@ -87,7 +87,7 @@ private class DeleteAction(
         if (plan == null && (result.isSuccess || state.stopped)) {
             render()
             if (visible && !state.stopped) {
-                if (current()) ask(result.getOrThrow()) else toast("目录或选择已变化，请重新选择")
+                if (current()) ask(result.getOrThrow()) else toast(msg(R.string.selection_changed))
             }
             return@with
         }
@@ -109,35 +109,35 @@ private class DeleteAction(
         FileClipboard.filesChanged()
         state.redraw?.invoke()
         val failure = result.exceptionOrNull()
-        if (failure == null) return@with toast("已从服务器删除 " + removed.size + " 项")
-        val title = if (failure is Stopped) "删除已停止" else if (removed.isEmpty()) "未能完成删除" else "部分项目已删除"
+        if (failure == null) return@with toast(msg(R.string.remote_deleted, removed.size))
+        val title = if (failure is Stopped) msg(R.string.delete_stopped) else if (removed.isEmpty()) msg(R.string.delete_failed) else msg(R.string.delete_partial)
         val detail = buildString {
-            if (plan != null) append("已确认删除 ").append(removed.size).append(" / ").append(plan.total).append(" 项。\n")
+            if (plan != null) append(msg(R.string.delete_confirmed, removed.size, plan.total) + "\n")
             if (failure !is Stopped) append(failure.explain()).append('\n')
-            if (plan != null) append("已删除的内容无法撤销，请刷新核对服务器上的剩余项目。")
+            if (plan != null) append(msg(R.string.delete_check_server))
         }.trim()
-        if (visible) AlertDialog.Builder(screen).setTitle(title).setMessage(detail).setPositiveButton("知道了", null).show()
-        else toast(title + "，已确认删除 " + removed.size + " 项")
+        if (visible) AlertDialog.Builder(screen).setTitle(title).setMessage(detail).setPositiveButton(msg(R.string.got_it), null).show()
+        else toast(title + " · " + msg(R.string.delete_confirmed_count, removed.size))
     }
 
     private fun ask(plan: RemoteDelete) = with(screen) {
         val message = buildString {
-            append("将从服务器删除，无法从本机回收站恢复。\n\n")
+            append(msg(R.string.delete_server_warning) + "\n\n")
             append(profile.name).append(" · ").append(profile.protocol.title).append('\n')
             append(profile.server).append('/')
             if (profile.isSmb) append(at.share).append('/')
             if (directoryPath.isNotEmpty()) append(directoryPath.drop(1)).append('/')
             append("\n\n")
-            for (root in plan.roots.take(5)) append("「").append(root.name).append("」").append(if (root.folder) "  文件夹\n" else "\n")
-            if (plan.roots.size > 5) append("另有 ").append(plan.roots.size - 5).append(" 个所选项目\n")
-            append("\n共 ").append(plan.total - plan.folders).append(" 个文件")
-            if (plan.folders > 0) append("、").append(plan.folders).append(" 个文件夹（含子目录）")
+            for (root in plan.roots.take(5)) append(root.name).append(if (root.folder) "  " + msg(R.string.folder) + "\n" else "\n")
+            if (plan.roots.size > 5) append(msg(R.string.more_selected, plan.roots.size - 5) + "\n")
+            append("\n").append(msg(R.string.file_count, plan.total - plan.folders))
+            if (plan.folders > 0) append(" · ").append(msg(R.string.folder_count_recursive, plan.folders))
             append(" · ").append(formatSize(plan.bytes))
-            if (plan.hidden > 0) append("\n其中包含 ").append(plan.hidden).append(" 个隐藏项目")
+            if (plan.hidden > 0) append("\n").append(msg(R.string.hidden_count, plan.hidden))
         }
-        val dialog = AlertDialog.Builder(screen).setTitle("删除远程项目？").setMessage(message)
-            .setNegativeButton("取消", null)
-            .setPositiveButton("确认删除") { _, _ -> start(plan) }.show()
+        val dialog = AlertDialog.Builder(screen).setTitle(msg(R.string.remote_delete_question)).setMessage(message)
+            .setNegativeButton(msg(R.string.cancel), null)
+            .setPositiveButton(msg(R.string.confirm_delete)) { _, _ -> start(plan) }.show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(ui.error)
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).apply {
             isFocusableInTouchMode = true

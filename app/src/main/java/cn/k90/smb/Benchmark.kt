@@ -50,7 +50,7 @@ class Benchmark(
         onBytes: (Int) -> Unit = {},
         onResult: (Trial) -> Unit = {}
     ): List<Trial> {
-        require(stamp.size > 0 && limit > 0) { "空文件无法测速" }
+        require(stamp.size > 0 && limit > 0) { msg(R.string.empty_speed_test) }
         if (sources.any { it.stamp() != stamp }) throw SourceChanged()
         val size = min(limit, stamp.size)
         val start = ((stamp.size - size) / 2 / KIB) * KIB

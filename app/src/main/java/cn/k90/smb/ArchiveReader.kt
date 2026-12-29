@@ -44,7 +44,7 @@ internal class ArchiveReader(
         }
         fun start(total: Long) {
             meter?.begin(Progress(Phase.COPYING, total, plan = Plan(1),
-                info = format.label + if (total > 0) " · 正在写入本机" else " · 按顺序解压，大小随进度更新"))
+                info = format.label + if (total > 0) " · " + msg(R.string.writing_locally) else " · " + msg(R.string.extract_sequential)))
         }
         when (format) {
             ArchiveFormat.RAR -> {
@@ -54,10 +54,10 @@ internal class ArchiveReader(
                         RarArchive.open(input, if (password.isEmpty()) null else String(password))
                     } catch (e: IOException) {
                         if (e.message?.contains("multi-volume", true) == true)
-                            throw LocalFailure("暂不支持分卷 RAR，请用其他应用打开首卷", e)
+                            throw LocalFailure(msg(R.string.rar_multiple), e)
                         throw e
                     }
-                    require(!archive.areHeadersLocked()) { "文件名已加密，请填写压缩包密码" }
+                    require(!archive.areHeadersLocked()) { msg(R.string.encrypted_names) }
                     input.indexing = false
                     archive.maxDictionarySize = minOf(48L * MIB, Runtime.getRuntime().maxMemory() / 4)
                     val paths = archive.entries.map { entry ->
@@ -65,7 +65,7 @@ internal class ArchiveReader(
                         register(entry.name, entry.isDirectory, entry.unpackedSize)
                     }
                     if (root != null) {
-                        require(!locked || password.isNotEmpty()) { "请填写压缩包密码" }
+                        require(!locked || password.isNotEmpty()) { msg(R.string.archive_needs_password) }
                         start(names.total)
                         for ((i, entry) in archive.entries.withIndex()) {
                             control.check()
@@ -84,7 +84,7 @@ internal class ArchiveReader(
                 val count = checkZipDirectory(source)
                 openZip().use { zip ->
                     val headers = zip.fileHeaders
-                    require(!zip.isSplitArchive && count == headers.size) { "不支持分卷或目录不完整的 ZIP" }
+                    require(!zip.isSplitArchive && count == headers.size) { msg(R.string.zip_multiple) }
                     val paths = headers.map { header ->
                         val attr = header.externalFileAttributes
                         if (attr != null && attr.size >= 4) {
@@ -94,7 +94,7 @@ internal class ArchiveReader(
                         register(header.fileName, header.isDirectory, header.uncompressedSize)
                     }
                     if (root != null) {
-                        require(!locked || password.isNotEmpty()) { "请填写压缩包密码" }
+                        require(!locked || password.isNotEmpty()) { msg(R.string.archive_needs_password) }
                         start(names.total)
                         for ((i, h) in headers.withIndex()) {
                             control.check()
@@ -111,15 +111,15 @@ internal class ArchiveReader(
                 if (password.isNotEmpty()) builder.setPassword(password)
                 builder.get().use { seven ->
                     val paths = seven.entries.map { entry ->
-                        require(!entry.isAntiItem && !(entry.isDirectory && entry.hasStream())) { "不支持此 7z 项目" }
+                        require(!entry.isAntiItem && !(entry.isDirectory && entry.hasStream())) { msg(R.string.unsupported_seven_entry) }
                         if (entry.hasWindowsAttributes) checkAttributes(entry.windowsAttributes)
-                        register(entry.name ?: throw LocalFailure("7z 文件缺少名称"), entry.isDirectory, entry.size)
+                        register(entry.name ?: throw LocalFailure(msg(R.string.seven_missing_name)), entry.isDirectory, entry.size)
                     }
                     if (root != null) {
                         start(names.total)
                         for (path in paths) {
                             control.check()
-                            val entry = seven.nextEntry ?: throw LocalFailure("7z 数据不完整")
+                            val entry = seven.nextEntry ?: throw LocalFailure(msg(R.string.seven_incomplete))
                             if (entry.isDirectory) ensureDirectory(root, path)
                             else save(root, path, entry.size) { seven.read(buffer) }
                         }
@@ -136,7 +136,7 @@ internal class ArchiveReader(
                             control.check()
                             val entry = tar.nextEntry ?: break
                             require(entry.isCheckSumOK && !entry.isSparse && !entry.isSymbolicLink && !entry.isLink &&
-                                (entry.isDirectory || entry.isFile) && tar.canReadEntryData(entry)) { "TAR 包含特殊文件或头部损坏" }
+                                (entry.isDirectory || entry.isFile) && tar.canReadEntryData(entry)) { msg(R.string.tar_header) }
                             // The common tar -czf x.tar.gz . spelling produces a harmless ./ root.
                             val relative = entry.name.removePrefix("./")
                             if (entry.isDirectory && entry.size == 0L && entry.name in listOf(".", "./")) continue
@@ -153,15 +153,15 @@ internal class ArchiveReader(
                         while (true) {
                             val n = bounded.read(buffer)
                             if (n == -1) break
-                            require((0 until n).all { buffer[it] == 0.toByte() }) { "TAR 结尾包含其他数据" }
+                            require((0 until n).all { buffer[it] == 0.toByte() }) { msg(R.string.tar_trailing) }
                         }
-                        require(names.count > 0 || bounded.bytes >= 1024) { "TAR 包不完整" }
+                        require(names.count > 0 || bounded.bytes >= 1024) { msg(R.string.tar_incomplete) }
                     }
                 }
             }
         }
         control.check()
-        if (root != null) require(written == names.total) { "解压数据长度不符" }
+        if (root != null) require(written == names.total) { msg(R.string.extract_length) }
         return ArchiveListing(names.count, names.total, preview, locked)
     }
 
@@ -184,7 +184,7 @@ internal class ArchiveReader(
     private fun checkAttributes(attributes: Int) {
         val mode = attributes ushr 28
         require(attributes and 0x400 == 0 && (mode == 0 || mode == 4 || mode == 8)) {
-            "压缩包中包含链接或特殊文件"
+            msg(R.string.archive_links)
         }
     }
 
@@ -193,7 +193,7 @@ internal class ArchiveReader(
         if (path.isNotEmpty()) for (part in path.split('/')) {
             val child = File(current, part)
             if (!Files.isDirectory(child.toPath(), LinkOption.NOFOLLOW_LINKS)) Files.createDirectory(child.toPath())
-            require(child.canonicalFile == child && !Files.isSymbolicLink(child.toPath())) { "解压目录已变化" }
+            require(child.canonicalFile == child && !Files.isSymbolicLink(child.toPath())) { msg(R.string.extract_folder_changed) }
             current = child
         }
         return current
@@ -205,7 +205,7 @@ internal class ArchiveReader(
                 control.check()
                 val count = next()
                 if (count == -1) break
-                require(count > 0) { "解压过程中读取中断" }
+                require(count > 0) { msg(R.string.extract_interrupted) }
                 out.write(buffer, 0, count)
             }
         }
@@ -214,16 +214,16 @@ internal class ArchiveReader(
     private fun writeEntry(root: File, path: String, size: Long, write: (OutputStream) -> Unit) {
         val parent = ensureDirectory(root, path.parentPath())
         val file = File(parent, path.leaf())
-        require(parent.canonicalFile == parent && file.canonicalFile == file) { "解压路径已变化" }
+        require(parent.canonicalFile == parent && file.canonicalFile == file) { msg(R.string.extract_path_changed) }
         var actual = 0L
         Files.newOutputStream(file.toPath(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { out ->
             write(object : OutputStream() {
                 override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
                 override fun write(b: ByteArray, off: Int, len: Int) {
                     control.check()
-                    require(len in 0..(size - actual)) { "解压数据超出声明大小" }
+                    require(len in 0..(size - actual)) { msg(R.string.extract_oversized) }
                     if (written >= nextSpaceCheck) {
-                        require(ArchiveNames.space(root) >= len) { "没有足够的存储空间" }
+                        require(ArchiveNames.space(root) >= len) { msg(R.string.low_space) }
                         nextSpaceCheck = written + 4L * MIB
                     }
                     out.write(b, off, len)
@@ -233,7 +233,7 @@ internal class ArchiveReader(
                 }
             })
         }
-        require(actual == size) { "压缩数据提前结束" }
+        require(actual == size) { msg(R.string.compressed_eof) }
     }
 }
 
@@ -246,7 +246,7 @@ private class RarChannel(private val source: SeekableByteChannel, private val co
         val n = source.read(dst)
         if (indexing && n > 0) {
             bytes += n
-            require(bytes <= 16L * MIB) { "RAR 索引过大，请用其他应用打开" }
+            require(bytes <= 16L * MIB) { msg(R.string.rar_index_limit) }
         }
         return n
     }
@@ -268,7 +268,7 @@ private class TarInput(input: InputStream, private val control: Control, private
         val n = super.read(b, off, len)
         if (n > 0) {
             bytes += n
-            require(bytes <= limit) { "TAR 解压内容过大" }
+            require(bytes <= limit) { msg(R.string.tar_limit) }
         }
         return n
     }

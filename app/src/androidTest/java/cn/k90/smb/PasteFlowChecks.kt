@@ -42,17 +42,20 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         if (this@all is ViewGroup) for (i in 0 until childCount) yieldAll(getChildAt(i).all())
     }
 
+    private fun hasDialogTitle(title: String) = WindowInspector.getGlobalWindowViews().asSequence()
+        .filter { it.hasWindowFocus() }.flatMap { it.all() }
+        .filterIsInstance<TextView>().any { it.isShown && it.text.toString() == title }
+
     private fun click(label: String) {
-        var done = false
         waitFor("button " + label) {
-            val text = WindowInspector.getGlobalWindowViews().asSequence().flatMap { it.all() }
-                .filterIsInstance<TextView>().firstOrNull { it.isShown && it.text.toString() == label }
-            if (text != null) {
-                var view: View = text
-                while (!view.isClickable) view = view.parent as View
-                done = view.performClick()
-            }
-            done
+            // A dialog and the underlying toolbar may both say "Compress" or "Delete".
+            val button = WindowInspector.getGlobalWindowViews().asSequence()
+                .filter { it.hasWindowFocus() }.flatMap { it.all() }.filterIsInstance<TextView>()
+                .filter { it.isShown && it.text.toString() == label }
+                .mapNotNull { text ->
+                    generateSequence<View>(text) { it.parent as? View }.firstOrNull { it.isClickable && it.isEnabled }
+                }.firstOrNull()
+            button?.performClick() == true
         }
         runner.waitForIdleSync()
     }
@@ -96,18 +99,18 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         val folder = server.copy(path = "资料")
         go(Place.Device(source))
         longPress(local.name)
-        click("添加收藏")
+        click(msg(R.string.add_favorite))
         check(Favorite.Local(local) in prefs.snapshot())
         longPress("图片")
-        click("添加收藏")
+        click(msg(R.string.add_favorite))
         fun renameFolder(from: String, to: String) {
             longPress(from)
-            click("重命名")
+            click(msg(R.string.rename))
             ui {
                 WindowInspector.getGlobalWindowViews().asSequence().flatMap { it.all() }
                     .filterIsInstance<android.widget.EditText>().single { it.isShown }.setText(to)
             }
-            click("确定")
+            click(msg(R.string.ok))
             waitFor("favorites follow rename") {
                 screen.workspace.localProgress == null && !tab.loading && tab.rows.any { it.item.name == to }
             }
@@ -119,12 +122,12 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         note("Local long-press rename kept the favorite on the right folder")
         go(server)
         longPress("资料")
-        click("添加收藏")
+        click(msg(R.string.add_favorite))
         go(folder)
         val name = tab.rows.single().item.name
         val file = folder.favorite(tab.rows.single())!!
         longPress(name)
-        click("添加收藏")
+        click(msg(R.string.add_favorite))
         val expected = setOf(Favorite.Local(local),Favorite.Local(File(source,"图片")),folder.favorite()!!,file)
         check(FavoriteStore(context).snapshot() == expected)
         if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) {
@@ -141,27 +144,27 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         }
         go(Place.Favorites)
         longPress(name)
-        click("打开所在目录")
+        click(msg(R.string.open_containing))
         waitFor("remote parent") { tab.at == folder && !tab.loading }
         check(tab.rows.single().item.name == name)
         go(Place.Favorites)
         screen.book.disconnect(profile.id)
-        waitFor("signed-out bookmarks") { !tab.loading && tab.rows.count { it.origin.startsWith("待登录") } == 2 }
+        waitFor("signed-out bookmarks") { !tab.loading && tab.rows.count { it.origin.startsWith(msg(R.string.sign_in_needed)) } == 2 }
         check(FavoriteStore(context).snapshot() == expected)
         screen.book.remember(profile,login)
-        waitFor("signed-in bookmarks") { !tab.loading && tab.rows.none { it.origin.startsWith("待登录") } }
+        waitFor("signed-in bookmarks") { !tab.loading && tab.rows.none { it.origin.startsWith(msg(R.string.sign_in_needed)) } }
         longPress(name)
-        click("取消收藏")
+        click(msg(R.string.remove_favorite))
         waitFor("single remote unstar") { !tab.loading && tab.rows.size == 3 }
         check(file !in prefs.snapshot() && Smb.list(login,"sample","资料").items.single().name == name)
         screen.book.disconnect(profile.id, true)
         waitFor("remove saved connection") { !tab.loading && tab.rows.size == 2 }
         check(prefs.snapshot().all { it is Favorite.Local })
         longPress(local.name)
-        click("取消收藏")
+        click(msg(R.string.remove_favorite))
         waitFor("single local unstar") { !tab.loading && tab.rows.size == 1 }
         longPress("图片")
-        click("取消收藏")
+        click(msg(R.string.remove_favorite))
         waitFor("all unstarred") { !tab.loading && tab.rows.isEmpty() }
         check(prefs.snapshot().isEmpty() && local.isFile && File(source,"图片").isDirectory)
         screen.book.remember(profile, login)
@@ -174,16 +177,17 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         val parent = at.folderPath()
         val name = "A + 文件.bin"
         val keep = "B.bin"
-        fun labels() = WindowInspector.getGlobalWindowViews().asSequence().flatMap { it.all() }
+        fun labels() = WindowInspector.getGlobalWindowViews().asSequence()
+            .filter { it.hasWindowFocus() }.flatMap { it.all() }
             .filterIsInstance<TextView>().filter { it.isShown }.toList()
         fun confirmReady(needle: String) {
             waitFor("remote delete confirmation") {
                 val texts = labels()
-                check(texts.none { it.text == "知道了" }) { texts.map { it.text }.joinToString(" | ") }
-                texts.any { it.text == "确认删除" } && texts.any {
+                check(texts.none { it.text == msg(R.string.got_it) }) { texts.map { it.text }.joinToString(" | ") }
+                texts.any { it.text == msg(R.string.confirm_delete) } && texts.any {
                     it.text.contains(needle) && it.text.contains("scratch/确认测试/") &&
-                        it.text.contains(profile.server.toString()) && it.text.contains("无法从本机回收站恢复")
-                } && texts.any { it.text == "取消" && it.isFocused }
+                        it.text.contains(profile.server.toString()) && it.text.contains(msg(R.string.delete_server_warning))
+                } && texts.any { it.text == msg(R.string.cancel) && it.isFocused }
             }
         }
         fun key(code: Int) = ui {
@@ -193,7 +197,7 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
         fun done(count: Int) {
             waitFor("remote deletion complete") {
                 val texts = labels()
-                check(texts.none { it.text == "知道了" }) { texts.map { it.text }.joinToString(" | ") }
+                check(texts.none { it.text == msg(R.string.got_it) }) { texts.map { it.text }.joinToString(" | ") }
                 !tab.loading && FileClipboard.progress == null && !tab.choosing && tab.rows.size == count
             }
         }
@@ -208,21 +212,21 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
                 check(!screen.canDeleteRemote(at, emptyList()))
             }
             longPress(name)
-            click("删除")
+            click(msg(R.string.delete))
             confirmReady(name)
-            click("取消")
+            click(msg(R.string.cancel))
             check(tree.children(parent).size == 2)
             longPress(name)
-            click("删除")
+            click(msg(R.string.delete))
             confirmReady(name)
             val original = tree.children(parent).single { it.name == name }
             tree.remove("$parent/$name", false, null, Control())
             make(name)
             val replacement = tree.children(parent).single { it.name == name }
             check(replacement.fileId != original.fileId && replacement.size == original.size)
-            click("确认删除")
-            waitFor("known replacement blocked") { labels().any { it.text.contains("已经变化") } }
-            click("知道了")
+            click(msg(R.string.confirm_delete))
+            waitFor("known replacement blocked") { labels().any { it.text.contains(msg(R.string.delete_changed)) } }
+            click(msg(R.string.got_it))
             done(2)
             check(tree.children(parent).contains(replacement))
             note("Phone remote delete: share root protected, cancel kept files, same-size same-name replacement blocked")
@@ -249,11 +253,11 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             key(KeyEvent.KEYCODE_DPAD_RIGHT)
             key(KeyEvent.KEYCODE_DPAD_UP)
             waitFor("one up to Delete") {
-                screen.tvDrawer != null && screen.frame.findFocus()?.contentDescription == "删除"
+                screen.tvDrawer != null && screen.frame.findFocus()?.contentDescription == msg(R.string.delete)
             }
             key(KeyEvent.KEYCODE_DPAD_CENTER)
             confirmReady(name)
-            click("确认删除")
+            click(msg(R.string.confirm_delete))
             done(1)
             check(tree.children(parent).single().name == keep)
             ui {
@@ -270,23 +274,54 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             go(at)
             ctrl(KeyEvent.KEYCODE_A)
             check(tab.selected.size == 2)
-            click("删除")
-            confirmReady("1 个隐藏项目")
+            click(msg(R.string.delete))
+            confirmReady(msg(R.string.hidden_count, 1))
             tree.write("$parent/相册/刚到", 0, {}) { }
-            click("确认删除")
-            waitFor("nested new arrival blocked") { labels().any { it.text.contains("已经变化") } }
-            click("知道了")
+            click(msg(R.string.confirm_delete))
+            waitFor("nested new arrival blocked") { labels().any { it.text.contains(msg(R.string.delete_changed)) } }
+            click(msg(R.string.got_it))
             done(2)
             check(tree.children("$parent/相册").size == 3 && tree.children(parent).any { it.name == keep })
             ctrl(KeyEvent.KEYCODE_A)
-            click("删除")
-            confirmReady("共 4 个文件、1 个文件夹")
-            click("确认删除")
+            click(msg(R.string.delete))
+            confirmReady(msg(R.string.file_count, 4) + " · " + msg(R.string.folder_count_recursive, 1))
+            click(msg(R.string.confirm_delete))
             done(0)
             check(tree.children(parent).isEmpty())
             ui { check(screen.favorites.snapshot().isEmpty() && screen.workspace.clip == null) }
             note("Phone multi-delete: hidden count, new descendant blocked entire batch, confirmed post-order removal passed")
         }
+    }
+
+    /** Signed-in synthetic, memory-only scratch share. No production share or path is accepted. */
+    private fun checkIncomingCopy(profile: Profile, login: Login) {
+        require(login.server.host in setOf("127.0.0.1", "10.0.2.2") && login.user == "fixture")
+        val prefix = "接收-" + UUID.randomUUID().toString().take(8)
+        val data = listOf(ByteArray(131073) { (it * 199).toByte() }, "另一份资料".toByteArray())
+        val sources = data.map { bytes ->
+            IncomingFile(Item("$prefix.bin", false, bytes.size.toLong(), 0), text = bytes)
+        }
+        val tick = History(context).entries().size
+        ui {
+            TransferService.start(screen, IncomingRequest(app, sources, Storage(profile, "scratch"), ""))
+        }
+        waitFor("save incoming files to test share") { TransferService.current?.running == false }
+        val result = checkNotNull(TransferService.current).view()
+        check(result.phase == Phase.COMPLETE) { result.info }
+        waitFor("incoming copy history") { History(context).entries().size > tick }
+        val record = History(context).entries().first()
+        check(record.getString("protocol").startsWith("SHARED → ") && record.getInt("items") == 2)
+        check(!record.toString().contains("content://"))
+        SmbTree(login, "scratch").use { tree ->
+            for ((i, bytes) in data.withIndex()) {
+                val name = if (i == 0) "$prefix.bin" else "$prefix (1).bin"
+                tree.reader("/$name").use { file ->
+                    check(file.digest(bytes.size.toLong(), Control()).sha == sha256().digest(bytes).hex())
+                }
+            }
+        }
+        ui { TransferService.dismiss() }
+        note("Incoming copy to RAM-only SMB: same-name files, independent SHA-256 and history passed")
     }
 
     fun run(login: Login, content: Boolean = false, readers: Boolean = false) {
@@ -323,11 +358,12 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             go(Place.Device(source))
             ctrl(KeyEvent.KEYCODE_A)
             check(tab.selected.size == 2)
-            click("复制")
+            click(msg(R.string.copy))
             val network = Place.Share(profile.id, "scratch", "")
             go(network)
-            click("粘贴 2 项")
-            click("确认复制")
+            click(msg(R.string.paste_count, 2))
+            waitFor("multi-copy title") { hasDialogTitle(msg(R.string.copy_many_question, 2)) }
+            click(msg(R.string.confirm_copy))
             waitComplete(0, true)
             check(bin.readBytes().contentEquals(data))
             go(network)
@@ -337,7 +373,8 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             ctrl(KeyEvent.KEYCODE_X)
             go(Place.Device(target))
             ctrl(KeyEvent.KEYCODE_V)
-            click("确认移动")
+            waitFor("multi-move title") { hasDialogTitle(msg(R.string.move_many_question, 2)) }
+            click(msg(R.string.confirm_move))
             waitComplete(1, true)
             check(File(target,bin.name).readBytes().contentEquals(data))
             check(File(target,"图片/图.txt").readText() == "双栖文件")
@@ -348,9 +385,9 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
                 val list = screen.frame.all().filterIsInstance<GridView>().single()
                 check(list.onItemLongClickListener!!.onItemLongClick(list, list.getChildAt(0),0,0))
             }
-            click("复制")
+            click(msg(R.string.copy))
             go(Place.Device(target))
-            click("粘贴 1 项")
+            click(msg(R.string.paste_count, 1))
             waitComplete(2, false)
             val hash = "ba5648f8a9fd25fc6f20d673ff8416fdeecd83cd41d538d3ba2299f4e7aed362"
             val file = File(target, "DuoShelf-sample.bin")
@@ -358,9 +395,10 @@ internal class PasteFlowChecks(private val runner: Instrumentation, private val 
             check(history.entries().first().getString("hash") == hash)
             check(screen.active && screen.store.load() == null)
             go(Place.Transfers)
-            waitFor("transfer center") { screen.frame.all().filterIsInstance<TextView>().any { it.text == "传输中心" } }
+            waitFor("transfer center") { screen.frame.all().filterIsInstance<TextView>().any { it.text == msg(R.string.transfer_center) } }
             note("Long-press copy, single SMB fast paste and digest passed without setup page")
             exerciseRemoteDelete(profile, login)
+            checkIncomingCopy(profile, login)
             exerciseExternalApps(runner, screen, profile, privateRoot, note)
             File(context.filesDir,"paste-report.txt").writeText("PASS")
         } finally {

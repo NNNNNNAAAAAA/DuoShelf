@@ -9,7 +9,7 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Optional loopback-only Windows fixture. No access to any OS share or real account. */
-class SmbIntegrationTest {
+class SmbIntegrationTest : LocalizedTest() {
     private fun exercise(dialect: Int) {
         val binary = File("../.local/fixture/Fixture.exe")
         assumeTrue("Build the test fixture first", binary.isFile)

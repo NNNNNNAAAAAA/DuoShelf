@@ -6,7 +6,7 @@ import java.io.OutputStream
 internal fun Server.scope(share: String) = listOf(protocol.name, host.lowercase(), port, share.lowercase()).joinToString("|")
 
 internal fun remoteTree(login: Login, share: String): DeleteTree {
-    require(validName(share)) { "请进入具体的共享目录" }
+    require(validName(share)) { msg(R.string.open_share) }
     return when (login.server.protocol) {
         Protocol.SMB -> SmbTree(login, share)
         Protocol.SFTP -> SshTree(login, share)
@@ -17,7 +17,7 @@ internal fun remoteTree(login: Login, share: String): DeleteTree {
 
 private fun TransferTree.unused(path: String) {
     if (children(path.parentPath()).any { it.name.equals(path.leaf(), true) })
-        throw RemoteProblem("目标名称已被占用，请刷新后重试")
+        throw RemoteProblem(msg(R.string.name_taken_refresh))
 }
 
 private class SshTree(login: Login, share: String) : DeleteTree {
@@ -28,7 +28,7 @@ private class SshTree(login: Login, share: String) : DeleteTree {
 
     override fun children(folder: String): List<Item> {
         val attr = ftp.lstat(path(folder))
-        if (attr.isLink || !attr.isDir) throw RemoteProblem("无法操作链接或非目录")
+        if (attr.isLink || !attr.isDir) throw RemoteProblem(msg(R.string.folder_required))
         return ftp.ls(path(folder)).filterNot { it.filename == "." || it.filename == ".." }.map {
             Item(it.filename, it.attrs.isDir, it.attrs.size, (it.attrs.mTime.toLong() and 0xffffffffL) * 1000,
                 it.attrs.isLink || !it.attrs.isDir && !it.attrs.isReg)
@@ -53,7 +53,7 @@ private class SshTree(login: Login, share: String) : DeleteTree {
         val attr = ftp.lstat(path(path))
         if (attr.isLink || attr.isDir != directory || expected != null && (attr.size != expected.stamp.size ||
                 (attr.mTime.toLong() and 0xffffffffL) != expected.stamp.modified))
-            throw RemoteProblem("远端项目已变化")
+            throw RemoteProblem(msg(R.string.remote_item_changed))
         control.check()
         if (directory) ftp.rmdir(path(path)) else ftp.rm(path(path))
     }
@@ -83,7 +83,7 @@ private class FtpTree(private val login: Login, private val share: String) : Del
     private val ftp get() = session.client
 
     private fun ensure(success: Boolean) {
-        if (!success) throw RemoteProblem("FTP 操作失败（" + ftp.replyCode + "），请检查目录与权限")
+        if (!success) throw RemoteProblem(msg(R.string.ftp_operation_failed, ftp.replyCode))
     }
 
     override fun children(folder: String): List<Item> {
@@ -102,7 +102,7 @@ private class FtpTree(private val login: Login, private val share: String) : Del
         unused(path)
         var failure: Exception? = null
         try {
-            val out = ftp.storeFileStream(path) ?: throw RemoteProblem("FTP 服务器拒绝写入")
+            val out = ftp.storeFileStream(path) ?: throw RemoteProblem(msg(R.string.ftp_write_denied))
             out.use {
                 try {
                     created()
@@ -134,7 +134,7 @@ private class FtpTree(private val login: Login, private val share: String) : Del
             reader(path).use { it.confirmOriginal(expected, control) }
             val now = children(path.parentPath()).singleOrNull { it.name == path.leaf() }
             if (now == null || now.unsafe || now.folder || now.size != expected.stamp.size ||
-                now.modified != expected.stamp.modified) throw RemoteProblem("远端项目已变化")
+                now.modified != expected.stamp.modified) throw RemoteProblem(msg(R.string.remote_item_changed))
         }
         control.check()
         ensure(if (directory) ftp.removeDirectory(path) else ftp.deleteFile(path))
@@ -168,7 +168,7 @@ internal class DavTree(login: Login, share: String, private val dav: Dav = Dav(l
     override fun children(folder: String) = dav.list(folder)
     override fun checkFolder(path: String, expected: Item?) = Unit // DAV paths are resolved by the server.
     override fun checkCandidate(item: Item) {
-        if (item.folder) throw RemoteProblem("WebDAV 文件夹可能包含其他设备刚加入的文件，请进入目录选择文件删除")
+        if (item.folder) throw RemoteProblem(msg(R.string.dav_delete_warning))
         dav.requireStrongTag(item.etag)
     }
     override fun deleteOne(pick: Picked, check: () -> Unit) {
@@ -185,7 +185,7 @@ internal class DavTree(login: Login, share: String, private val dav: Dav = Dav(l
     override fun rename(path: String, to: String, directory: Boolean) = dav.move(path, to, directory)
     override fun remove(path: String, directory: Boolean, expected: Proof?, control: Control) {
         // WebDAV DELETE on a collection is recursive. Never dispatch it on a user's directory.
-        if (directory) throw RemoteProblem("保留 WebDAV 空目录以避免递归删除")
+        if (directory) throw RemoteProblem(msg(R.string.dav_keep_folders))
         val tag = if (expected == null) reader(path).use { it.stamp().serverId } else {
             reader(path).use { it.confirmOriginal(expected, control) }
             expected.stamp.serverId

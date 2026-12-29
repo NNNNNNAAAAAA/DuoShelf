@@ -12,7 +12,6 @@ import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.Locale
 
 private fun Ui.fileCard(remote: Remote, size: Long, folder: String = "") = row().apply {
     background = shape(card, 18)
@@ -29,8 +28,8 @@ private fun Ui.requestCard(request: TransferRequest) = when (request) {
     is BatchRequest -> panel().apply {
         put(badge(request.operation + "   ·   " + request.route), WRAP)
         put(label(request.name, 16, ink, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }, top = 10)
-        put(label("从  " + request.clip.origin, 13, muted), top = 9)
-        put(label("到  " + request.target, 13, accent, true), top = 4)
+        put(label(msg(R.string.from_path, request.origin), 13, muted), top = 9)
+        put(label(msg(R.string.to_path, request.target), 13, accent, true), top = 4)
     }
 }
 
@@ -54,24 +53,24 @@ private fun TransferActivity.columns(root: LinearLayout): Pair<LinearLayout, Lin
 internal fun TransferActivity.selectionPage(selection: Selection): View = with(ui) {
     val pending = this@selectionPage.pending?.takeIf { it.remote == selection.remote }
     val root = page()
-    root.put(heading(if (pending == null) "高级传输选项" else "继续传输", selection.remote.share + "  ·  " + selection.remote.server))
+    root.put(heading(if (pending == null) msg(R.string.advanced_transfer) else msg(R.string.resume_transfer), selection.remote.share + "  ·  " + selection.remote.server))
     root.put(fileCard(selection.remote, selection.size, selection.folder), top = 18)
-    pending?.let { root.put(label("已保存 " + formatSize(it.completed()) + "，续传前会重新校验", 13, accent), top = 11) }
+    pending?.let { root.put(label(msg(R.string.resume_bytes, formatSize(it.completed())), 13, accent), top = 11) }
     val (left,right) = columns(root)
     val options = panel()
     val workers = button("", false) {}
     val block = button("", false) {}
     val effective = label("", 13, muted)
     fun update() {
-        workers.text = selection.plan.workers.toString() + " 路  ﹀"
-        block.text = (selection.plan.request / KIB).toString() + " KiB  ﹀"
+        workers.text = msg(R.string.menu_choice, msg(R.string.workers, selection.plan.workers))
+        block.text = msg(R.string.menu_choice, msg(R.string.kib_count, selection.plan.request / KIB))
         val limit = selection.plan.bounded(2 * MIB)
-        effective.text = if (limit == selection.plan) "使用同一文件的不同偏移，块大小按服务器上限调整。"
-            else "为限制内存，每次实际请求最多 " + limit.request / KIB + " KiB。"
+        effective.text = if (limit == selection.plan) msg(R.string.parallel_read_hint)
+            else msg(R.string.request_limit, limit.request / KIB)
     }
     workers.setOnClickListener {
-        AlertDialog.Builder(ctx).setTitle("并发读取").setSingleChoiceItems(
-            (1..16).map { "$it 路" }.toTypedArray(), selection.plan.workers - 1
+        AlertDialog.Builder(ctx).setTitle(msg(R.string.parallel_reads)).setSingleChoiceItems(
+            (1..16).map { msg(R.string.workers, it) }.toTypedArray(), selection.plan.workers - 1
         ) { dialog, index ->
             selection.plan = selection.plan.copy(workers = index + 1)
             update()
@@ -79,8 +78,8 @@ internal fun TransferActivity.selectionPage(selection: Selection): View = with(u
         }.show()
     }
     block.setOnClickListener {
-        AlertDialog.Builder(ctx).setTitle("请求块大小").setSingleChoiceItems(
-            REQUEST_KIB.map { "$it KiB" }.toTypedArray(), REQUEST_KIB.indexOf(selection.plan.request / KIB)
+        AlertDialog.Builder(ctx).setTitle(msg(R.string.block_size)).setSingleChoiceItems(
+            REQUEST_KIB.map { msg(R.string.kib_count, it) }.toTypedArray(), REQUEST_KIB.indexOf(selection.plan.request / KIB)
         ) { dialog, index ->
             selection.plan = selection.plan.copy(request = REQUEST_KIB[index] * KIB)
             update()
@@ -89,11 +88,11 @@ internal fun TransferActivity.selectionPage(selection: Selection): View = with(u
     }
     options.put(row().apply {
         flex(column().apply {
-            put(label("并发读取", 14, ink, true))
+            put(label(msg(R.string.parallel_reads), 14, ink, true))
             put(workers, top = 9)
         })
         flex(column().apply {
-            put(label("请求块大小", 14, ink, true))
+            put(label(msg(R.string.block_size), 14, ink, true))
             put(block, top = 9)
         }, 12)
     })
@@ -101,53 +100,53 @@ internal fun TransferActivity.selectionPage(selection: Selection): View = with(u
     options.put(effective, top = 12)
     options.put(View(ctx).apply { setBackgroundColor(line) }, h = 1, top = 14)
     options.put(row().apply {
-        flex(label("自动测速", 16, ink, true))
-        put(link(if (selection.tested == null) "开始测速" else "重新测速") {
-            if (selection.size == 0L) toast("空文件无法测速") else start(selection, true)
+        flex(label(msg(R.string.auto_test), 16, ink, true))
+        put(link(if (selection.tested == null) msg(R.string.start_speed_test) else msg(R.string.test_again)) {
+            if (selection.size == 0L) toast(msg(R.string.empty_speed_test)) else start(selection, true)
         }, WRAP)
     }, top = 3)
     val result = selection.tested
     if (result != null) {
-        options.put(label("推荐 " + result.plan + "   ·   " + speed(result.average) + " MB/s", 14, accent, true))
-        options.put(link("查看测速明细") {
-            AlertDialog.Builder(ctx).setTitle("同段读取测速").setView(scroll(trialPanel(result)))
-                .setPositiveButton("关闭", null).show()
+        options.put(label(msg(R.string.recommended_result, result.plan, speed(result.average)), 14, accent, true))
+        options.put(link(msg(R.string.test_details)) {
+            AlertDialog.Builder(ctx).setTitle(msg(R.string.segment_test)).setView(scroll(trialPanel(result)))
+                .setPositiveButton(msg(R.string.close), null).show()
         }, WRAP)
     } else {
-        options.put(label("在同一段数据上比较 1、2、4、6、8 路和不同分块，自动选择参数。只读取，不保存。", 13, muted))
+        options.put(label(msg(R.string.auto_test_hint), 13, muted))
     }
     if (selection.remote.server.protocol == Protocol.SMB) left.put(options, top = 13)
-    else left.put(label(selection.remote.server.protocol.title + "   ·   单路按偏移读取", 14, muted), top = 14)
+    else left.put(label(selection.remote.server.protocol.title + "   ·   " + msg(R.string.single_range), 14, muted), top = 14)
     val integrity = panel()
-    integrity.put(label("完整性校验", 15, ink, true))
-    integrity.put(label("自动回读并比对每段，也可以填入源文件的 SHA-256。", 13, muted), top = 6)
-    val hash = input("预期 SHA-256", selection.expected, "选填，64 位十六进制",
+    integrity.put(label(msg(R.string.integrity), 15, ink, true))
+    integrity.put(label(msg(R.string.integrity_hint), 13, muted), top = 6)
+    val hash = input(msg(R.string.expected_hash), selection.expected, msg(R.string.hash_hint),
         InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
     if (!pending?.expected.isNullOrEmpty()) {
         hash.isFocusable = false
         hash.isCursorVisible = false
         hash.setTextIsSelectable(true)
         hash.keyListener = null
-        integrity.put(label("沿用建立断点时的摘要", 12, accent), top = 7)
+        integrity.put(label(msg(R.string.keep_hash), 12, accent), top = 7)
     } else hash.watch { selection.expected = it }
     integrity.put(hash, top = 10)
     right.put(integrity, top = 13)
-    right.put(button(if (pending != null) "校验断点并继续" else "复制到本机") { start(selection, false) }, top = 16)
-    if (pending != null) right.put(link("丢弃断点", ui.error) { confirmDiscard() })
-    else right.put(label("同名文件将自动改名保存", 12, muted).apply { gravity = Gravity.CENTER }, top = 10)
+    right.put(button(if (pending != null) msg(R.string.verify_resume) else msg(R.string.copy_local)) { start(selection, false) }, top = 16)
+    if (pending != null) right.put(link(msg(R.string.discard_checkpoint), ui.error) { confirmDiscard() })
+    else right.put(label(msg(R.string.auto_rename), 12, muted).apply { gravity = Gravity.CENTER }, top = 10)
     root.gap(12)
     scroll(root)
 }
 
 private fun Ui.trialPanel(result: Progress) = panel().apply {
-    put(label("同段读取  ·  MB/s", 16, ink, true))
-    put(label("偏移 " + formatSize(result.startOffset) + "   ·   每次 " + formatSize(result.total) +
-        "   ·   未写盘", 12, muted), top = 6)
+    put(label(msg(R.string.same_range_speed), 16, ink, true))
+    put(label(msg(R.string.benchmark_summary, formatSize(result.startOffset), formatSize(result.total)), 12, muted), top = 6)
+
     val topSpeed = result.trials.maxOfOrNull { it.rate }?.coerceAtLeast(0.001) ?: 1.0
     for (sample in result.trials) {
         val pick = sample.plan == result.plan
         put(row().apply {
-            put(label(sample.plan.toString(), 12, if (pick) accent else muted, pick), 115)
+            put(label(sample.plan.toString(), 12, if (pick) accent else muted, pick).apply { fitCaption() }, 134)
             flex(LinearLayout(ctx).apply {
                 background = shape(field, 4)
                 orientation = LinearLayout.HORIZONTAL
@@ -158,7 +157,7 @@ private fun Ui.trialPanel(result: Progress) = panel().apply {
             put(label(speed(sample.rate), 14, if (pick) accent else ink, true).apply { gravity = Gravity.END }, 60)
         }, top = 12)
     }
-    put(label("速度差在 3% 以内时，优先使用更少的并发和更小的块。", 12, muted), top = 15)
+    put(label(msg(R.string.benchmark_tie), 12, muted), top = 15)
 }
 
 private fun Ui.toneBar() = if (dark) Color.rgb(67, 144, 136) else Color.rgb(120, 185, 171)
@@ -167,7 +166,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
     private val ui = activity.ui
     private val title = ui.label("", 23, ui.ink, true)
     private val speed = ui.label("0.0", 44, Color.WHITE, true)
-    private val rateLabel = ui.label("实时速度", 13, ui.pale)
+    private val rateLabel = ui.label(msg(R.string.live_speed), 13, ui.pale)
     private val plot = SpeedPlot(activity, ui.bright)
     private val ratio = ui.label("", 16, Color.WHITE, true)
     private val amount = ui.label("", 12, ui.pale)
@@ -176,7 +175,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
     private val details = ui.label("", 16, ui.ink, true)
     private val bar = ClipDrawable(ui.shape(ui.bright, 4), Gravity.START, ClipDrawable.HORIZONTAL)
     private val controls = ui.row()
-    private val pause = ui.button("暂停", false) { job.pause(); update(job.view()) }
+    private val pause = ui.button(msg(R.string.pause), false) { job.pause(); update(job.view()) }
     val root: View
 
     init {
@@ -184,7 +183,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
             val page = activity.page()
             page.put(row().apply {
                 flex(title)
-                put(link("返回浏览") { activity.finish() }, WRAP)
+                put(link(msg(R.string.return_to_browse)) { activity.finish() }, WRAP)
             })
             val (left, right) = activity.columns(page)
             if (!activity.split) page.put(requestCard(job.request), top = 12)
@@ -192,7 +191,7 @@ internal class ProgressView(private val activity: TransferActivity, private val 
                 put(rateLabel)
                 put(row().apply {
                     put(speed, WRAP)
-                    put(label("MB/s", 18, bright, true), WRAP, left = 9)
+                    put(label(msg(R.string.speed_unit), 18, bright, true), WRAP, left = 9)
                 }, top = 5)
                 put(plot, h = 66, top = 6)
                 put(row().apply {
@@ -210,13 +209,13 @@ internal class ProgressView(private val activity: TransferActivity, private val 
             if (!job.request.benchmark) {
                 controls.flex(pause)
             }
-            controls.flex(button(if (job.request.benchmark) "停止测速" else "取消传输", false, true) {
+            controls.flex(button(if (job.request.benchmark) msg(R.string.stop_speed_test) else msg(R.string.cancel_transfer), false, true) {
                 if (job.request.benchmark) job.control.stop(Stop.CANCEL)
-                else AlertDialog.Builder(ctx).setTitle("取消传输？").setMessage(
-                    if (job.request is BatchRequest) "停止传输并尝试清理临时项目，已经保存的项目会保留。"
-                    else "会删除本次传输的临时分片。想稍后继续，可以选择暂停。")
-                    .setPositiveButton("取消传输") { _, _ -> job.control.stop(Stop.CANCEL) }
-                    .setNegativeButton("保留任务", null).show()
+                else AlertDialog.Builder(ctx).setTitle(msg(R.string.cancel_transfer_question)).setMessage(
+                    if (job.request is BatchRequest) msg(R.string.stop_batch_hint)
+                    else msg(R.string.cancel_chunk_hint))
+                    .setPositiveButton(msg(R.string.cancel_transfer)) { _, _ -> job.control.stop(Stop.CANCEL) }
+                    .setNegativeButton(msg(R.string.keep_task), null).show()
             }, if (job.request.benchmark) 0 else 10)
             right.put(controls, top = 16)
             root = activity.scroll(page)
@@ -226,32 +225,32 @@ internal class ProgressView(private val activity: TransferActivity, private val 
 
     fun update(p: Progress) {
         val stop = job.control.reason
-        pause.text = if (job.control.holding) "继续" else "暂停"
+        pause.text = if (job.control.holding) msg(R.string.resume) else msg(R.string.pause)
         title.text = when (stop) {
-            Stop.PAUSE -> "正在保存断点…"
-            Stop.CANCEL -> "正在停止…"
+            Stop.PAUSE -> msg(R.string.saving_resume)
+            Stop.CANCEL -> msg(R.string.stopping)
             else -> job.phaseTitle(p)
         }
         rateLabel.text = when (p.phase) {
-            Phase.CHECKPOINT -> if (job.request is ArchiveRequest) "远程读取速度" else "校验速度"
-            Phase.VERIFYING -> "校验速度"
-            Phase.PROBING -> "只读测速  ·  第 " + (p.trials.size + 1) + " 组"
-            else -> "实时传输速度"
+            Phase.CHECKPOINT -> if (job.request is ArchiveRequest) msg(R.string.remote_read_speed) else msg(R.string.verification_speed)
+            Phase.VERIFYING -> msg(R.string.verification_speed)
+            Phase.PROBING -> msg(R.string.test_group, p.trials.size + 1)
+            else -> msg(R.string.transfer_speed)
         }
         speed.text = cn.k90.smb.speed(p.rate)
         plot.push(p.rate)
         val streaming = job.request is ArchiveRequest && p.phase == Phase.COPYING && p.total == 0L
-        ratio.text = if (streaming) "已处理" else String.format(Locale.ROOT, "%.1f%%", p.fraction * 100)
-        amount.text = formatSize(p.done) + if (streaming) "" else "  /  " + formatSize(p.total)
+        ratio.text = if (streaming) msg(R.string.processed) else String.format(AppText.locale, "%.1f%%", p.fraction * 100)
+        amount.text = if (streaming) formatSize(p.done) else msg(R.string.progress_bytes, formatSize(p.done), formatSize(p.total))
         bar.level = (p.fraction * 10000).toInt()
-        remaining.text = if (p.total > 0) "剩余 " + eta(p.total - p.done, p.rate) else ""
-        details.text = if (job.request is BatchRequest) job.request.route else p.plan.toString() + if (p.connections > 0) "   ·   " + p.connections + " 个连接" else ""
+        remaining.text = if (p.total > 0) msg(R.string.remaining, eta(p.total - p.done, p.rate)) else ""
+        details.text = if (job.request is BatchRequest) job.request.route else p.plan.toString() + if (p.connections > 0) "   ·   " + msg(R.string.connection_count, p.connections) else ""
         info.text = p.info.ifEmpty { when (p.phase) {
-            Phase.CHECKPOINT -> "检查已保存的分片，损坏部分将重新读取"
-            Phase.VERIFYING -> "回读本机文件，比对分段摘要并计算 SHA-256"
-            Phase.PROBING -> "同一文件、同一偏移，仅读取，不写盘"
-            Phase.COPYING -> "本轮平均 " + cn.k90.smb.speed(p.average) + " MB/s   ·   重试 " + p.retries + " 次"
-            else -> "正在准备传输…"
+            Phase.CHECKPOINT -> msg(R.string.checking_chunks)
+            Phase.VERIFYING -> msg(R.string.verifying_chunks)
+            Phase.PROBING -> msg(R.string.benchmark_read_only)
+            Phase.COPYING -> msg(R.string.average_retries, cn.k90.smb.speed(p.average), p.retries)
+            else -> msg(R.string.preparing_transfer)
         } }
         controls.visibility = if (stop != null || p.phase == Phase.PUBLISHING || p.phase == Phase.REMOVING) View.INVISIBLE else View.VISIBLE
     }
@@ -270,8 +269,13 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
         finish()
     }
     val batch = job.request as? BatchRequest
-    val title = if (batch != null && p.phase == Phase.COMPLETE) batch.operation + "完成" else p.phase.title
-    root.put(heading(title, job.request.name))
+    val title = if (batch != null && p.phase == Phase.COMPLETE) when {
+        batch is ArchiveRequest -> if (batch.extract) msg(R.string.extraction_done) else msg(R.string.compression_done)
+        batch.move -> msg(R.string.move_done)
+        else -> msg(R.string.copy_done)
+    } else p.phase.title
+    val received = batch is IncomingRequest && p.phase == Phase.COMPLETE
+    root.put(heading(title, if (received) p.filename.ifEmpty { job.request.name } else job.request.name))
     val (left,right) = columns(root)
     if (batch != null) {
         left.put(requestCard(batch), top = 16)
@@ -281,63 +285,69 @@ internal fun TransferActivity.resultPage(job: TransferJob): View = with(ui) {
             if (p.hash.isNotEmpty()) put(label("SHA-256\n" + p.hash, 13, muted).apply { setTextIsSelectable(true) }, top = 9)
         }, top = 14)
         if (batch is PasteRequest && (p.phase == Phase.FAILED || p.phase == Phase.CANCELLED)) {
-            right.put(button("重新放入剪贴板", false) {
+            right.put(button(msg(R.string.restore_clipboard), false) {
                 FileClipboard.value = batch.clip
-                toast("请核对源目录后重新粘贴")
+                toast(msg(R.string.check_before_paste))
                 files()
             }, top = 14)
         }
-        right.put(button("返回文件列表") { files() }, top = 14)
+        if (batch is IncomingRequest) {
+            if (received) right.put(button(msg(R.string.open_directory)) {
+                SaveLocationActivity.open(this@resultPage, batch)
+                files()
+            }, top = 14)
+            right.put(button(msg(R.string.close), false) { files() }, top = 14)
+        } else right.put(button(msg(R.string.back_to_files)) { files() }, top = 14)
         return@with scroll(root)
     }
     when (p.phase) {
         Phase.COMPLETE -> {
             left.put(panel(hero).apply {
-                put(label("已保存到 " + job.request.folder.ifEmpty { "Download" }, 14, bright, true))
+                put(label(msg(R.string.saved_to) + " " + job.request.folder.ifEmpty { "Download" }, 14, bright, true))
                 put(label(p.filename, 21, Color.WHITE, true), top = 11)
                 put(row().apply {
-                    flex(stat("文件大小", formatSize(p.total), true))
-                    flex(stat("本轮复制均速", speed(p.average) + " MB/s", true), 10)
+                    flex(stat(msg(R.string.file_size), formatSize(p.total), true))
+                    flex(stat(msg(R.string.copy_average), msg(R.string.speed_value, speed(p.average)), true), 10)
                 }, top = 22)
-                put(label(p.plan.toString() + "   ·   本轮 " + speed(p.duration) + " 秒", 13, pale), top = 14)
+                put(label(p.plan.toString() + "   ·   " + msg(R.string.elapsed, speed(p.duration)), 13, pale), top = 14)
             }, top = 18)
             right.put(panel().apply {
-                put(badge(if ((job.request as Request).expected.isNotEmpty()) "分片与源摘要均匹配" else "所有分片回读一致"), WRAP)
-                put(label("本地 SHA-256", 14, ink, true), top = 17)
+                put(badge(if ((job.request as Request).expected.isNotEmpty()) msg(R.string.hash_and_chunks_ok) else msg(R.string.all_chunks_ok)), WRAP)
+                put(label(msg(R.string.local_hash), 14, ink, true), top = 17)
                 put(label(p.hash, 13, muted).apply { setTextIsSelectable(true) }, top = 7)
-                put(link("复制校验值") {
+                put(link(msg(R.string.copy_checksum)) {
                     getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("SHA-256", p.hash))
-                    toast("已复制 SHA-256")
+                    toast(msg(R.string.checksum_copied))
                 }, WRAP, top = 3)
             }, top = 13)
-            right.put(button("返回文件列表") { files() }, top = 16)
+            right.put(button(msg(R.string.back_to_files)) { files() }, top = 16)
         }
         Phase.TUNED -> {
             left.put(panel(hero).apply {
-                put(label("推荐设置", 13, pale))
+                put(label(msg(R.string.recommendation), 13, pale))
                 put(label(p.plan.toString(), 25, Color.WHITE, true), top = 7)
-                put(label(speed(p.average) + " MB/s   ·   单次读取上限 " + formatSize(p.ceiling.toLong()), 13, bright), top = 10)
+                put(label(msg(R.string.max_read, speed(p.average), formatSize(p.ceiling.toLong())), 13, bright), top = 10)
             }, top = 15)
             right.put(trialPanel(p), top = 12)
-            if (current != null) left.put(button("按推荐设置复制") { start(current, false) }, top = 15)
-            left.put(link("返回调整参数") { settings() })
+            if (current != null) left.put(button(msg(R.string.copy_recommended)) { start(current, false) }, top = 15)
+            left.put(link(msg(R.string.back_to_settings)) { settings() })
         }
         else -> {
             left.put(panel().apply {
                 put(label(p.info, 15, if (p.phase == Phase.FAILED) ui.error else ink, true))
                 this@resultPage.pending?.let {
-                    put(label("断点  " + formatSize(it.completed()) + " / " + formatSize(it.stamp.size), 14, muted), top = 12)
+                    put(label(msg(R.string.resume_point, formatSize(it.completed()), formatSize(it.stamp.size)), 14, muted), top = 12)
                 }
                 put(label(p.plan.toString(), 13, muted), top = 10)
             }, top = 16)
             if (current != null && p.phase != Phase.CANCELLED) {
-                right.put(button(if (job.request.benchmark) "重新测速" else if (p.phase == Phase.PAUSED) "继续传输" else "重试") {
+                right.put(button(if (job.request.benchmark) msg(R.string.test_again) else if (p.phase == Phase.PAUSED) msg(R.string.resume_transfer) else msg(R.string.retry)) {
                     start(current, job.request.benchmark)
                 }, top = 16)
             }
-            right.put(button("高级传输选项", false) { settings() }, top = 10)
-            right.put(link("返回文件列表") { files() })
-            if (this@resultPage.pending != null) right.put(link("丢弃断点", ui.error) { confirmDiscard() })
+            right.put(button(msg(R.string.advanced_transfer), false) { settings() }, top = 10)
+            right.put(link(msg(R.string.back_to_files)) { files() })
+            if (this@resultPage.pending != null) right.put(link(msg(R.string.discard_checkpoint), ui.error) { confirmDiscard() })
         }
     }
     root.gap(12)

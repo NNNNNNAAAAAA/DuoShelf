@@ -8,6 +8,7 @@ import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -92,6 +93,140 @@ internal object ReaderFixtures {
         return out.toByteArray()
     }
 
+    private fun landscapePng(): ByteArray {
+        val bitmap = Bitmap.createBitmap(960, 360, Bitmap.Config.ARGB_8888)
+        Canvas(bitmap).landscape(960f,360f)
+        val image = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, image)
+        bitmap.recycle()
+        return image.toByteArray()
+    }
+
+    /** Two small uncompressed editions with the same original book and embedded artwork. */
+    fun kindle(kf8: Boolean, locked: Boolean = false): ByteArray {
+        val image = if (kf8) """src="kindle:embed:0001?mime=image/png"""" else "recindex=00001"
+        val boundary = if (kf8) "</body></html><html><body>" else "<mbp:pagebreak/>"
+        val content = """<html><head><title>测试</title></head><body>
+            <h1>湖岸晨光</h1><img $image alt="湖畔晨光"/>
+            <p>天刚亮，湖面上还浮着一层薄雾。</p>
+            <p>船靠在木桩旁，水轻轻拍着船舷。对岸的山从灰蓝色慢慢变成了青色。</p>
+            <p>我们沿着湖边向北走。木栈道上没有别人，只有一只白鹭在浅水里找鱼。</p>
+            $boundary<h1>雨后的栈道</h1><p>午后的阵雨停了。</p><p>木栈道上留下了深深浅浅的水印。</p>
+            </body></html>""".toByteArray()
+        val title = "湖边散记".toByteArray()
+        val header = ByteBuffer.allocate(280 + title.size).apply {
+            putShort(0, 1)
+            putInt(4, content.size)
+            putShort(8, 1)
+            putShort(10, 4096)
+            if (locked) putShort(12, 2)
+            position(16)
+            put("MOBI".toByteArray())
+            putInt(20, 264)
+            putInt(28, 65001)
+            putInt(36, if (kf8) 8 else 6)
+            putInt(84, 280)
+            putInt(88, title.size)
+            putInt(108, 2)
+            position(280)
+            put(title)
+        }.array()
+        val records = listOf(header, content, landscapePng())
+        return ByteBuffer.allocate(104 + records.sumOf { it.size }).apply {
+            position(60)
+            put("BOOKMOBI".toByteArray())
+            putShort(76, records.size.toShort())
+            position(104)
+            records.forEachIndexed { index, bytes ->
+                putInt(78 + index * 8, position())
+                put(bytes)
+            }
+        }.array()
+    }
+
+    const val markdown = """# 清晨骑行
+
+在湖边看见了 **白鹭** 和芦苇。
+
+> 春天的第一段旅程
+
+| 站名 | 距离 |
+| :--- | ---: |
+| 绿道 | 6 km |
+
+- [x] 下载地图
+- [ ] 带水
+
+~~~kotlin
+val distance = 6
+~~~
+"""
+
+    fun webpage(): String {
+        val image = android.util.Base64.encodeToString(landscapePng(), android.util.Base64.NO_WRAP)
+        return """
+            <!doctype html>
+            <html lang="zh"><head>
+            <meta charset="utf-8">
+            <title>DuoShelf-HTML-111</title>
+            <style>
+              body { margin: 0; color: #173c40; font: 16px/1.7 sans-serif; }
+              main { max-width: 720px; margin: auto; padding: 6%; }
+              small { color:#237b71; font-size: 13px; letter-spacing: 2px; }
+              h1 { margin: 8px 0; font-size: 32px; }
+              img { width:100%; border-radius: 12px; }
+              section { padding: 8px 0; min-height: 120vh; }
+            </style>
+            <script>document.title = 'Scripts must be disabled'</script>
+            </head><body><main>
+            <small>自然观察　/　01</small>
+            <h1>湖岸漫步</h1>
+            <p>清晨，白鹭飞过湖心小岛。</p>
+            <img alt="远山与湖面" src="data:image/png;base64,$image">
+            <section>沿栈道往南，风轻轻吹开了芦苇。</section>
+            <p>黄昏时分，湖面恢复了平静。</p>
+            </main></body></html>
+        """.trimIndent()
+    }
+
+    val code = """
+        package demo
+
+        // Collect the names of nearby lakes.
+        data class Lake(val name: String, val area: Int)
+
+        fun main() {
+            val lakes = listOf(
+                Lake("青海湖", 4625),
+                Lake("洱海", 252),
+                Lake("西湖", 6)
+            )
+
+            for (lake in lakes) {
+                if (lake.area > 100) {
+                    println(lake.name)
+                }
+            }
+        }
+    """.trimIndent()
+
+    fun ledger(): ByteArray {
+        val totals = legacySheet {
+            record(0x204) { cell(0, 0); unicode("线路") }
+            record(0x204) { cell(0, 1); unicode("日期") }
+            record(0x204) { cell(0, 2); unicode("合计") }
+            record(0x204) { cell(1, 0); unicode("湖岸") }
+            record(0x203) { cell(1, 1, 1); double(46044.0) }
+            record(6) { cell(1, 2); double(380.25); write(ByteArray(8)) }
+        }
+        val other = legacySheet { record(0x204) { cell(0, 0); unicode("山顶") } }
+        return legacyContainer("Workbook" to legacyWorkbook(
+            "路线预算" to totals, "hidden" to other, "第二天" to other
+        ) {
+            for (format in listOf(0, 14)) record(0xe0) { short(0); short(format); write(ByteArray(16)) }
+        })
+    }
+
     fun epub(): ByteArray {
         val out = ByteArrayOutputStream()
         ZipOutputStream(out).use { zip ->
@@ -132,12 +267,7 @@ internal object ReaderFixtures {
                 <p>船靠在木桩旁，水轻轻拍着船舷。对岸的山从灰蓝色慢慢变成了青色。</p>
                 <p>我们沿着湖边向北走。木栈道上没有别人，只有一只白鹭在浅水里找鱼。</p>""")
             html("text/after", "<p>午后的阵雨停了。</p><p>木栈道上留下了深深浅浅的水印。</p>")
-            val bitmap = Bitmap.createBitmap(960, 360, Bitmap.Config.ARGB_8888)
-            Canvas(bitmap).landscape(960f,360f)
-            val image = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, image)
-            bitmap.recycle()
-            part("Book/art/lake.png", image.toByteArray())
+            part("Book/art/lake.png", landscapePng())
         }
         return out.toByteArray()
     }

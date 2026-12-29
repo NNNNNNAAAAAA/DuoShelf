@@ -9,6 +9,7 @@
 | [Kotlin 标准库](https://github.com/JetBrains/kotlin) 和 JDK 兼容包 | 2.2.10、1.9.10 | Apache 2.0 |
 | [JetBrains Annotations](https://github.com/JetBrains/java-annotations) | 13.0 | Apache 2.0 |
 | [SMBJ](https://github.com/hierynomus/smbj) 与 [ASN One](https://github.com/hierynomus/asn-one) | 0.15.0、0.6.0 | Apache 2.0 |
+| [commonmark-java](https://github.com/commonmark/commonmark-java) 与表格、删除线、任务列表扩展 | 0.33.0 | [BSD 2-Clause](app/src/main/assets/open-source/commonmark.txt) |
 | [Rapid7 SMBJ-RPC](https://github.com/rapid7/smbj-rpc) | 0.12.13 | [BSD 3-Clause](app/src/main/assets/open-source/smbj-rpc.txt) |
 | [MBassador](https://github.com/bennidi/mbassador) | 1.3.2 | [MIT](app/src/main/assets/open-source/mbassador.txt) |
 | [Bouncy Castle](https://www.bouncycastle.org/) | 1.85.2 | [Bouncy Castle Licence](app/src/main/assets/open-source/bcprov-jdk18on.txt) |

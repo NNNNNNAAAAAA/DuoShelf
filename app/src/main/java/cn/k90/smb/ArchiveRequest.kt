@@ -23,7 +23,7 @@ internal class ArchiveRequest(
     private val legacyChinese: Boolean = false
 ) : BatchRequest {
     override val destination = Storage()
-    override val operation get() = if (extract) "解压" else "压缩"
+    override val operation get() = if (extract) msg(R.string.extract) else msg(R.string.compress)
     override val name get() = if (extract) clip.name else outputName
 
     init {
@@ -33,9 +33,9 @@ internal class ArchiveRequest(
     }
 
     private fun <T> withTree(control: Control, action: (TransferTree) -> T): T {
-        require(clip.items.size <= ArchiveNames.MAX_ENTRIES) { "选择的项目过多" }
+        require(clip.items.size <= ArchiveNames.MAX_ENTRIES) { msg(R.string.too_many_selected) }
         val paths = clip.items.mapTo(HashSet()) { it.path.lowercase() }
-        require(paths.size == clip.items.size) { "不能重复选择同一项目" }
+        require(paths.size == clip.items.size) { msg(R.string.duplicate_selection) }
         control.check()
         if (clip.source.local) clip.items.forEach {
             val file = files.checked(File(it.path), false)
@@ -55,15 +55,15 @@ internal class ArchiveRequest(
             tree.reader(pick.path).use { reader ->
                 val before = reader.stamp()
                 val contents = read(file)
-                if (before != reader.stamp()) throw LocalFailure("压缩包已变化，请重新选择")
+                if (before != reader.stamp()) throw LocalFailure(msg(R.string.archive_changed))
                 return contents
             }
         }
         // Random-access archive formats need a seekable input. Never cache in shared storage.
-        require(pick.item.size in 0..ArchiveNames.space(cache)) { "本机缓存空间不足，无法读取远程压缩包" }
+        require(pick.item.size in 0..ArchiveNames.space(cache)) { msg(R.string.archive_cache_full) }
         val copy = File.createTempFile("archive-", ".tmp", cache)
         try {
-            meter?.begin(Progress(Phase.CHECKPOINT, pick.item.size, plan = plan, info = "正在读取远程压缩包到应用缓存"))
+            meter?.begin(Progress(Phase.CHECKPOINT, pick.item.size, plan = plan, info = msg(R.string.archive_caching)))
             tree.reader(pick.path).use { reader ->
                 copy.outputStream().use { out -> reader.digest(pick.item.size, control, out) { meter?.add(it) } }
             }
@@ -79,12 +79,12 @@ internal class ArchiveRequest(
     }
 
     override fun run(control: Control, meter: Meter) = protect {
-        meter.begin(Progress(Phase.SCANNING, plan = plan, info = operation + "前检查"))
+        meter.begin(Progress(Phase.SCANNING, plan = plan, info = if (extract) msg(R.string.check_before_extract) else msg(R.string.check_before_compress)))
         val parent = files.checked(File(folder))
         if (clip.source.local && !extract) require(clip.items.none {
             it.item.folder && (parent.portablePath + "/").startsWith(it.path + "/", true)
-        }) { "压缩包不能保存在所选文件夹内部" }
-        if (!parent.isDirectory && !parent.mkdir()) throw LocalFailure("无法打开目标目录，请检查存储权限")
+        }) { msg(R.string.archive_inside_source) }
+        if (!parent.isDirectory && !parent.mkdir()) throw LocalFailure(msg(R.string.destination_denied))
         val prefix = ".duoshelf-stage-"
         val stage = if (extract) Files.createTempDirectory(parent.toPath(), prefix).toFile()
             else Files.createTempFile(parent.toPath(), prefix, ".part").toFile()
@@ -99,13 +99,13 @@ internal class ArchiveRequest(
             }
             control.check()
             val copied = meter.view()
-            meter.begin(copied.copy(phase = Phase.PUBLISHING, rate = 0.0, info = "正在保存"))
+            meter.begin(copied.copy(phase = Phase.PUBLISHING, rate = 0.0, info = msg(R.string.saving)))
             files.checked(stage, false)
             val target = LocalFiles.unique(parent, outputName)
             Files.move(stage.toPath(), target.toPath())
             published = true
-            meter.begin(copied.copy(phase = Phase.COMPLETE, total = copied.done, filename = target.name,
-                info = "已" + operation + " " + count + " 个项目\n" + target.name, rate = 0.0))
+            meter.begin(copied.copy(phase = Phase.COMPLETE, total = copied.done, filename = target.name, detailCount = count,
+                info = (if (extract) msg(R.string.extracted_count, count) else msg(R.string.compressed_count, count)) + "\n" + target.name, rate = 0.0))
         } finally {
             if (!published) removeStage(stage)
         }
@@ -116,10 +116,10 @@ internal class ArchiveRequest(
     } catch (e: Exception) {
         when (e) {
             is LocalFailure, is RemoteProblem, is Stopped, is ReadFailure, is IllegalArgumentException -> throw e
-            is MemoryLimitException -> throw LocalFailure("7z 所需内存过大，请使用其他应用打开", e)
-            is PasswordRequiredException -> throw LocalFailure("请输入压缩包密码", e)
-            else -> throw LocalFailure(if (extract) "无法读取压缩包，请检查密码、格式、完整性和本机空间"
-                else "压缩失败，请检查可用空间、访问权限和源文件", e)
+            is MemoryLimitException -> throw LocalFailure(msg(R.string.seven_memory), e)
+            is PasswordRequiredException -> throw LocalFailure(msg(R.string.enter_archive_password), e)
+            else -> throw LocalFailure(if (extract) msg(R.string.cannot_read_archive)
+                else msg(R.string.compress_failed), e)
         }
     }
 
@@ -138,7 +138,7 @@ internal class ArchiveRequest(
                 }
             })
         } catch (e: IOException) {
-            throw LocalFailure("未能清理临时项目，请检查目标目录中的 " + stage.name, e)
+            throw LocalFailure(msg(R.string.cleanup_failed, stage.name), e)
         }
     }
 

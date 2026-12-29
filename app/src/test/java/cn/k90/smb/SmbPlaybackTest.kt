@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.random.Random
 
-class SmbPlaybackTest {
+class SmbPlaybackTest : LocalizedTest() {
     private val page = SmbPlayback.PAGE
     private val large = Stamp((1L shl 32) + 11003, 1, 2, 3, 4, "server")
     private fun byte(at: Long): Byte = (at xor (at ushr 7) xor (at ushr 26)).toByte()

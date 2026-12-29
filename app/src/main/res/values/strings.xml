@@ -1,15 +1,1138 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="archive_gbk_names">强制按旧版中文编码读取文件名（GBK）</string>
+
+    <!-- Archive and reader controls -->
+    <string name="archive_gbk_names">Read file names as legacy Chinese (GBK)</string>
     <string name="document_pages">%1$d / %2$d</string>
-    <string name="document_tv_turn_pages">%1$d / %2$d\u2003左右翻页 · 确定调出工具</string>
-    <string name="document_tv_tools">%1$d / %2$d\u2003确定调出工具</string>
+    <string name="document_tv_turn_pages">%1$d / %2$d\u2003← → Turn pages · OK Tools</string>
+    <string name="document_tv_tools">%1$d / %2$d\u2003OK for tools</string>
     <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>
-    <string name="pdf_range">请输入 1 至 %1$d 的页码</string>
-    <string name="pdf_opening">正在绘制第 %1$d 页…</string>
-    <string name="pdf_description">PDF 第 %1$d 页，共 %2$d 页</string>
-    <string name="chapter_label">%1$d　%2$s</string>
-    <string name="chapter_current">第 %1$d 章 · %2$s</string>
-    <string name="chapter_parts">第 %1$d 章 · 第 %2$d / %3$d 节 · %4$s</string>
-    <string name="chapter_tv">%1$d / %2$d 章\u2003左右翻阅 · 确认选目录</string>
-    <string name="chapter_loading">正在打开第 %1$d 章…</string>
+    <string name="pdf_range">Enter a page from 1 to %1$d</string>
+    <string name="pdf_opening">Rendering page %1$d…</string>
+    <string name="pdf_description">PDF page %1$d of %2$d</string>
+    <string name="chapter_label">%1$d\u2003%2$s</string>
+    <string name="chapter_current">Chapter %1$d · %2$s</string>
+    <string name="chapter_parts">Chapter %1$d · Part %2$d of %3$d · %4$s</string>
+    <string name="chapter_tv">Chapter %1$d/%2$d\u2003← → Browse · OK Contents</string>
+    <string name="chapter_loading">Opening chapter %1$d…</string>
+
+    <!-- Address -->
+    <string name="invalid_address">Enter a valid server address</string>
+    <string name="protocol_mismatch">The address does not match the selected protocol</string>
+    <string name="credentials_in_address">Enter the username and password separately. Remove them from the address.</string>
+    <string name="address_query">Remove query parameters and fragments from the address</string>
+    <string name="check_ipv6">Check the IPv6 address format</string>
+    <string name="ipv6_bracket">Missing closing bracket in the IPv6 address</string>
+    <string name="invalid_ipv6">Invalid IPv6 address</string>
+    <string name="invalid_host">Invalid host name</string>
+    <string name="invalid_port">Enter a valid port</string>
+    <string name="invalid_path_encoding">Invalid folder encoding in the address</string>
+    <string name="conflicting_path">Different folders specified. Set the folder in just one field.</string>
+    <string name="invalid_start_folder">Invalid starting folder</string>
+
+    <!-- ArchiveActions -->
+    <string name="select_files">Select files or folders first</string>
+    <string name="reconnect_archive">Reconnect to open the archive</string>
+    <string name="archive_default_name">Archive (%1$s)</string>
+    <string name="extract_title">Extract %1$s</string>
+    <string name="compress_title">Compress %1$s</string>
+    <string name="compress_many">Compress %1$s items</string>
+    <string name="extract_folder">Output folder name</string>
+    <string name="archive_name">Archive name</string>
+    <string name="archive_password">Archive password</string>
+    <string name="password_if_any">Password (if any)</string>
+    <string name="set_password">Set password</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="extract_unique">Creates a separate folder. Adds a number if the name is taken.</string>
+    <string name="archive_plain">This format does not support encryption. Duplicate names are numbered.</string>
+    <string name="archive_no_password">Leave blank for no encryption. File names stay visible even with a password.</string>
+    <string name="archive_zip_aes">AES encrypts the contents. Names stay visible. For Chinese passwords across devices, use 7z.</string>
+    <string name="archive_aes">AES encrypts the contents. Names stay visible. The password is only used for this task.</string>
+    <string name="rar_single">Single-volume RAR4 / RAR5</string>
+    <string name="archive_cache_hint">Listing or extracting temporarily saves the entire archive on this device.</string>
+    <string name="keep_archive">Keeps the original archive</string>
+    <string name="folder_count">Folders: %1$s</string>
+    <string name="file_count">Files: %1$s</string>
+    <string name="review_selection">Review</string>
+    <string name="archive_selection">Items to compress</string>
+    <string name="first_three_hundred">…Showing the first 300 items only</string>
+    <string name="switch_plain">Switch to an unencrypted format?</string>
+    <string name="switch_erases_password">%1$s does not support passwords. Switching clears the password and creates an unencrypted archive.</string>
+    <string name="clear_and_switch">Clear and switch</string>
+    <string name="archive_remote_hint">Remote files are read-only. The archive is saved locally.</string>
+    <string name="new_folder">New folder</string>
+    <string name="save_locally">Save to device</string>
+    <string name="choose_location">Choose location</string>
+    <string name="choose_local_location">Choose a local folder</string>
+    <string name="current_folder">Current folder</string>
+    <string name="downloads_folder">Downloads folder</string>
+    <string name="device_storage">Device storage</string>
+    <string name="browse_local">Browse local folders</string>
+    <string name="task_running">Wait for the current task to finish and try again</string>
+    <string name="save_name_required">Enter a name to save</string>
+    <string name="reading_archive">Reading archive…</string>
+    <string name="cache_local_size">Cache on device · %1$s</string>
+    <string name="stop">Stop</string>
+    <string name="start_task_failed">Cannot start. Check Transfers and system restrictions.</string>
+    <string name="open_with">Open with</string>
+    <string name="list_archive">View contents</string>
+    <string name="start_extract">Extract</string>
+    <string name="start_compress">Compress</string>
+    <string name="archive_contents">Archive contents</string>
+    <string name="list_limit">Showing first %1$s only</string>
+    <string name="entry_count">Items: %1$s</string>
+    <string name="encrypted">Encrypted</string>
+
+    <!-- ArchiveFolders -->
+    <string name="parent_folder">Parent folder</string>
+    <string name="choose_save_folder">Choose destination folder</string>
+    <string name="cancel">Cancel</string>
+    <string name="save_here">Save here</string>
+    <string name="loading_folder">Loading folder…</string>
+    <string name="no_subfolders">No subfolders here</string>
+
+    <!-- ArchiveNames -->
+    <string name="extracted_files">Extracted files</string>
+    <string name="unsafe_name">Unsafe name or invalid encoding</string>
+    <string name="archive_path_invalid">Archive contains an absolute or invalid path</string>
+    <string name="too_many_entries">Too many items or levels. Process in smaller batches.</string>
+    <string name="invalid_size">File size is invalid or exceeds the limit</string>
+    <string name="extract_too_large">Extracted size too large or insufficient space</string>
+    <string name="archive_many_folders">Too many folders in the archive</string>
+    <string name="archive_name_conflict">Duplicate names or file and folder conflicts. Process separately.</string>
+
+    <!-- ArchiveReader -->
+    <string name="writing_locally">Writing to device</string>
+    <string name="extract_sequential">Extracting in order. Size updates as it runs.</string>
+    <string name="rar_multiple">Multi-volume RAR is unsupported. Open the first part in another app.</string>
+    <string name="encrypted_names">File names are encrypted. Enter the archive password.</string>
+    <string name="archive_needs_password">Archive password required</string>
+    <string name="zip_multiple">Split ZIP or incomplete directory is unsupported</string>
+    <string name="unsupported_seven_entry">Unsupported 7z entry</string>
+    <string name="seven_missing_name">Missing file name in 7z</string>
+    <string name="seven_incomplete">Incomplete 7z data</string>
+    <string name="tar_header">Special file or damaged TAR header</string>
+    <string name="tar_trailing">Unexpected data at end of TAR</string>
+    <string name="tar_incomplete">Incomplete TAR archive</string>
+    <string name="extract_length">Extracted size does not match</string>
+    <string name="archive_links">Archive contains links or special files</string>
+    <string name="extract_folder_changed">Destination folder changed</string>
+    <string name="extract_interrupted">Read interrupted during extraction</string>
+    <string name="extract_path_changed">Extraction path changed</string>
+    <string name="extract_oversized">Extracted data exceeds the declared size</string>
+    <string name="low_space">Not enough storage space</string>
+    <string name="compressed_eof">Compressed data ended early</string>
+    <string name="rar_index_limit">RAR index too large. Open in another app.</string>
+    <string name="tar_limit">Extracted TAR contents too large</string>
+
+    <!-- ArchiveRequest -->
+    <string name="extract">Extract</string>
+    <string name="compress">Compress</string>
+    <string name="too_many_selected">Too many items selected</string>
+    <string name="duplicate_selection">An item can only be selected once</string>
+    <string name="archive_changed">Archive changed. Select it again.</string>
+    <string name="archive_cache_full">Not enough local cache space for this remote archive</string>
+    <string name="archive_caching">Caching remote archive</string>
+    <string name="check_before_extract">Checking before extraction</string>
+    <string name="check_before_compress">Checking before compression</string>
+    <string name="archive_inside_source">Save the archive outside the selected folders</string>
+    <string name="destination_denied">Cannot open destination. Check storage permissions.</string>
+    <string name="saving">Saving</string>
+    <string name="extracted_count">Items extracted: %1$s</string>
+    <string name="compressed_count">Items compressed: %1$s</string>
+    <string name="seven_memory">7z needs too much memory. Use another app.</string>
+    <string name="enter_archive_password">Enter the archive password</string>
+    <string name="cannot_read_archive">Cannot read archive. Check the password, format, integrity and free space.</string>
+    <string name="compress_failed">Compression failed. Check free space, permissions and source files.</string>
+    <string name="cleanup_failed">Could not remove temporary data. Check %1$s in the destination folder.</string>
+
+    <!-- ArchiveWriter -->
+    <string name="cannot_compress_links">Cannot compress symbolic links, reparse points or special files</string>
+    <string name="password_unsupported">This format does not support passwords</string>
+    <string name="item_count">Items: %1$s</string>
+    <string name="rar_read_only">RAR supports extraction only</string>
+    <string name="checking_source">Checking source folder</string>
+
+    <!-- Benchmark -->
+    <string name="empty_speed_test">Cannot test speed with an empty file</string>
+
+    <!-- BrowserPages -->
+    <string name="close">Close</string>
+    <string name="home">Home</string>
+    <string name="transfer_center">Transfers</string>
+    <string name="connections">Remote connections</string>
+    <string name="my_favorites">My favorites</string>
+    <string name="trash">Trash</string>
+    <string name="share">Share</string>
+    <string name="new_tab">New tab</string>
+    <string name="windows">Windows</string>
+    <string name="tab_hint">Browse another folder independently</string>
+    <string name="enable_dual">Show two panes</string>
+    <string name="disable_dual">One pane</string>
+    <string name="dual_side">Two panes side by side</string>
+    <string name="dual_hint">Stacked in portrait, side by side in landscape</string>
+    <string name="new_system_window">New system window</string>
+    <string name="system_window_hint">Android manages separate tasks and split screen</string>
+    <string name="tab_number">Tab %1$s</string>
+    <string name="current">Current</string>
+    <string name="close_tab_number">Close tab %1$s</string>
+    <string name="windows_count">Windows · %1$s</string>
+    <string name="back">Back</string>
+    <string name="local">Local</string>
+    <string name="remote">Remote</string>
+    <string name="transfers">Transfers</string>
+    <string name="app_name">DuoShelf</string>
+    <string name="app_short_name">DuoShelf</string>
+    <string name="favorites">Favorites</string>
+
+    <!-- Checkpoint -->
+    <string name="checkpoint_version">Incompatible resume data version</string>
+    <string name="checkpoint_corrupt">Resume data is damaged</string>
+
+    <!-- ClipboardActions -->
+    <string name="connection_removed">Connection removed</string>
+    <string name="refresh_select">Refresh and select again</string>
+    <string name="select_first">Select items first</string>
+    <string name="open_parent_first">Open the containing folder from Favorites first</string>
+    <string name="cut_hint">Cut. Open the destination folder and paste.</string>
+    <string name="copy_hint">Copied. Paste in another folder or window.</string>
+    <string name="copy_first">Copy or cut first</string>
+    <string name="open_destination">Open the destination folder first</string>
+    <string name="already_here">Selection is already in this folder</string>
+    <string name="paste_again">Selection or location changed. Paste again.</string>
+    <string name="copy_details">Creates a copy and keeps the original. Duplicate names are changed automatically.</string>
+    <string name="direct_move_details">Moves directly within the same SMB share. Duplicate names are changed automatically.</string>
+    <string name="local_move_details">After verification, local originals go to the trash and empty folders are removed.</string>
+    <string name="remote_move_details">After all copies are verified, the originals will be deleted from the source device. The local trash cannot restore remote files.</string>
+    <string name="move_question">Move “%1$s”?</string>
+    <string name="move_many_question">Move %1$s items?</string>
+    <string name="copy_question">Copy “%1$s”?</string>
+    <string name="copy_many_question">Copy %1$s items?</string>
+    <string name="source_target">From: %1$s\n\nTo: %2$s</string>
+    <string name="confirm_move">Move</string>
+    <string name="confirm_copy">Copy</string>
+    <string name="clipboard_retained">A task is running. Clipboard kept.</string>
+    <string name="resolve_resume">Resume or discard the saved transfer first</string>
+    <string name="no_remote_size">Server did not return the file size</string>
+    <string name="transfer_start_failed">Cannot start transfer. Check active tasks and system restrictions.</string>
+    <string name="item_changed_retry">Item changed. Refresh and retry.</string>
+    <string name="destination_taken">Destination name already in use</string>
+
+    <!-- Connections -->
+    <string name="connection_missing">Connection not found</string>
+    <string name="sign_in_manager">Sign in to DuoShelf first</string>
+    <string name="password_unlock_failed">Cannot unlock the saved password. Sign in again.</string>
+
+    <!-- Dav -->
+    <string name="dav_denied">WebDAV sign-in failed or permission denied</string>
+    <string name="dav_redirect">Enter the redirected WebDAV address. Credentials are not forwarded.</string>
+    <string name="dav_missing">WebDAV path not found</string>
+    <string name="remote_changed">Remote file changed. Select it again.</string>
+    <string name="dav_request_failed">WebDAV request failed (HTTP %1$s)</string>
+    <string name="dav_multistatus">Missing WebDAV Multi-Status response</string>
+    <string name="dav_folder_large">WebDAV folder too large. Open a subfolder directly.</string>
+    <string name="dav_xml">Unsupported XML declaration in WebDAV response</string>
+    <string name="xml_external">External XML entities are blocked</string>
+    <string name="dav_unconfirmed">WebDAV operation not confirmed (HTTP %1$s)</string>
+    <string name="dav_etag">No strong WebDAV ETag. Could not verify the file version. Original kept.</string>
+    <string name="dav_incomplete">Incomplete WebDAV file information</string>
+    <string name="dav_no_length">WebDAV did not return the file size</string>
+    <string name="dav_range">Invalid WebDAV range response. Stopped to protect the file.</string>
+
+    <!-- DirectoryPage -->
+    <string name="jump_parent">Go to parent folder</string>
+    <string name="all_shares">All shares</string>
+    <string name="up">Up</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="unfavorite_folder">Remove folder from favorites</string>
+    <string name="favorite_folder">Add folder to favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="selected_count">Selected: %1$s</string>
+    <string name="folder_actions">Folder actions</string>
+    <string name="trash_long_press">Press and hold to delete permanently</string>
+    <string name="favorite_sources">Local and remote favorites</string>
+    <string name="recent_hundred">100 most recently changed local files</string>
+    <string name="local_files">Local files</string>
+    <string name="file_actions">File actions</string>
+    <string name="folder_path">Folder path · %1$s</string>
+    <string name="unmount">Unmount</string>
+    <string name="mount">Mount</string>
+    <string name="deselect_all">Deselect all</string>
+    <string name="select_all">Select all</string>
+    <string name="search">Search</string>
+    <string name="list_view">List view</string>
+    <string name="grid_view">Grid view</string>
+    <string name="done">Done</string>
+    <string name="opening">Opening…</string>
+    <string name="specify_share">Specify share name</string>
+    <string name="sign_in_again">Sign in again</string>
+    <string name="manage_permissions">Storage permissions</string>
+    <string name="reload">Reload</string>
+    <string name="trash_empty">Trash is empty</string>
+    <string name="no_favorites_match">No matching favorites</string>
+    <string name="tv_favorite_hint">Select a file or folder, press Right and choose Add to favorites</string>
+    <string name="favorite_hint">Tap the star or hold a file or folder to add it to favorites</string>
+    <string name="no_shares">No available shares listed</string>
+    <string name="no_items_match">No matching items</string>
+    <string name="enter_share">Enter share name manually</string>
+    <string name="favorited">In favorites</string>
+    <string name="pending_move">Ready to move</string>
+    <string name="pending_copy">Ready to copy</string>
+    <string name="shared_folder">Shared folder</string>
+    <string name="folder">Folder</string>
+    <string name="filter_folder">Filter folder</string>
+    <string name="search_folder">Search this folder</string>
+    <string name="copy">Copy</string>
+    <string name="cut">Cut</string>
+    <string name="trash_action">Trash</string>
+    <string name="delete">Delete</string>
+    <string name="select_destination">Choose a destination folder</string>
+    <string name="from_storage">From %1$s</string>
+    <string name="pick_location">Choose folder</string>
+    <string name="paste_count">Paste (%1$s)</string>
+    <string name="cancel_paste">Cancel paste</string>
+
+    <!-- DirectoryUpdates -->
+    <string name="grant_storage_first">Allow file management first</string>
+    <string name="refresh_failed">Refresh failed. Retrying shortly.</string>
+    <string name="refresh_paused">Auto-refresh paused. Refresh manually.</string>
+
+    <!-- DiskTree -->
+    <string name="cannot_read_local_folder">Cannot read local folder. Check permissions.</string>
+    <string name="regular_files_only">Only regular files are supported</string>
+    <string name="local_source_changed">Local source file changed</string>
+    <string name="create_folder_failed">Cannot create folder. Check permissions and name conflicts.</string>
+    <string name="destination_full">Not enough space at the destination</string>
+    <string name="no_overwrite">Destination already exists. Nothing overwritten.</string>
+    <string name="type_changed">File type changed</string>
+
+    <!-- DocumentActivity -->
+    <string name="reopen_from_folder">Reopen the file from its folder</string>
+    <string name="reading">Reading…</string>
+    <string name="back_to_files">Back to files</string>
+    <string name="find_text">Find text</string>
+    <string name="previous_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="contents">Contents</string>
+    <string name="go_to_page">Go to page</string>
+    <string name="encoding">Encoding</string>
+    <string name="font_smaller">Smaller text</string>
+    <string name="font_larger">Larger text</string>
+    <string name="reading_temporary">Caching %1$s</string>
+    <string name="preview_unavailable">Preview unavailable</string>
+    <string name="retry">Retry</string>
+    <string name="change_chapter">Change chapter</string>
+    <string name="open_in_app">Open in another app</string>
+    <string name="select_page">Select page</string>
+    <string name="select_encoding">Choose text encoding</string>
+    <string name="automatic">Automatic</string>
+    <string name="find_chapter">Find in chapter</string>
+    <string name="enter_query">Enter search text</string>
+    <string name="find_next">Find next</string>
+    <string name="text_not_found">No matches in the preview</string>
+
+    <!-- DocumentParts -->
+    <string name="document_invalid_parts">Document has duplicate or invalid parts</string>
+    <string name="document_missing_body">Document body missing. Open in another app.</string>
+    <string name="document_too_large">Document exceeds the preview limit</string>
+    <string name="document_bad_size">Invalid document size</string>
+    <string name="document_corrupt">Document integrity check failed</string>
+    <string name="document_xml">Unsupported XML declaration in document</string>
+    <string name="external_entities">External entities are blocked</string>
+    <string name="document_complex">Document structure too complex</string>
+
+    <!-- DownloadStore -->
+    <string name="save_via_local">Choose a local folder to save the file</string>
+    <string name="resume_unreadable">Resume data unreadable. Stopped to protect local files.</string>
+    <string name="task_changed">Task changed. Refresh Transfers and retry.</string>
+    <string name="unfinished_download">Resume or discard the unfinished download first</string>
+    <string name="create_download_folder">Cannot create the Download folder</string>
+    <string name="temp_create_failed">Cannot create temporary file</string>
+    <string name="temp_download_failed">Cannot create temporary file in Download</string>
+    <string name="space_needed">Not enough space. Still needed: %1$s. Available: %2$s.</string>
+    <string name="folder_needs_permission">Allow file management to access this folder</string>
+    <string name="system_download_unsupported">This version cannot open system download entries</string>
+    <string name="temp_query_failed">Cannot query temporary file in Download</string>
+    <string name="temp_missing">No temporary file in the selected folder</string>
+    <string name="resume_expired">Discard this resume point. The file expired, was finalized or no longer belongs to DuoShelf.</string>
+    <string name="temp_open_failed">Cannot open temporary file in Download</string>
+    <string name="temp_invalid">Invalid temporary file state. File not finalized.</string>
+    <string name="download_publish_failed">Cannot finalize file in Download</string>
+    <string name="temp_clean_failed">Cannot remove temporary file in selected folder</string>
+    <string name="temp_remove_failed">Cannot remove temporary item</string>
+    <string name="download_stalled">Writing to Download stalled</string>
+
+    <!-- EpubBook -->
+    <string name="epub_incomplete">Incomplete EPUB directory</string>
+    <string name="epub_open_failed">Cannot open EPUB. File may be damaged or unsupported.</string>
+    <string name="chapter_truncated">Showing only the first 262,144 characters of this chapter</string>
+    <string name="chapter_unavailable">Cannot preview this chapter. Choose another from Contents or open in another app.</string>
+    <string name="illustration">Illustration</string>
+    <string name="chapter_empty">No text to preview. Choose another chapter.</string>
+
+    <!-- EpubPackage -->
+    <string name="ebook_entity">Unsupported entity declaration in e-book</string>
+    <string name="ebook_declaration">Unsupported document declaration in e-book</string>
+    <string name="epub_metadata">EPUB book information missing</string>
+    <string name="ebook_encrypted">Encrypted e-book. Use an authorized reader.</string>
+    <string name="ebook_resources">Too many resources or duplicate IDs in e-book</string>
+    <string name="ebook_chapter_limit">More than 4,096 chapters. Use another reader.</string>
+    <string name="ebook_body_encrypted">Encrypted book text. Use an authorized reader.</string>
+    <string name="epub_no_text">No EPUB text available. It may be encrypted or use an unsupported layout.</string>
+    <string name="chapter_number">Chapter %1$s</string>
+
+    <!-- EpubViews -->
+    <string name="chapter_list">Table of contents</string>
+    <string name="filter_chapters">Filter chapters</string>
+    <string name="chapter_query">Chapter title or number</string>
+    <string name="no_chapters">No matching chapters</string>
+
+    <!-- FavoriteActions -->
+    <string name="favorite_access">Local · File access required</string>
+    <string name="favorite_unavailable">Local · File missing or storage disconnected</string>
+    <string name="sign_in_needed">Sign-in required</string>
+    <string name="connection_changed_retry">Connection changed. Refresh and retry.</string>
+    <string name="favorite_added">Added to favorites</string>
+    <string name="favorite_removed">Removed from favorites</string>
+    <string name="connection_reopen">Connection changed. Open again.</string>
+    <string name="local_unavailable">Location unavailable. Check the original file or storage device.</string>
+    <string name="original_connection_gone">Original connection changed or removed</string>
+    <string name="open_folder">Open folder</string>
+    <string name="open_file">Open file</string>
+    <string name="another_app">Choose another app</string>
+    <string name="keep_originals">Keeps original files and folders</string>
+    <string name="open_containing">Open containing folder</string>
+    <string name="open_new_tab">Open in new tab</string>
+    <string name="multi_select">Select multiple</string>
+
+    <!-- FileActions -->
+    <string name="name_required">Enter a name</string>
+    <string name="ok">OK</string>
+    <string name="task_active">A task is already running</string>
+    <string name="resolve_checkpoint">Resume or discard the previous transfer first</string>
+    <string name="duplicate_here">Make a copy here</string>
+    <string name="choose_target">Choose destination</string>
+    <string name="name">Name</string>
+    <string name="new_folder_at">New folder in “%1$s”</string>
+    <string name="share_by_name">Open share by name</string>
+    <string name="unmount_here">Unmount this location</string>
+    <string name="mount_documents">Mount in Android Files</string>
+    <string name="smb_read_only">Read-only SMB</string>
+    <string name="switch_connection">Switch connection</string>
+    <string name="select_multiple">Select multiple items</string>
+    <string name="sort_by">Sort by</string>
+    <string name="reverse_sort">Reversed</string>
+    <string name="sort_hint">Saved for this location. Select again to reverse.</string>
+    <string name="refresh_folder">Refresh folder</string>
+    <string name="location_new_tab">Open here in a new tab</string>
+    <string name="go_home">Go home</string>
+    <string name="rename">Rename</string>
+    <string name="file_name">File name</string>
+    <string name="rename_remote">Rename remote item</string>
+    <string name="restore">Restore</string>
+    <string name="delete_permanently_question">Delete permanently?</string>
+    <string name="delete_permanently_body">“%1$s” and its contents will be removed from this device. This cannot be undone.</string>
+    <string name="delete_forever">Delete permanently</string>
+    <string name="restore_original">Restore to original folder</string>
+    <string name="irreversible">Cannot be undone</string>
+    <string name="temporary_full_file">Temporarily cache full file · %1$s</string>
+    <string name="read_on_demand">Read remote file on demand</string>
+    <string name="preview_as_text">Preview as text</string>
+    <string name="first_text_limit">Reads the first 256 KiB only</string>
+    <string name="share_file">Share…</string>
+    <string name="archive_formats">ZIP, 7z or TAR</string>
+    <string name="move_to_trash">Move to trash</string>
+    <string name="remote_delete_hint">Deletes from server. Local trash cannot restore it.</string>
+    <string name="copy_to_downloads">Copy to local Downloads</string>
+    <string name="save_download">Save directly to Download</string>
+    <string name="advanced_transfer">Advanced transfer options</string>
+    <string name="speed_concurrency_hash">Speed test, parallel reads and verification</string>
+    <string name="specify_hash">Enter SHA-256 checksum</string>
+    <string name="mount_folder">Mount this folder</string>
+    <string name="mount_hint">Read-only access in the system file picker</string>
+    <string name="properties">Properties</string>
+    <string name="select_file">Select a file first</string>
+    <string name="trash_one">You can restore “%1$s” from the local trash.</string>
+    <string name="trash_multiple">Move selection (%1$s) and all contents to the trash. You can restore them later.</string>
+    <string name="trash_question">Move to trash?</string>
+    <string name="send_to_trash">Move</string>
+    <string name="open_tabs">Open tabs</string>
+    <string name="other_connections">Other connections</string>
+
+    <!-- Format -->
+    <string name="duration_seconds">%1$s s</string>
+    <string name="calculating">Calculating…</string>
+    <string name="duration_hours">%1$s h %2$s min</string>
+    <string name="duration_minutes">%1$s min %2$s s</string>
+
+    <!-- Home -->
+    <string name="storage_used">%1$s%% used</string>
+    <string name="open">Open</string>
+    <string name="free_of">free of %1$s</string>
+    <string name="file_manager">File manager</string>
+    <string name="settings">Settings</string>
+    <string name="free_space">%1$s free</string>
+    <string name="downloads">Downloads</string>
+    <string name="pictures">Images</string>
+    <string name="video">Videos</string>
+    <string name="audio">Audio</string>
+    <string name="documents">Documents</string>
+    <string name="archives">Archives</string>
+    <string name="packages">APKs</string>
+    <string name="recent_files">Recent files</string>
+    <string name="dual_pane">Two panes</string>
+    <string name="new_version_found">Update available · %1$s</string>
+    <string name="update_downloaded">Update downloaded. Tap to install.</string>
+    <string name="view_changes">See what’s new</string>
+    <string name="add">Add</string>
+    <string name="all">All</string>
+    <string name="list_shares_hint">SMB 2 · SMB 3 / Discover shares</string>
+    <string name="other_servers">Other servers</string>
+    <string name="add_connection">Add connection</string>
+    <string name="resume_transfer">Resume transfer</string>
+    <string name="manage_mounts">Mounts</string>
+    <string name="remote_control">Remote control</string>
+    <string name="tv_hint">Press Right or Menu in the file list to open actions. Choose with Up or Down and press OK. Press Left to return to the same file.</string>
+    <string name="open_windows">Manage windows</string>
+    <string name="file_settings">File manager settings</string>
+    <string name="hide_dotfiles">Hide dotfiles</string>
+    <string name="show_hidden">Show hidden files</string>
+    <string name="hidden_visible">Hidden items are visible</string>
+    <string name="hidden_invisible">Hidden items are not shown</string>
+    <string name="disable_refresh">Turn off auto-refresh</string>
+    <string name="enable_refresh">Turn on auto-refresh</string>
+    <string name="refresh_on_hint">On · Checks the foreground folder and keeps your position</string>
+    <string name="refresh_off_hint">Off · Refresh manually in the folder menu</string>
+    <string name="refresh_on">Auto-refresh enabled</string>
+    <string name="refresh_off">Auto-refresh disabled</string>
+    <string name="disable_thumbnails">Hide local thumbnails</string>
+    <string name="enable_thumbnails">Show local thumbnails</string>
+    <string name="local_thumbnail_hint">Image and video previews are generated on this device only</string>
+    <string name="unmetered">Unmetered networks only</string>
+    <string name="all_networks">All networks</string>
+    <string name="no_auto_read">Don’t load automatically</string>
+    <string name="remote_thumbnails">Remote image thumbnails</string>
+    <string name="memory_only">Memory cache only</string>
+    <string name="thumbnail_policy_hint">Visible images load on demand, up to 4 MiB each. For larger JPEGs, DuoShelf looks for an embedded thumbnail. You can still open images when this is off.</string>
+    <string name="file_access">Local file access</string>
+    <string name="access_granted">File management allowed</string>
+    <string name="access_required">Permission needed to manage and save files</string>
+    <string name="download_without_access">Copy one file to Download without permission</string>
+    <string name="system_mounts">System mounts</string>
+    <string name="mount_share_hint">Add SMB shares to the Android file picker</string>
+    <string name="window_options">Windows and split view</string>
+    <string name="version_updates">Version and updates</string>
+    <string name="current_release">Version %1$s · GitHub Releases</string>
+    <string name="about">About DuoShelf</string>
+    <string name="two_way">Local and remote · Two-way transfers</string>
+    <string name="about_text">Supports SMB 2/3, SFTP, FTP, FTPS and WebDAV.\n\nHold a file or folder to copy, cut or select multiple items. Open a local or remote destination and paste. Use the window button for tabs or two panes. On TV, press Right for actions and Left to return to the same row.\n\nSMB mounts use the Android document picker to read on demand. Unsaved passwords stay in memory only while the app process runs.</string>
+    <string name="got_it">Got it</string>
+    <string name="view_details">View details</string>
+    <string name="awaiting_resume">Ready to resume</string>
+    <string name="discard_checkpoint">Discard progress</string>
+    <string name="discard_question">Discard progress?</string>
+    <string name="discard_hint">Removes only this transfer’s unfinished temporary file.</string>
+    <string name="discard">Discard</string>
+    <string name="clear_bad_checkpoint">Remove damaged resume data</string>
+    <string name="clear_checkpoint_question">Clear resume data?</string>
+    <string name="clear_checkpoint_hint">Only unreadable records are removed. Unidentified temporary files are kept.</string>
+    <string name="clean">Clean up</string>
+    <string name="completed">Completed</string>
+    <string name="clear_history">Clear history</string>
+    <string name="clear_history_question">Clear transfer history?</string>
+    <string name="clear_history_hint">Keeps source and destination files.</string>
+    <string name="clear">Clear</string>
+    <string name="no_transfers">No completed transfers yet</string>
+    <string name="transfer_empty_hint">Hold an item to copy or cut, then paste in a local or remote folder</string>
+    <string name="saved_destination">Saved to %1$s</string>
+    <string name="open_directory">Open folder</string>
+    <string name="copy_hash">Copy hash</string>
+    <string name="select_original_account">Choose original account</string>
+    <string name="add_original_server">Add the original server connection first</string>
+
+    <!-- LocalFiles -->
+    <string name="invalid_name">Name invalid or too long</string>
+    <string name="many_duplicates">Too many files with the same name</string>
+    <string name="path_not_managed">Path outside accessible storage</string>
+    <string name="unsafe_storage_path">Storage roots, out-of-bounds paths and symlinks are protected</string>
+    <string name="protected_folder">Protected folder</string>
+    <string name="folder_read_denied">Cannot read this folder. Check access permissions.</string>
+    <string name="new_folder_conflict">Cannot create folder. Name may be taken.</string>
+    <string name="move_denied">Cannot move or rename. Check permissions.</string>
+    <string name="folder_inside_itself">Cannot put a folder inside itself or a subfolder</string>
+    <string name="source_gone">Source file no longer exists</string>
+    <string name="move_across_volumes">Copy between drives first. Verify the copy before removing originals.</string>
+    <string name="create_destination_failed">Cannot create destination folder</string>
+    <string name="unreadable_subfolders">Some subfolders are unreadable. Originals kept.</string>
+    <string name="source_changed_kept">Source changed during copy. Original kept.</string>
+    <string name="create_trash_failed">Cannot create trash folder</string>
+    <string name="trash_record_failed">Cannot create trash entry</string>
+    <string name="restore_folder_failed">Cannot restore original folder</string>
+    <string name="empty_folder_failed">Cannot empty this folder</string>
+
+    <!-- MainActivity -->
+    <string name="view_task">View task</string>
+    <string name="storage_legacy_reason">Storage permission is required to read, manage and save local files.</string>
+    <string name="storage_reason">Allow file access to browse local storage, copy and move files. You can browse remote shares and copy individual files to Download without it.</string>
+    <string name="allow_files">Allow file management</string>
+    <string name="grant_access">Grant access</string>
+    <string name="storage_settings_missing">File access settings unavailable. Grant access in device settings.</string>
+    <string name="local_task_active">A local operation is already running</string>
+    <string name="operation_done">Done · %1$s</string>
+    <string name="stopped_keep_completed">Stopped. Completed items were kept.</string>
+    <string name="local_task_failed">Local operation failed. Check free space and permissions.</string>
+    <string name="show_progress">View transfer progress</string>
+
+    <!-- Network -->
+    <string name="ssh_key_changed">SSH host key changed. Connection refused. Verify the server first.</string>
+    <string name="check_fingerprint">Verify SSH host fingerprint</string>
+    <string name="invalid_directory_path">Invalid folder path</string>
+    <string name="sftp_login_failed">SFTP sign-in failed. Check username, password and sign-in method.</string>
+    <string name="read_regular_only">Only regular files can be read</string>
+    <string name="ftps_cert_mismatch">FTPS data and login connections use different server certificates</string>
+    <string name="ftps_unexpected_data">Unexpected data during FTPS upload</string>
+    <string name="ftp_refused">FTP server refused the connection</string>
+    <string name="ftp_login_failed">FTP sign-in failed. Check account and encryption mode.</string>
+    <string name="ftp_binary_mode">Cannot switch to binary transfer</string>
+    <string name="ftp_directory">Cannot read FTP folder. Check path and permissions.</string>
+    <string name="no_file_info">Server cannot return file information</string>
+    <string name="ftp_read_failed">FTP read failed. Check file access and REST restart support.</string>
+
+    <!-- OfficePreview -->
+    <string name="office_structure">Invalid document structure</string>
+    <string name="office_other_app">Open this format in another app</string>
+    <string name="office_unavailable">Cannot preview. The document may be encrypted, damaged or too complex. Try another app.</string>
+    <string name="no_slides">No slides to preview</string>
+    <string name="slide_number">Slide %1$s</string>
+    <string name="ppt_text">PowerPoint text</string>
+    <string name="word_text">Word text</string>
+    <string name="limited_formatting">Basic formatting only</string>
+    <string name="truncated">Truncated</string>
+    <string name="too_much_sheet_text">Too much spreadsheet text. Open in another app.</string>
+    <string name="no_sheets">No sheets to preview</string>
+    <string name="sheet">Sheet</string>
+    <string name="sheet_empty">(Empty sheet)</string>
+    <string name="excel_values">Excel · Raw values and cached formula results</string>
+
+    <!-- OpenFiles -->
+    <string name="internal_storage">Internal storage</string>
+    <string name="file">File</string>
+    <string name="file_access_expired">File access expired</string>
+    <string name="read_only">Read-only</string>
+
+    <!-- PasteRequest -->
+    <string name="open_share">Open a specific shared folder first</string>
+    <string name="local_downloads">Local Downloads folder</string>
+    <string name="settings_changed">Connection settings changed. Select again.</string>
+    <string name="account_changed">Account changed. Select again.</string>
+    <string name="move">Move</string>
+
+    <!-- PdfActivity -->
+    <string name="reopen_pdf">Reopen the PDF from its folder</string>
+    <string name="fit_width_short">Width</string>
+    <string name="fit_width">Fit width</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="full_page">Page</string>
+    <string name="fit_page">Fit page</string>
+    <string name="zoom_double">Zoom to 2×</string>
+    <string name="pdf_tv_pan">Arrows to pan · OK to reset</string>
+    <string name="pdf_tv_hint">← → Pages · OK Zoom · ↓ Go to page</string>
+    <string name="drag_to_pan">Drag to pan</string>
+    <string name="swipe_hint">Swipe to turn pages · Tap page number to jump</string>
+    <string name="jump_to_page">Go to page</string>
+    <string name="page_number">Page number</string>
+    <string name="go">Go</string>
+    <string name="pdf_password_wrong">Incorrect password or unsupported PDF encryption</string>
+    <string name="pdf_needs_password">This PDF needs a password</string>
+    <string name="pdf_locked">PDF needs a password or uses unsupported encryption. Open in another app.</string>
+    <string name="pdf_protected">PDF · Password protected</string>
+    <string name="pdf_password">PDF password</string>
+    <string name="pdf_enter_password">Enter password to open</string>
+    <string name="password_required">Enter a password</string>
+    <string name="open_pdf">Open PDF</string>
+
+    <!-- PdfChannel -->
+    <string name="page_memory">Page too large for available memory</string>
+    <string name="pdf_isolation">Not connected to isolated PDF service</string>
+    <string name="pdf_invalid">PDF may be damaged or unsupported</string>
+    <string name="pdf_timeout">PDF preview is not responding. Retry or use another app.</string>
+    <string name="pdf_read_failed">Cannot read PDF. Check the file or reopen it.</string>
+
+    <!-- PhotoActivity -->
+    <string name="reopen_image">Reopen the image from its folder</string>
+    <string name="image_reconnect">Connection changed. Reopen the image.</string>
+    <string name="retry_image">Cannot preview image. Tap to retry.</string>
+    <string name="previous_image">Previous image</string>
+    <string name="next_image">Next image</string>
+    <string name="fit_screen">Fit screen</string>
+    <string name="image_tv_pan">Arrows to pan · OK to reset</string>
+    <string name="image_tv_hint">← → Browse · OK Zoom · Menu Open with</string>
+
+    <!-- PhotoSurface -->
+    <string name="preview_cancelled">Preview canceled</string>
+    <string name="image_decode_failed">Cannot decode image</string>
+
+    <!-- PreviewSource -->
+    <string name="preview_unknown_size">Unknown file size. Use another app.</string>
+    <string name="local_file_changed">Local file changed</string>
+    <string name="file_changed_retry">File changed. Refresh and retry.</string>
+    <string name="file_short_read">File read incomplete</string>
+    <string name="remote_preview_limit">Remote %1$s previews need cache space and are limited to %2$s MiB. Try another app.</string>
+    <string name="opening_kind">Opening %1$s…</string>
+
+    <!-- Progress -->
+    <string name="connecting">Connecting</string>
+    <string name="scanning">Checking items</string>
+    <string name="paused">Paused</string>
+    <string name="moving">Moving</string>
+    <string name="review_originals">Copied. Check originals</string>
+    <string name="checking_resume">Checking resume data</string>
+    <string name="testing_speed">Testing speed</string>
+    <string name="copying">Copying</string>
+    <string name="verifying_file">Verifying file</string>
+    <string name="waiting_reconnect">Waiting to reconnect</string>
+    <string name="saving_file">Saving file</string>
+    <string name="cancelled">Canceled</string>
+    <string name="incomplete">Incomplete</string>
+    <string name="speed_test_finished">Speed test complete</string>
+    <string name="transfer_finished">Transfer complete</string>
+
+    <!-- Release -->
+    <string name="update_url_invalid">Invalid update URL</string>
+    <string name="update_redirects">Too many update redirects</string>
+    <string name="update_data_limit">Update information too large</string>
+    <string name="update_invalid">Update package verification failed</string>
+
+    <!-- RemoteDelete -->
+    <string name="delete_changed">Items changed. Refresh and select again.</string>
+    <string name="delete_size_limit">Total size too large. Delete in batches.</string>
+    <string name="delete_unsafe_path">Ambiguous path. Deletion stopped.</string>
+    <string name="delete_protected">Cannot delete temporary transfer items or the trash</string>
+    <string name="select_to_delete">Select items to delete</string>
+    <string name="selection_duplicates">Selection contains duplicates</string>
+    <string name="delete_special">Cannot delete links, reparse points or special files</string>
+    <string name="delete_unknown_length">Cannot verify file size. Deletion stopped.</string>
+    <string name="delete_too_many">Too many items or levels. Delete in batches.</string>
+
+    <!-- RemoteDeleteActions -->
+    <string name="dav_delete_folder">Open a WebDAV folder and select files to delete</string>
+    <string name="cannot_delete">Cannot delete this item</string>
+    <string name="delete_busy">Transfer in progress. Delete these items later.</string>
+    <string name="selection_changed">Folder or selection changed. Select again.</string>
+    <string name="wait_for_task">Wait for the current operation to finish</string>
+    <string name="delete_pending">A saved transfer uses these items. Complete or cancel it first.</string>
+    <string name="counting_remote">Counting remote items…</string>
+    <string name="rechecking_remote">Rechecking remote items…</string>
+    <string name="delete_progress">Deleting %1$s / %2$s</string>
+    <string name="remote_deleted">Deleted from server: %1$s</string>
+    <string name="delete_stopped">Deletion stopped</string>
+    <string name="delete_failed">Could not finish deleting</string>
+    <string name="delete_partial">Some items were deleted</string>
+    <string name="delete_confirmed">Confirmed deleted: %1$s of %2$s.</string>
+    <string name="delete_check_server">Deletion cannot be undone. Refresh to check what remains on the server.</string>
+    <string name="delete_confirmed_count">Confirmed deleted: %1$s</string>
+    <string name="delete_server_warning">These items will be deleted from the server. They cannot be restored from the local trash.</string>
+    <string name="more_selected">Additional selected items: %1$s</string>
+    <string name="folder_count_recursive">Folders including subfolders: %1$s</string>
+    <string name="hidden_count">Hidden items included: %1$s</string>
+    <string name="remote_delete_question">Delete remote items?</string>
+    <string name="confirm_delete">Delete</string>
+
+    <!-- RemotePages -->
+    <string name="my_servers">My servers</string>
+    <string name="connect_nas">Connect to your NAS</string>
+    <string name="nas_hint">Enter the server address and account to list SMB shares. Leave the share name blank.</string>
+    <string name="add_smb">Add SMB connection</string>
+    <string name="manage">Manage</string>
+    <string name="mount_empty_hint">Open an SMB share or subfolder and choose Mount to use it in the system file picker.</string>
+    <string name="choose_protocol">Choose connection type</string>
+    <string name="open_connection">Open connection</string>
+    <string name="new_tab_open">Open in new tab</string>
+    <string name="list_all_shares">List all shares</string>
+    <string name="edit_connection">Edit connection</string>
+    <string name="edit_password_hint">Editing requires re-entering the password</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_hint">Remove saved password and unmount shares for this connection</string>
+    <string name="sign_out_question">Sign out?</string>
+    <string name="sign_out_detail">The server address and username will be kept. Pause active reads first.</string>
+    <string name="remove_connection">Remove connection</string>
+    <string name="server_files_unchanged">Server files stay unchanged</string>
+    <string name="remove_connection_question">Remove connection?</string>
+    <string name="remove_connection_hint">Also removes its password, mounts and favorites. Files on the server stay unchanged.</string>
+    <string name="remove">Remove</string>
+    <string name="connection_options">Options for %1$s</string>
+    <string name="finish_transfer_first">Finish transfers using this connection first</string>
+    <string name="open_share_title">Open share</string>
+    <string name="share_hint">Share name, e.g. downloads</string>
+    <string name="invalid_share">Invalid share name</string>
+    <string name="connect_to">Connect to %1$s</string>
+    <string name="smb_sign_in_hint">Shares appear after sign-in. No folder required.</string>
+    <string name="plaintext_warning">This protocol sends credentials and content in plain text. Use only on trusted networks.</string>
+    <string name="server_address">Server address</string>
+    <string name="address_hint">IP, host name or full address</string>
+    <string name="port">Port</string>
+    <string name="username">Username</string>
+    <string name="windows_account">Windows account</string>
+    <string name="password">Password</string>
+    <string name="enter_password">Enter password</string>
+    <string name="connection_name">Connection name</string>
+    <string name="connection_name_hint">Optional, defaults to server address</string>
+    <string name="domain">Domain</string>
+    <string name="optional">Optional</string>
+    <string name="start_path">Starting path</string>
+    <string name="optional_share_hint">Blank for all shares, or enter downloads</string>
+    <string name="dav_path_hint">Optional, e.g. /dav</string>
+    <string name="share_subfolder">Share or subfolder (optional)</string>
+    <string name="more_options">More options\u0020\u0020＋</string>
+    <string name="less_options">Fewer options\u0020\u0020−</string>
+    <string name="save_password">Save encrypted password on this device</string>
+    <string name="connect_save">Connect and save</string>
+    <string name="enter_username">Enter username</string>
+    <string name="connecting_wait">Connecting…</string>
+    <string name="verify_host">Verify SSH host fingerprint</string>
+    <string name="verify_host_hint">Compare with the fingerprint provided by the server. Once confirmed, this connection trusts only this host key.</string>
+    <string name="fingerprint_matches">Fingerprints match</string>
+    <string name="mount_detail">Appears as a read-only location in the Android file picker. Compatible apps can read the files you choose on demand.</string>
+    <string name="mount_no_password">Password not saved. Sign in again after the app process ends.</string>
+    <string name="mount_read_only">Mount read-only</string>
+    <string name="mounted">Mounted. Open in the system file picker.</string>
+    <string name="unmount_question">Unmount %1$s?</string>
+    <string name="unmount_detail">This location disappears from the system file picker. Remote files stay unchanged.</string>
+    <string name="readonly">Read-only</string>
+    <string name="unmount_title">Unmount %1$s</string>
+    <string name="mount_instructions">Mount an SMB share or subfolder for read-only access in the Android file picker.</string>
+    <string name="browse_connections">Browse connections</string>
+
+    <!-- RemoteTree -->
+    <string name="name_taken_refresh">Name taken. Refresh and retry.</string>
+    <string name="folder_required">A folder is required. Links are unsupported.</string>
+    <string name="remote_item_changed">Remote item changed</string>
+    <string name="ftp_operation_failed">FTP operation failed (%1$s). Check folder and permissions.</string>
+    <string name="ftp_write_denied">FTP server refused the write</string>
+    <string name="dav_delete_warning">Other devices may have added files to this WebDAV folder. Open it and select files to delete.</string>
+    <string name="dav_keep_folders">Keeping empty WebDAV folders to avoid recursive deletion</string>
+
+    <!-- ShareDocuments -->
+    <string name="mount_summary">SMB read-only</string>
+    <string name="mount_unavailable">Mount unavailable</string>
+    <string name="remote_size_error">Cannot get remote file size</string>
+    <string name="proxy_unsupported">Device does not support proxy file descriptors</string>
+
+    <!-- Smb -->
+    <string name="account_invalid">Enter valid account details</string>
+    <string name="disconnected">Disconnected. Sign in again.</string>
+    <string name="not_disk_share">This share is not a file folder</string>
+    <string name="smb_guest">Server granted guest access only. Use a Windows account that can read the share.</string>
+    <string name="wrong_resume_server">Server does not match the saved transfer</string>
+    <string name="tls_failed">TLS verification failed. Check certificate, domain and device time.</string>
+    <string name="smb_login_failed">Sign-in failed. Check username, domain and password. Use the account password instead of a PIN.</string>
+    <string name="account_locked">Windows account locked or disabled. Check account status.</string>
+    <string name="folder_not_empty">Folder still contains items. Refresh to check.</string>
+    <string name="server_delete_denied">Server refused deletion. Check permissions and read-only flags.</string>
+    <string name="share_permission_denied">Access denied. Check share and file permissions.</string>
+    <string name="path_gone">File or path no longer exists. Refresh the folder.</string>
+    <string name="server_full">Not enough space on server</string>
+    <string name="sharing_violation">File may be in use. Wait for writes to finish and retry.</string>
+    <string name="share_not_found">Share not found. Check the share name.</string>
+    <string name="task_blocked">Cannot continue this task</string>
+    <string name="unknown_host">Cannot resolve host. Check the NAS address.</string>
+    <string name="read_interrupted">Read interrupted or file ended early. Check network and source file.</string>
+    <string name="network_error">Connection failed or lost. Check Wi-Fi, NAS address and port.</string>
+    <string name="operation_failed">Operation failed (%1$s). Check connection and share settings.</string>
+    <string name="smb_request_failed">SMB request failed (%1$s)</string>
+
+    <!-- SmbTree -->
+    <string name="smb_invalid_path">Unsupported characters in SMB path</string>
+    <string name="smb_link_changed">Cannot use links or changed SMB files</string>
+    <string name="write_limit_missing">Server did not provide a valid write limit</string>
+    <string name="smb_write_incomplete">Incomplete SMB write</string>
+    <string name="smb_write_length">SMB write length mismatch</string>
+
+    <!-- TextPreview -->
+    <string name="no_text">(No text to preview)</string>
+    <string name="binary_or_encoding">File may be binary or use another encoding. Change encoding or use another app.</string>
+    <string name="text_truncated">First 256 KiB only</string>
+
+    <!-- TransferActivity -->
+    <string name="within_share">Move within share</string>
+    <string name="verify_each">Read back and verify each item</string>
+    <string name="copied_needs_review">Copied · Check originals</string>
+    <string name="local_route">Local → Local</string>
+    <string name="local_move">Local move</string>
+    <string name="local_copy">Local copy</string>
+    <string name="discard_chunks">Only temporary chunks for this transfer will be deleted. Remote and completed files stay intact.</string>
+    <string name="android_storage_required">This Android version needs storage permission to save files</string>
+    <string name="hash_format">Enter 64 hexadecimal digits for SHA-256 or leave blank</string>
+    <string name="foreground_failed">Cannot start foreground task. Check connection and retry.</string>
+    <string name="loading_task">Loading task…</string>
+
+    <!-- TransferEngine -->
+    <string name="source_length_error">Unexpected end of file or invalid read length</string>
+    <string name="local_io_failed">Local I/O failed. Check free space and download folder.</string>
+    <string name="incomplete_chunk">Incomplete download chunk</string>
+    <string name="resume_bad_length">Unexpected temporary file size. Cannot safely resume.</string>
+    <string name="unfinished_chunks">Some chunks are still incomplete</string>
+    <string name="read_chunk_failed">Cannot read local chunk</string>
+    <string name="verify_repair">Local verification failed. Resume to repair damaged chunks.</string>
+    <string name="hash_mismatch">SHA-256 mismatch. File not finalized. Actual: %1$s</string>
+
+    <!-- TransferJob -->
+    <string name="hold_hint">Paused. Keep the connection open to continue.</string>
+    <string name="read_remote_archive">Reading remote archive</string>
+    <string name="extracting">Extracting</string>
+    <string name="compressing">Compressing</string>
+    <string name="extraction_done">Extraction complete</string>
+    <string name="compression_done">Compression complete</string>
+    <string name="reconnect_delay">Reconnecting in %1$s s · Attempt %2$s of 3</string>
+    <string name="task_cancelled">Task canceled</string>
+    <string name="cancel_cleanup_failed">Could not clean up temporary files on cancellation. Retry.</string>
+    <string name="resume_unavailable">Cannot resume. Check storage.</string>
+    <string name="resume_saved">Progress saved. You can change parallel reads and block size.</string>
+    <string name="restart_transfer">No data written yet. You can start again.</string>
+    <string name="resolve_other_transfer">Finish the other pending transfer first</string>
+    <string name="resume_original_folder">Resume in the original folder from Transfers</string>
+    <string name="resume_hash_fixed">The expected SHA-256 cannot change on resume. Keep it or discard progress.</string>
+
+    <!-- TransferPages -->
+    <string name="speed_unit">MB/s</string>
+    <string name="speed_value">%1$s MB/s</string>
+    <string name="active_transfer">%1$s %2$s · %3$s MB/s · %4$s</string>
+    <string name="kib_count">%1$d KiB</string>
+    <string name="menu_choice">%1$s ﹀</string>
+    <string name="progress_bytes">%1$s / %2$s</string>
+    <string name="from_path">From: %1$s</string>
+    <string name="to_path">To: %1$s</string>
+    <string name="resume_bytes">%1$s saved. Will verify before resuming.</string>
+    <string name="workers">Streams: %1$s</string>
+    <string name="parallel_read_hint">Reads different offsets of one file. Block size adapts to the server limit.</string>
+    <string name="request_limit">Requests are limited to %1$s KiB each to bound memory use.</string>
+    <string name="parallel_reads">Parallel reads</string>
+    <string name="block_size">Block size</string>
+    <string name="auto_test">Auto speed test</string>
+    <string name="start_speed_test">Start test</string>
+    <string name="test_again">Test again</string>
+    <string name="recommended_result">Recommended: %1$s · %2$s MB/s</string>
+    <string name="test_details">View test details</string>
+    <string name="segment_test">Same-range speed test</string>
+    <string name="auto_test_hint">Compares 1, 2, 4, 6 and 8 streams and different block sizes on the same data to pick settings. Reads only, saves nothing.</string>
+    <string name="single_range">Single-stream range reads</string>
+    <string name="integrity">Integrity check</string>
+    <string name="integrity_hint">Each chunk is read back and checked. You can also enter the source file’s SHA-256.</string>
+    <string name="expected_hash">Expected SHA-256</string>
+    <string name="hash_hint">Optional, 64 hex digits</string>
+    <string name="keep_hash">Uses the original SHA-256</string>
+    <string name="verify_resume">Verify and resume</string>
+    <string name="copy_local">Copy to device</string>
+    <string name="auto_rename">Duplicate names are changed automatically</string>
+    <string name="same_range_speed">Same range · MB/s</string>
+    <string name="benchmark_summary">Offset %1$s · %2$s per test · No writes</string>
+    <string name="benchmark_tie" formatted="false">Within 3% of the top speed, fewer streams and smaller blocks are preferred.</string>
+    <string name="live_speed">Current speed</string>
+    <string name="pause">Pause</string>
+    <string name="return_to_browse">Back to files</string>
+    <string name="stop_speed_test">Stop test</string>
+    <string name="cancel_transfer">Cancel transfer</string>
+    <string name="cancel_transfer_question">Cancel transfer?</string>
+    <string name="stop_batch_hint">Stops the transfer and tries to remove temporary items. Saved items are kept.</string>
+    <string name="cancel_chunk_hint">Deletes temporary chunks. To continue later, pause instead.</string>
+    <string name="keep_task">Keep task</string>
+    <string name="resume">Resume</string>
+    <string name="saving_resume">Saving progress…</string>
+    <string name="stopping">Stopping…</string>
+    <string name="remote_read_speed">Remote read speed</string>
+    <string name="verification_speed">Verification speed</string>
+    <string name="test_group">Read-only test · Run %1$s</string>
+    <string name="transfer_speed">Transfer speed</string>
+    <string name="processed">Processed</string>
+    <string name="remaining">%1$s left</string>
+    <string name="connection_count">Connections: %1$s</string>
+    <string name="checking_chunks">Checking saved chunks. Damaged chunks will be read again.</string>
+    <string name="verifying_chunks">Reading back local data, checking chunk hashes and computing SHA-256</string>
+    <string name="benchmark_read_only">Same file and offset. Read-only, no disk writes.</string>
+    <string name="average_retries">Average %1$s MB/s · Retries: %2$s</string>
+    <string name="preparing_transfer">Preparing transfer…</string>
+    <string name="move_done">Move complete</string>
+    <string name="copy_done">Copy complete</string>
+    <string name="restore_clipboard">Put back on clipboard</string>
+    <string name="check_before_paste">Check the source folder before pasting again</string>
+    <string name="saved_to">Saved to</string>
+    <string name="file_size">File size</string>
+    <string name="copy_average">Average speed</string>
+    <string name="elapsed">Time: %1$s s</string>
+    <string name="hash_and_chunks_ok">Chunks and source hash match</string>
+    <string name="all_chunks_ok">All chunks verified</string>
+    <string name="local_hash">Local SHA-256</string>
+    <string name="copy_checksum">Copy checksum</string>
+    <string name="checksum_copied">SHA-256 copied</string>
+    <string name="recommendation">Recommended settings</string>
+    <string name="max_read">%1$s MB/s · Max read %2$s</string>
+    <string name="copy_recommended">Copy with recommended settings</string>
+    <string name="back_to_settings">Adjust settings</string>
+    <string name="resume_point">Saved %1$s / %2$s</string>
+
+    <!-- TransferService -->
+    <string name="already_running">Another task is running</string>
+    <string name="transfer_progress">Transfer progress</string>
+
+    <!-- TransferTypes -->
+    <string name="smb_caption">Windows, Samba and NAS</string>
+    <string name="sftp_caption">Secure transfer over SSH</string>
+    <string name="ftps_caption">Explicit TLS encryption</string>
+    <string name="plain_caption">Unencrypted · Trusted networks only</string>
+    <string name="davs_caption">Uses system-trusted certificates</string>
+    <string name="host_and_port">Enter a valid host name or IP and port</string>
+    <string name="invalid_remote_path">Invalid share name or file path</string>
+    <string name="size_over_tib">Invalid file size or over 1 TiB</string>
+    <string name="invalid_read_limit">Server did not return a valid read limit</string>
+    <string name="resume_source_changed">Remote file changed. Resume blocked. Discard saved progress and select the file again.</string>
+    <string name="stopped">Operation stopped</string>
+
+    <!-- TreeCopy -->
+    <string name="invalid_filename">Invalid file name</string>
+    <string name="no_valid_selection">No valid selection</string>
+    <string name="folder_changed">Folder contents changed. Refresh and select again.</string>
+    <string name="selection_stale">Selected items changed. Refresh and select again.</string>
+    <string name="select_parent_only">Selection includes a parent folder. Select only the parent.</string>
+    <string name="reconnect_changed">Source changed on reconnect. Original kept.</string>
+    <string name="reconnect_interrupted">Read failed again after reconnecting. Original kept.</string>
+    <string name="replay_mismatch">Data changed on reread. Original kept.</string>
+    <string name="length_changed">File size changed. Original kept.</string>
+    <string name="transfer_eof">Read interrupted or file ended early. Original kept.</string>
+    <string name="transfer_changed">File changed during transfer. Original kept.</string>
+    <string name="source_kept">Source changed and was kept</string>
+    <string name="transfer_special">Cannot transfer symlinks, reparse points or special files</string>
+    <string name="move_pending">Cannot move an unfinished transfer file</string>
+    <string name="selection_too_large">Too many levels or items. Select in batches.</string>
+    <string name="unknown_or_large">Unknown file size or file over 1 TiB</string>
+    <string name="case_conflict">Names differ only by case. Copy separately.</string>
+    <string name="transfer_batches">Select items for transfer in smaller batches</string>
+    <string name="paste_into_itself">Cannot paste into the same folder or its subfolders</string>
+    <string name="too_many_conflicts">Too many items with the same name</string>
+    <string name="read_back">Reading back · %1$s</string>
+    <string name="verify_target_failed">Destination verification failed. Source kept.</string>
+    <string name="verify_before_move">Checking destination before move · %1$s</string>
+    <string name="destination_changed">Destination changed. Source kept.</string>
+    <string name="removing_checked">Verifying and removing original · %1$s</string>
+    <string name="checking_paths">Checking paths, file sizes and name conflicts</string>
+    <string name="moving_on_server">Moving within share</string>
+    <string name="moved_directly">Moved directly within the same SMB share</string>
+    <string name="verified_saving">Verified. Saving…</string>
+    <string name="unconfirmed_removals">Copied. Unconfirmed original deletions: %1$s. Check permissions and contents.</string>
+    <string name="verified_move">Moved and verified all destination files</string>
+    <string name="verified_copy">Copied and verified all destination files</string>
+    <string name="job_cancelled">Task canceled</string>
+    <string name="originals_kept">Originals kept</string>
+    <string name="saved_check_folders">Saved: %1$s. Check source and destination folders.</string>
+    <string name="temporary_left">Temporary items remaining: %1$s</string>
+
+    <!-- TvFileActions -->
+    <string name="switch_panes">Switch panes</string>
+    <string name="end_multi_select">End selection</string>
+    <string name="more_actions">More file actions</string>
+    <string name="extract_or_view">Extract or view</string>
+    <string name="tv_action_hint">← Back\u0020\u0020\u0020↑↓ Choose\u0020\u0020\u0020OK</string>
+
+    <!-- UpdateActivity -->
+    <string name="allow_updates">Allow updates</string>
+    <string name="install_permission">Allow DuoShelf to install apps in system settings. Return here and choose Install update again to confirm.</string>
+    <string name="go_settings">Open settings</string>
+    <string name="install_settings_missing">Setting unavailable. Download from GitHub and install manually.</string>
+    <string name="checking_package">Verifying installer…</string>
+    <string name="package_changed">Package changed or signature mismatch. Download again.</string>
+    <string name="installer_missing">No installer available. Install manually from GitHub.</string>
+    <string name="licenses">Open-source licenses</string>
+    <string name="license_components">DuoShelf and third-party components</string>
+    <string name="open_github">Open github.com/%1$s in your browser</string>
+    <string name="app_brand">DuoShelf</string>
+    <string name="installed">Installed</string>
+    <string name="version_available">Version %1$s available</string>
+    <string name="never_checked">No update checks yet</string>
+    <string name="last_check">Last checked %1$s</string>
+    <string name="install_update">Install update</string>
+    <string name="download_update">Download update</string>
+    <string name="processing">Working…</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="auto_check">Check for updates automatically</string>
+    <string name="auto_download">Download updates automatically</string>
+    <string name="update_privacy">Automatic checks and downloads run daily on unmetered networks. DuoShelf only contacts its GitHub releases page and sends no account or file details. You confirm installation after signature verification.</string>
+    <string name="github_source">Source on GitHub</string>
+    <string name="releases">Release history</string>
+    <string name="all_releases">View all versions</string>
+    <string name="licenses_offline">View third-party components and licenses offline</string>
+
+    <!-- Updates -->
+    <string name="updates">App updates</string>
+    <string name="verified_install">Update verified. Tap to confirm installation.</string>
+    <string name="tap_updates">Tap to see what’s new</string>
+    <string name="app_version_available">DuoShelf %1$s available</string>
+    <string name="checking_updates">Checking for updates…</string>
+    <string name="preparing_update">Preparing update…</string>
+    <string name="up_to_date">Up to date</string>
+    <string name="update_downloading">Downloading update · %1$s%%</string>
+    <string name="checking_signature">Verifying update signature…</string>
+    <string name="signature_verified">Signature and SHA-256 verified</string>
+    <string name="update_check_failed">Cannot get version info. Check your GitHub connection and retry.</string>
+    <string name="update_download_failed">Update download failed or incomplete. Try again later.</string>
+    <string name="update_rejected">Installation blocked. Unexpected version, package name or signature.</string>
+
+    <!-- ViewerFile -->
+    <string name="share_files">Share file</string>
+    <string name="no_apps">No apps available</string>
+    <string name="choose_app">Choose an app to open this file</string>
+    <string name="no_app_type">No app can open this file type</string>
+    <string name="external_open_failed">Cannot open in another app. Check permissions.</string>
+    <string name="preview_pdf">Preview PDF</string>
+    <string name="view_image">View image</string>
+    <string name="preview_document">Preview document</string>
+    <string name="preview_text">Preview text</string>
+    <string name="archive_open">Extract or view contents</string>
+
+    <!-- Workspace -->
+    <string name="modified">Date modified</string>
+    <string name="size">Size</string>
+    <string name="type">Type</string>
+    <string name="item_changed_select">Item changed. Refresh and select again.</string>
+
+    <!-- ZipDirectory -->
+    <string name="invalid_zip_directory">ZIP directory is damaged, split or too large</string>
+
+    <!-- Language -->
+    <string name="language">Language</string>
+    <string name="follow_system">Use system language</string>
+    <string name="app_language">App language</string>
+    <string name="language_failed">Cannot change language. Try again later.</string>
+    <string name="office_encrypted">Encrypted document. Use another app.</string>
+    <string name="mobi_invalid">Cannot open this book. Its data is incomplete or damaged.</string>
+    <string name="mobi_unsupported">This book uses an unsupported format or layout. Try another reader.</string>
+    <string name="read_book">Read %1$s</string>
+    <string name="html_page">Page</string>
+    <string name="html_source">Source</string>
+    <string name="markdown_layout">Preview</string>
+    <string name="preview_markdown">Preview Markdown</string>
+    <string name="preview_web">Preview web page</string>
+    <string name="html_offline">Offline · Scripts off</string>
+    <string name="html_fallback">Cannot display the page. Showing source instead.</string>
+    <string name="html_truncated">First 2 MiB only</string>
+    <string name="preview_code">Preview code</string>
+    <string name="syntax_colors">Syntax highlighting</string>
+    <string name="book_cover">Cover</string>
+
+    <!-- Receiving from other apps -->
+    <string name="incoming_title">Receive files</string>
+    <string name="incoming_source">From another app</string>
+    <string name="incoming_access">Cannot read the shared file. Share it again with read access.</string>
+    <string name="incoming_invalid">Cannot receive this selection. Share up to 256 files with valid names.</string>
+    <string name="incoming_text">Shared text</string>
+    <string name="incoming_file">Shared file</string>
+    <string name="incoming_save">Save to…</string>
+    <string name="incoming_destination">Save location</string>
+    <string name="incoming_change">Choose another folder</string>
+    <string name="incoming_use">Choose this folder</string>
+    <string name="incoming_save_now">Save files</string>
+    <string name="incoming_unknown">Size unknown</string>
+    <string name="incoming_prompt">Choose a local or remote folder</string>
+    <string name="incoming_more">Show all (%1$s)</string>
+    <string name="incoming_remote">Save these files to the server?</string>
 </resources>

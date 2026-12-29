@@ -12,14 +12,15 @@ const val MAX_PARTS = 262_144
 const val BUFFER_BUDGET = 8 * MIB
 val REQUEST_KIB = listOf(64, 128, 256, 512, 1024, 2048)
 
-enum class Protocol(val title: String, val port: Int, val caption: String) {
-    SMB("SMB / CIFS", 445, "Windows、Samba 及 NAS"),
-    SFTP("SFTP", 22, "通过 SSH 安全传输"),
-    FTPS("FTPS", 21, "显式 TLS 加密"),
-    FTP("FTP", 21, "明文传输，仅限可信网络"),
-    DAVS("WebDAV · HTTPS", 443, "使用系统信任的证书"),
-    DAV("WebDAV · HTTP", 80, "明文传输，仅限可信网络");
+enum class Protocol(val title: String, val port: Int, private val captionId: Int) {
+    SMB("SMB / CIFS", 445, R.string.smb_caption),
+    SFTP("SFTP", 22, R.string.sftp_caption),
+    FTPS("FTPS", 21, R.string.ftps_caption),
+    FTP("FTP", 21, R.string.plain_caption),
+    DAVS("WebDAV · HTTPS", 443, R.string.davs_caption),
+    DAV("WebDAV · HTTP", 80, R.string.plain_caption);
 
+    val caption get() = msg(captionId)
     val isPlain get() = this == FTP || this == DAV
 }
 
@@ -27,7 +28,7 @@ data class Server(val host: String, val port: Int = 445, val protocol: Protocol 
     init {
         require(host.isNotBlank() && host.length <= 253 &&
             host.none { it.isWhitespace() || it in "\\/@?#\u0000" } && port in 1..65535) {
-            "请填写有效的主机名或 IP 及端口"
+            msg(R.string.host_and_port)
         }
     }
 
@@ -39,7 +40,7 @@ fun validName(name: String) = name.isNotEmpty() && name != "." && name != ".." &
 
 data class Remote(val server: Server, val share: String, val path: String) {
     init {
-        require(validName(share) && path.split('\\').all(::validName)) { "共享名或文件路径无效" }
+        require(validName(share) && path.split('\\').all(::validName)) { msg(R.string.invalid_remote_path) }
     }
     val name get() = path.substringAfterLast('\\')
 }
@@ -50,7 +51,7 @@ data class Stamp(
     val index: Long, val serverId: String
 ) {
     init {
-        require(size in 0..MAX_PARTS.toLong() * PART) { "文件大小异常或超过 1 TiB" }
+        require(size in 0..MAX_PARTS.toLong() * PART) { msg(R.string.size_over_tib) }
     }
 }
 
@@ -59,23 +60,23 @@ data class Plan(val workers: Int = 4, val request: Int = 512 * KIB) {
         require(workers in 1..16 && request in 1..2 * MIB)
     }
     fun bounded(maxRead: Int): Plan {
-        require(maxRead > 0) { "服务器未返回有效的读取上限" }
+        require(maxRead > 0) { msg(R.string.invalid_read_limit) }
         return copy(request = minOf(request, maxRead, BUFFER_BUDGET / workers))
     }
-    override fun toString() = "$workers 路 · " + if (request % KIB == 0) "%d KiB".format(request / KIB) else "$request B"
+    override fun toString() = msg(R.string.workers, workers) + " · " + if (request % KIB == 0) msg(R.string.kib_count, request / KIB) else "$request B"
 }
 
-class SourceChanged : IOException("远端文件已变化，已阻止续传。请丢弃旧断点后重新选择文件。")
+class SourceChanged : IOException(msg(R.string.resume_source_changed))
 class LocalFailure(message: String, cause: Throwable? = null) : IOException(message, cause)
 class ReadFailure(cause: Throwable) : IOException(cause)
-class Stopped : IOException("操作已停止")
+class Stopped : IOException(msg(R.string.stopped))
 
 enum class Stop { PAUSE, CANCEL }
 
-class Control {
+class Control(private val onStop: (() -> Unit)? = null) {
     private val action = AtomicReference<Stop?>()
     val reason: Stop? get() = action.get()
-    fun stop(reason: Stop) { action.compareAndSet(null, reason) }
+    fun stop(reason: Stop) { if (action.compareAndSet(null, reason)) onStop?.invoke() }
     @Volatile var holding = false
         private set
     fun toggleHold() { holding = !holding }

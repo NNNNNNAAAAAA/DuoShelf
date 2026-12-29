@@ -42,16 +42,16 @@ internal class PdfChannel(
             val result = runCatching {
                 when (reply.arg2) {
                     PdfRenderService.LOCKED -> throw PdfPassword()
-                    PdfRenderService.MEMORY -> throw LocalFailure("页面过大，设备内存不足")
+                    PdfRenderService.MEMORY -> throw LocalFailure(msg(R.string.page_memory))
                     PdfRenderService.OK -> {
                         require(reply.arg1 > 0 && reply.sendingUid != Process.myUid() &&
-                            reply.data.getInt("uid") == reply.sendingUid) { "未连接到隔离的 PDF 服务" }
+                            reply.data.getInt("uid") == reply.sendingUid) { msg(R.string.pdf_isolation) }
                         val bitmap = requireNotNull(reply.data.parcel<Bitmap>("page"))
                         require(bitmap.width in 1..PdfSlice.EDGE && bitmap.height in 1..PdfSlice.EDGE &&
                             bitmap.width.toLong() * bitmap.height <= PdfSlice.MAX_PIXELS)
                         bitmap
                     }
-                    else -> throw LocalFailure("PDF 可能已损坏，或系统暂不支持此文件")
+                    else -> throw LocalFailure(msg(R.string.pdf_invalid))
                 }
             }
             complete(reply.arg1, result)
@@ -96,7 +96,7 @@ internal class PdfChannel(
     private fun unavailable() {
         val request = next ?: current
         close()
-        if (request != null) fail(request, LocalFailure("PDF 预览服务无响应，请重试或用其他应用打开"))
+        if (request != null) fail(request, LocalFailure(msg(R.string.pdf_timeout)))
     }
 
     private fun send() {
@@ -138,7 +138,7 @@ internal class PdfChannel(
                 handler.post {
                     if (!closed && serial == id && current != null) {
                         val why = if (error is LocalFailure || error is Stopped) error
-                            else LocalFailure("无法读取 PDF，请检查文件或重新打开", error)
+                            else LocalFailure(msg(R.string.pdf_read_failed), error)
                         complete(0, Result.failure(why))
                     }
                 }

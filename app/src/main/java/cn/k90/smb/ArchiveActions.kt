@@ -8,7 +8,7 @@ import android.widget.CheckBox
 import java.io.File
 
 internal fun MainActivity.pack(tab: Tab, entries: List<Entry>) {
-    if (entries.isEmpty()) { toast("请先选择文件或文件夹"); return }
+    if (entries.isEmpty()) { toast(msg(R.string.select_files)); return }
     val clip = try { selection(tab.at, entries) } catch (e: Exception) { toast(e.explain()); return }
     archiveOptions(tab, clip, null)
 }
@@ -17,7 +17,7 @@ internal fun MainActivity.archiveFile(tab: Tab, file: ViewerFile) {
     val clip = try {
         val remote = file.remote
         val source = if (remote != null) Storage(book.profile(requireNotNull(file.profile))
-            ?: throw RemoteProblem("请重新连接后打开压缩包"), remote.share) else Storage()
+            ?: throw RemoteProblem(msg(R.string.reconnect_archive)), remote.share) else Storage()
         val path = file.local?.portablePath ?: "/" + requireNotNull(remote).path.replace('\\', '/')
         FileClip(source, listOf(Picked(path, file.item)), false)
     } catch (e: Exception) { toast(e.explain()); return }
@@ -34,44 +34,49 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
     var format = if (extract) requireNotNull(ArchiveFormat.detect(clip.name)) else ArchiveFormat.ZIP
     val initial = when {
         extract -> ArchiveFormat.stem(clip.name)
-        clip.items.size > 1 -> "归档 " + clip.items.size + " 项"
+        clip.items.size > 1 -> msg(R.string.archive_default_name, clip.items.size)
         clip.items.first().item.folder -> clip.name
         else -> clip.name.substringBeforeLast('.').ifBlank { clip.name }
     }
     val screen = this
-    actions(if (extract) "解压 " + format.label else "压缩 " + clip.name) {
+    val title = when {
+        extract -> msg(R.string.extract_title, format.label)
+        clip.items.size > 1 -> msg(R.string.compress_many, clip.items.size)
+        else -> msg(R.string.compress_title, clip.name)
+    }
+    actions(title) {
         val panel = this
         var closed = false
         var busy = false
         val body = ui.column().apply { pad(6, 3) }
         root.put(body)
-        val output = ui.input(if (extract) "解压文件夹名" else "压缩包名称", initial)
+        val output = ui.input(if (extract) msg(R.string.extract_folder) else msg(R.string.archive_name), initial)
         val suffix = ui.label(format.suffix, 15, ui.accent, true)
-        val password = ui.input("压缩包密码", placeholder = if (extract) "密码（如有）" else "设置密码（可选）",
+        val password = ui.input(msg(R.string.archive_password), placeholder = if (extract) msg(R.string.password_if_any) else msg(R.string.set_password),
             type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         password.imeOptions = android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING or
             android.view.inputmethod.EditorInfo.IME_ACTION_DONE
         val masked = password.transformationMethod
         val passRow = ui.row()
         passRow.flex(password)
-        val show = ui.link("显示") {}.apply {
+        val show = ui.link(msg(R.string.show)) {}.apply {
             isSaveEnabled = false
             setOnClickListener {
                 val reveal = password.transformationMethod != null
                 password.transformationMethod = if (reveal) null else masked
                 password.setSelection(password.length())
-                text = if (reveal) "隐藏" else "显示"
+                text = if (reveal) msg(R.string.hide) else msg(R.string.show)
             }
         }
         passRow.put(show, WRAP, left = 5)
         val hint = ui.label("", 12, ui.muted)
         fun updateHint() {
             hint.text = when {
-                extract -> "创建独立文件夹，重名时自动编号"
-                !format.password -> "此格式不支持加密。同名时自动编号"
-                password.length() == 0 -> "密码留空将不加密。设置密码后仍可看到文件名"
-                format == ArchiveFormat.ZIP -> "将用 AES 加密内容，文件名仍可见。中文密码跨设备使用建议选 7z"
-                else -> "将用 AES 加密内容，文件名仍可见。密码仅用于本次任务"
+                extract -> msg(R.string.extract_unique)
+                !format.password -> msg(R.string.archive_plain)
+                password.length() == 0 -> msg(R.string.archive_no_password)
+                format == ArchiveFormat.ZIP -> msg(R.string.archive_zip_aes)
+                else -> msg(R.string.archive_aes)
             }
         }
         if (!extract) password.addTextChangedListener(object : android.text.TextWatcher {
@@ -83,7 +88,7 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
             suffix.text = format.suffix
             passRow.visibility = if (format.password) View.VISIBLE else View.GONE
             password.transformationMethod = masked
-            show.text = "显示"
+            show.text = msg(R.string.show)
             if (!format.password) password.text.clear()
             updateHint()
         }
@@ -91,8 +96,8 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
         if (archive != null) {
             body.put(ui.label(archive.item.name, 16, ui.ink, true).apply { maxLines = 2 })
             val detail = formatSize(archive.item.size) +
-                (if (format == ArchiveFormat.RAR) " · RAR4 / RAR5 单卷" else "") + if (!clip.source.local)
-                " · 查看清单或解压会将整个包暂存到本机，完成后清理" else " · 保留原压缩包"
+                (if (format == ArchiveFormat.RAR) " · " + msg(R.string.rar_single) else "") + if (!clip.source.local)
+                " · " + msg(R.string.archive_cache_hint) else " · " + msg(R.string.keep_archive)
             body.put(ui.label(detail, 13, ui.muted), top = 5)
         } else {
             if (clip.items.size > 1) {
@@ -100,13 +105,13 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
                 val plain = clip.items.size - folders
                 body.put(ui.row().apply {
                     flex(ui.label(listOfNotNull(
-                        if (folders > 0) folders.toString() + " 个文件夹" else null,
-                        if (plain > 0) plain.toString() + " 个文件" else null
+                        if (folders > 0) msg(R.string.folder_count, folders) else null,
+                        if (plain > 0) msg(R.string.file_count, plain) else null
                     ).joinToString(" · "), 14, ui.accent, true))
-                    put(ui.link("核对选择") {
-                        screen.actions("本次压缩") {
+                    put(ui.link(msg(R.string.review_selection)) {
+                        screen.actions(msg(R.string.archive_selection)) {
                             val names = clip.items.take(300).joinToString("\n") { it.item.name + if (it.item.folder) "/" else "" }
-                            val more = if (clip.items.size > 300) "\n…仅显示前 300 项" else ""
+                            val more = if (clip.items.size > 300) "\n" + msg(R.string.first_three_hundred) else ""
                             root.put(ui.label(names + more, 14).apply { pad(9, 8); setLineSpacing(dp(7).toFloat(), 1f) })
                         }
                     }, WRAP)
@@ -135,16 +140,16 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
                             mark()
                         }
                         if (!choice.password && password.length() > 0) {
-                            screen.confirm("改用不加密的格式？", choice.label + " 不支持密码。切换会清空已输入的密码，生成的压缩包将不加密。",
-                                "清空并切换", ::select)
+                            screen.confirm(msg(R.string.switch_plain), msg(R.string.switch_erases_password, choice.label),
+                                msg(R.string.clear_and_switch), ::select)
                         } else select()
                     }
                 }
                 mark()
             })
-            if (!clip.source.local) body.put(ui.label("远程文件只读，压缩包保存到本机", 13, ui.muted), top = 7)
+            if (!clip.source.local) body.put(ui.label(msg(R.string.archive_remote_hint), 13, ui.muted), top = 7)
         }
-        body.put(ui.label(if (extract) "新建文件夹" else "压缩包名称", 13, ui.muted), top = 12)
+        body.put(ui.label(if (extract) msg(R.string.new_folder) else msg(R.string.archive_name), 13, ui.muted), top = 12)
         body.put(ui.row().apply {
             flex(output)
             if (!extract) put(suffix, WRAP, left = 8)
@@ -159,21 +164,21 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
         body.put(hint, top = 6)
         val path = ui.label(folderLabel(target), 13, ui.ink).apply { maxLines = 4 }
         body.put(ui.row().apply {
-            flex(ui.label("保存到本机", 13, ui.muted))
-            put(ui.link("选择位置") {
-                screen.actions("选择本机位置") {
+            flex(ui.label(msg(R.string.save_locally), 13, ui.muted))
+            put(ui.link(msg(R.string.choose_location)) {
+                screen.actions(msg(R.string.choose_local_location)) {
                     for (folder in destinations) {
                         val title = when (folder) {
-                            current -> "当前目录"
-                            download -> "下载目录"
-                            else -> folder.name.ifEmpty { "本机存储" }
+                            current -> msg(R.string.current_folder)
+                            download -> msg(R.string.downloads_folder)
+                            else -> folder.name.ifEmpty { msg(R.string.device_storage) }
                         }
                         option(if (target == folder) Glyph.CHECK else Glyph.FOLDER, title, folderLabel(folder)) {
                             target = folder
                             path.text = folderLabel(folder)
                         }
                     }
-                    if (canManage()) option(Glyph.DRIVE, "浏览本机文件夹") {
+                    if (canManage()) option(Glyph.DRIVE, msg(R.string.browse_local)) {
                         pickArchiveFolder(target) { folder ->
                             target = folder
                             path.text = folderLabel(folder)
@@ -192,14 +197,14 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
                 return
             }
             if (TransferService.current?.running == true) {
-                toast("当前有任务运行，请完成后重试")
+                toast(msg(R.string.task_running))
                 return
             }
             val chosen = format
             val base = output.text.toString().trim()
             val name = if (extract || base.endsWith(chosen.suffix, true)) base else base + chosen.suffix
             try {
-                require(base.isNotEmpty()) { "请输入保存名称" }
+                require(base.isNotEmpty()) { msg(R.string.save_name_required) }
                 ArchiveNames.part(name)
             } catch (e: IllegalArgumentException) { output.error = e.message; return }
             val key = CharArray(password.length()).also { password.text.getChars(0, it.size, it, 0) }
@@ -208,9 +213,9 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
             val gbk = legacy.isChecked
             val control = Control()
             busy = true
-            val waiting = if (listOnly) AlertDialog.Builder(screen).setTitle("正在读取压缩包")
-                .setMessage(if (clip.source.local) clip.name else "暂存到本机 · " + formatSize(clip.items.first().item.size))
-                .setNegativeButton("停止") { _, _ -> control.stop(Stop.CANCEL) }
+            val waiting = if (listOnly) AlertDialog.Builder(screen).setTitle(msg(R.string.reading_archive))
+                .setMessage(if (clip.source.local) clip.name else msg(R.string.cache_local_size, formatSize(clip.items.first().item.size)))
+                .setNegativeButton(msg(R.string.stop)) { _, _ -> control.stop(Stop.CANCEL) }
                 .setOnCancelListener { control.stop(Stop.CANCEL) }.show() else null
             Screen.background.execute {
                 val task = runCatching {
@@ -239,7 +244,7 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
                         TransferService.start(screen, request)
                     } catch (_: Exception) {
                         request.close()
-                        toast("无法启动任务，请检查传输中心和系统限制")
+                        toast(msg(R.string.start_task_failed))
                         return@post
                     }
                     panel.done()
@@ -253,18 +258,18 @@ private fun MainActivity.archiveOptions(tab: Tab, clip: FileClip, archive: Viewe
         }
         body.put(ui.row().apply {
             if (archive != null) {
-                put(ui.iconButton(Glyph.OPEN, "打开方式") { panel.done(); openElsewhere(archive, choose = true) }, 46, 46)
-                flex(ui.button("查看清单", false) { start(true) }, 6)
+                put(ui.iconButton(Glyph.OPEN, msg(R.string.open_with)) { panel.done(); openElsewhere(archive, choose = true) }, 46, 46)
+                flex(ui.button(msg(R.string.list_archive), false) { start(true) }, 6)
             }
-            flex(ui.button(if (extract) "开始解压" else "开始压缩") { start(false) }, if (extract) 6 else 0)
+            flex(ui.button(if (extract) msg(R.string.start_extract) else msg(R.string.start_compress)) { start(false) }, if (extract) 6 else 0)
         }, top = 15)
     }
 }
 
-private fun MainActivity.archiveContents(list: ArchiveListing) = actions("压缩包清单") {
-    val extra = if (list.names.size < list.count) " · 仅展示前 " + list.names.size + " 项" else ""
-    root.put(ui.label(list.count.toString() + " 项 · " + formatSize(list.size) +
-        (if (list.locked) " · 已加密" else "") + extra, 13, ui.accent, true).apply { pad(9, 5) })
+private fun MainActivity.archiveContents(list: ArchiveListing) = actions(msg(R.string.archive_contents)) {
+    val extra = if (list.names.size < list.count) " · " + msg(R.string.list_limit, list.names.size) else ""
+    root.put(ui.label(msg(R.string.entry_count, list.count) + " · " + formatSize(list.size) +
+        (if (list.locked) " · " + msg(R.string.encrypted) else "") + extra, 13, ui.accent, true).apply { pad(9, 5) })
     root.put(ui.label(list.names.joinToString("\n") { it.take(220) }, 14, ui.ink).apply {
         setLineSpacing(dp(7).toFloat(), 1f)
         pad(9, 8)

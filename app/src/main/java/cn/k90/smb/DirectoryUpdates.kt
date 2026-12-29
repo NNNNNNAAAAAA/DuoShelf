@@ -17,7 +17,7 @@ internal fun List<Item>.entries(hidden: Boolean) = asSequence()
     .filter { hidden || !it.name.startsWith('.') }.map { Entry(it) }.toList()
 
 internal fun MainActivity.localDirectory(place: Place.Device, hidden: Boolean): List<Entry> {
-    if (!canManage()) throw LocalFailure("请先允许管理本机文件")
+    if (!canManage()) throw LocalFailure(msg(R.string.grant_storage_first))
     return files.list(place.folder, hidden).map { it.directoryEntry() }
 }
 
@@ -151,7 +151,7 @@ internal class DirectoryUpdates(private val screen: MainActivity) {
                         failures++
                         val retry = error.retryable()
                         due = if (retry) now() + (3_000L shl failures.coerceAtMost(4)) else Long.MAX_VALUE
-                        warning = if (retry) "刷新失败，稍后重试" else "自动刷新暂停，请手动刷新"
+                        warning = if (retry) msg(R.string.refresh_failed) else msg(R.string.refresh_paused)
                         target.update(null, warning)
                     } else {
                         failures = 0

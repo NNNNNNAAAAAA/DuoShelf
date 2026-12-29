@@ -7,7 +7,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.UUID
 
-class LocalFilesTest {
+class LocalFilesTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
 
     @Test fun copyRenameMoveTrashAndRestoreWithoutOverwrite() {

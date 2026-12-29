@@ -8,7 +8,7 @@ import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-class EpubTest {
+class EpubTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
 
     private fun sample(

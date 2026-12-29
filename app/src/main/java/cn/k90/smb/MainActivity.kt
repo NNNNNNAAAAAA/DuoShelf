@@ -17,7 +17,8 @@ import android.widget.TextView
 import java.io.File
 import java.io.IOException
 
-class MainActivity : Screen() {
+open class MainActivity : Screen() {
+    internal open fun folderPickerBar(): View? = null
     internal lateinit var workspace: Workspace
     internal var tvDrawer: TvFileActions? = null
     internal val settings by lazy { getSharedPreferences("manager", MODE_PRIVATE) }
@@ -62,8 +63,9 @@ class MainActivity : Screen() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val sorts = SortPreferences(settings)
         workspace = lastNonConfigurationInstance as? Workspace ?:
-            WorkspaceState.restore(savedInstanceState?.getByteArray("navigation")) ?: Workspace()
+            WorkspaceState.restore(savedInstanceState?.getByteArray("navigation"), sorts) ?: Workspace(sorts)
         workspace.tabs.forEach { if (it.loading) { it.loading = false; it.generation++ } }
     }
 
@@ -167,14 +169,13 @@ class MainActivity : Screen() {
                 val p = job.view()
                 val amount = if (job.request is ArchiveRequest && p.total == 0L) formatSize(p.done)
                     else (p.fraction * 100).toInt().toString() + "%"
-                taskText?.text = job.phaseTitle(p) + "   " + amount + "   ·   " +
-                    speed(p.rate) + " MB/s   ·   " + job.request.route
+                taskText?.text = msg(R.string.active_transfer, job.phaseTitle(p), amount, speed(p.rate), job.request.route)
             } else if (lastRunning || job != null && job !== lastJob) {
                 readPending()
                 val p = job?.view()
                 if (p != null && p.phase != Phase.TUNED) {
                     if (p.phase == Phase.FAILED || p.phase == Phase.RETAINED) {
-                        confirm(p.phase.title, p.info, "查看任务") { go(workspace.current, Place.Transfers) }
+                        confirm(p.phase.title, p.info, msg(R.string.view_task)) { go(workspace.current, Place.Transfers) }
                     } else toast(job.phaseTitle(p) + if (p.filename.isEmpty()) "" else " · " + p.filename)
                 }
             }
@@ -230,7 +231,7 @@ class MainActivity : Screen() {
         }
         if (target is Place.Share && !book.ready(target.id)) {
             val p = book.profile(target.id)
-            if (p == null) { toast("连接已移除"); return }
+            if (p == null) { toast(msg(R.string.connection_removed)); return }
             connectionForm(tab, p) { go(tab, target) }
             return
         }
@@ -243,9 +244,9 @@ class MainActivity : Screen() {
     private fun Place.localOnly() = this is Place.Device || this is Place.Kind || this == Place.Bin
 
     internal fun requestStorage(target: Place) {
-        val reason = if (Build.VERSION.SDK_INT < 29) "读取和管理本机文件、保存文件需要设备的存储权限。"
-            else "查看本机存储、复制和移动文件需要系统的文件访问权限。浏览远程共享、将单个文件复制到 Download 可以不授权。"
-        confirm("允许管理本机文件", reason, "去授权") {
+        val reason = if (Build.VERSION.SDK_INT < 29) msg(R.string.storage_legacy_reason)
+            else msg(R.string.storage_reason)
+        confirm(msg(R.string.allow_files), reason, msg(R.string.grant_access)) {
             workspace.permissionTarget = target
             try {
                 if (Build.VERSION.SDK_INT >= 30) {
@@ -258,7 +259,7 @@ class MainActivity : Screen() {
                 }
             } catch (_: Exception) {
                 workspace.permissionTarget = null
-                toast("系统未提供文件访问设置，请在设备设置中授权")
+                toast(msg(R.string.storage_settings_missing))
             }
         }
     }
@@ -277,7 +278,7 @@ class MainActivity : Screen() {
             tab.error = ""
             val showHidden = hidden
             async({
-                if (place.localOnly() && !canManage()) throw LocalFailure("请先允许管理本机文件")
+                if (place.localOnly() && !canManage()) throw LocalFailure(msg(R.string.grant_storage_first))
                 var detail = ""
                 val rows = when (place) {
                     is Place.Device -> localDirectory(place, showHidden)
@@ -325,7 +326,7 @@ class MainActivity : Screen() {
 
     internal fun localWork(title: String, consume: FileClip? = null, work: ((String, Long) -> Unit) -> Unit) {
         val state = workspace
-        if (state.localProgress != null) { toast("已有本机操作正在执行"); return }
+        if (state.localProgress != null) { toast(msg(R.string.local_task_active)); return }
         state.localProgress = title
         state.stopped = false
         render()
@@ -347,9 +348,9 @@ class MainActivity : Screen() {
                 }
                 val failure = result.exceptionOrNull()
                 val message = when (failure) {
-                    null -> "$title 已完成"
-                    is Stopped -> "已停止，已完成的项目会保留"
-                    is IOException -> if (failure is LocalFailure) failure.explain() else "本机操作失败，请检查可用空间和访问权限"
+                    null -> msg(R.string.operation_done, title)
+                    is Stopped -> msg(R.string.stopped_keep_completed)
+                    is IOException -> if (failure is LocalFailure) failure.explain() else msg(R.string.local_task_failed)
                     else -> failure.explain()
                 }
                 toast(message)
@@ -378,12 +379,12 @@ class MainActivity : Screen() {
             background = ui.shape(ui.mint, 14)
             progressText = ui.label(workspace.localProgress.orEmpty(), 13, ui.accent, true).apply { singleLineEnd() }
             flex(progressText!!)
-            put(ui.link("停止", ui.error) { workspace.stopped = true }, WRAP)
+            put(ui.link(msg(R.string.stop), ui.error) { workspace.stopped = true }, WRAP)
         })
         if (TransferService.current?.running == true) body.put(ui.row().apply {
             pad(14, 3)
             background = ui.ripple(ui.mint, 14)
-            taskText = ui.label("查看传输进度", 14, ui.accent, true).apply { singleLineEnd() }
+            taskText = ui.label(msg(R.string.show_progress), 14, ui.accent, true).apply { singleLineEnd() }
             flex(taskText!!)
             put(ui.icon(Glyph.NEXT), 20, 20)
             minimumHeight = dp(45)
@@ -405,8 +406,9 @@ class MainActivity : Screen() {
             if (wide) panes.put(content, 0, MATCH, 1f) else panes.put(content, MATCH, 0, 1f)
         }
         body.put(panes, MATCH, 0, 1f)
+        folderPickerBar()?.let { body.put(it) }
         if (outer != null) {
-            outer.put(sidebar(), if (largeSidebar) 178 else 118, MATCH)
+            outer.put(sidebar(), if (largeSidebar) 178 else 136, MATCH)
             outer.put(body, 0, MATCH, 1f)
             display(outer)
         } else {

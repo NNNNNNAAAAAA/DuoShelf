@@ -24,7 +24,7 @@ internal object FileClipboard {
 
 /** Save just the navigation state. Never persist directory results, file data or secrets. */
 internal object WorkspaceState {
-    private const val VERSION = 1
+    private const val VERSION = 3
     private const val LIMIT = 128 * 1024
     private fun DataOutputStream.place(place: Place) {
         when (place) {
@@ -90,12 +90,13 @@ internal object WorkspaceState {
     fun save(ws: Workspace): ByteArray? = runCatching { encode(ws, 20) }
         .recoverCatching { encode(ws, 0) }.getOrNull()
 
-    fun restore(data: ByteArray?): Workspace? = runCatching {
+    fun restore(data: ByteArray?, sorts: SortPreferences = SortPreferences()): Workspace? = runCatching {
         if (data == null || data.size > LIMIT) return null
-        val ws = Workspace()
+        val ws = Workspace(sorts)
         DataInputStream(ByteArrayInputStream(data)).use { input ->
             with(input) {
-                require(readInt() == VERSION)
+                val version = readInt()
+                require(version in 1..VERSION)
                 val n = readInt()
                 require(n in 1..data.size / 12)
                 val current = readInt()
@@ -103,12 +104,18 @@ internal object WorkspaceState {
                 val b = readInt()
                 ws.tabs.clear()
                 repeat(n) {
-                    val tab = Tab(place())
+                    val tab = Tab(place(), sorts)
                     tab.index = readInt().coerceAtLeast(0)
                     tab.focusIndex = readInt().coerceAtLeast(0)
                     tab.grid = readBoolean()
-                    tab.order = Order.valueOf(readUTF())
-                    tab.reverse = readBoolean()
+                    // Versions 1 and 3 store just the visible sort. Version 2 additionally
+                    // stored the recent list next to the old global setting. Never persist
+                    // these restored choices over a folder preference from another window.
+                    tab.sorting = SortChoice(Order.valueOf(readUTF()), readBoolean())
+                    if (version == 2) {
+                        val recent = SortChoice(Order.valueOf(readUTF()), readBoolean())
+                        if (tab.at == Place.Kind(Category.RECENT)) tab.sorting = recent
+                    }
                     tab.query = readUTF()
                     tab.searching = readBoolean()
                     val count = readInt()

@@ -21,7 +21,7 @@ internal fun Reader.fill(at: Long, buffer: ByteArray, length: Int, control: Cont
         } catch (e: Exception) {
             throw ReadFailure(e)
         }
-        if (count !in 1..limit) throw ReadFailure(EOFException("文件提前结束或返回长度异常"))
+        if (count !in 1..limit) throw ReadFailure(EOFException(msg(R.string.source_length_error)))
         offset += count
     }
 }
@@ -81,7 +81,7 @@ internal inline fun <T> storage(block: () -> T): T = try {
 } catch (e: LocalFailure) {
     throw e
 } catch (e: Exception) {
-    throw LocalFailure("本地文件读写失败，请检查可用空间和下载目录", e)
+    throw LocalFailure(msg(R.string.local_io_failed), e)
 }
 
 class TransferEngine(
@@ -144,7 +144,7 @@ class TransferEngine(
             }
             control.check()
             readers.first().confirm(record, control)
-            if (record.parts.any { it == null }) throw LocalFailure("下载分片不完整")
+            if (record.parts.any { it == null }) throw LocalFailure(msg(R.string.incomplete_chunk))
         } finally {
             checkpoint()
         }
@@ -154,7 +154,7 @@ class TransferEngine(
     // and separately compares every local part to the digest computed on the SMB input.
     fun verify(final: Boolean, onChecked: (Long) -> Unit = {}): String {
         val length = storage { output.length }
-        if (length > size) throw LocalFailure("临时文件长度异常，无法安全续传")
+        if (length > size) throw LocalFailure(msg(R.string.resume_bad_length))
         val buffer = ByteArray(512 * KIB)
         val partDigest = sha256()
         val whole = sha256()
@@ -164,7 +164,7 @@ class TransferEngine(
             record.parts.forEachIndexed { index, expected ->
                 control.check()
                 if (expected == null) {
-                    if (final) throw LocalFailure("仍有分片未完成")
+                    if (final) throw LocalFailure(msg(R.string.unfinished_chunks))
                     return@forEachIndexed
                 }
                 var position = index.toLong() * PART
@@ -174,7 +174,7 @@ class TransferEngine(
                     control.check()
                     val want = minOf(buffer.size, left)
                     val n = storage { output.read(position, buffer, want) }
-                    if (n !in 1..want) throw LocalFailure("读取本地分片时发生错误")
+                    if (n !in 1..want) throw LocalFailure(msg(R.string.read_chunk_failed))
                     partDigest.update(buffer, 0, n)
                     if (final) whole.update(buffer, 0, n)
                     position += n
@@ -192,10 +192,10 @@ class TransferEngine(
             checkpoint()
         }
         if (!final) return ""
-        if (invalid > 0 || length != size) throw LocalFailure("本地校验未通过，继续下载可修复损坏分片")
+        if (invalid > 0 || length != size) throw LocalFailure(msg(R.string.verify_repair))
         val hash = whole.digest().hex()
         if (record.expected.isNotEmpty() && record.expected != hash) {
-            throw LocalFailure("与指定 SHA-256 不符，未发布。实际值 $hash")
+            throw LocalFailure(msg(R.string.hash_mismatch, hash))
         }
         return hash
     }

@@ -129,17 +129,17 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             var top = 0
             ui { first = grid().firstVisiblePosition; top = grid().selectedView!!.top }
             press(KeyEvent.KEYCODE_DPAD_RIGHT)
-            action("复制")
+            action(msg(R.string.copy))
             press(KeyEvent.KEYCODE_DPAD_DOWN)
-            action("剪切")
+            action(msg(R.string.cut))
             press(KeyEvent.KEYCODE_DPAD_UP)
-            action("复制")
+            action(msg(R.string.copy))
             press(KeyEvent.KEYCODE_DPAD_UP)
-            action("移入回收站")
+            action(msg(R.string.move_to_trash))
             press(KeyEvent.KEYCODE_DPAD_DOWN)
-            action("复制")
+            action(msg(R.string.copy))
             repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
-            action("重命名")
+            action(msg(R.string.rename))
             press(KeyEvent.KEYCODE_DPAD_LEFT)
             ui {
                 val list = grid()
@@ -160,7 +160,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
                 key(KeyEvent.KEYCODE_DPAD_DOWN)
                 key(KeyEvent.KEYCODE_DPAD_DOWN)
             }
-            action("多选")
+            action(msg(R.string.multi_select))
             ui {
                 key(KeyEvent.KEYCODE_DPAD_UP)
                 key(KeyEvent.KEYCODE_DPAD_LEFT)
@@ -173,7 +173,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             key(KeyEvent.KEYCODE_DPAD_RIGHT)
             repeat(5) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
         }
-        action("打开方式")
+        action(msg(R.string.open_with))
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         note("TV file action chooser and return passed")
         focusOn(68)
@@ -183,14 +183,14 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             screen.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER))
             check(screen.workspace.clip == null && screen.tvDrawer != null)
         }
-        action("复制")
+        action(msg(R.string.copy))
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         note("TV burst Right/Down/Down, blocked background focus and unmatched long-press key-up passed")
         verify(tab.rows.lastIndex)
         verify(56)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        action("多选")
+        action(msg(R.string.multi_select))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("first selection") { tab.choosing && tab.selected.size == 1 && grid().hasFocus() }
         waitFor("keep row after selection") { grid().selectedItemPosition == 56 }
@@ -199,19 +199,19 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("second selection") { tab.selected.size == 2 && grid().hasFocus() }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        action("复制")
+        action(msg(R.string.copy))
         frame("actions")
         press(KeyEvent.KEYCODE_DPAD_UP)
-        action("移入回收站")
+        action(msg(R.string.move_to_trash))
         press(KeyEvent.KEYCODE_DPAD_UP)
-        action("压缩")
+        action(msg(R.string.compress))
         repeat(3) { press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        action("剪切")
+        action(msg(R.string.cut))
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitFor("cut result") { !tab.choosing && screen.workspace.clip?.let { it.move && it.items.size == 2 } == true }
         waitFor("focus after cut") { grid().hasFocus() && grid().selectedItemPosition == 57 }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        action("选择目标位置")
+        action(msg(R.string.choose_target))
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         ui {
             screen.workspace.clip = null
@@ -231,7 +231,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
         }
         waitFor("grid selection") { grid().hasFocus() && grid().selectedItemPosition == 1 }
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        action("复制")
+        action(msg(R.string.copy))
         press(KeyEvent.KEYCODE_BACK)
         waitFor("grid back") { screen.tvDrawer == null && grid().hasFocus() && grid().selectedItemPosition == 1 }
         ui {
@@ -288,10 +288,10 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
                     key(KeyEvent.KEYCODE_DPAD_RIGHT)
                     repeat(downs) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
                 }
-                waitFor("TV favorite action") { screen.frame.findFocus()?.contentDescription == "添加收藏" }
+                waitFor("TV favorite action") { screen.frame.findFocus()?.contentDescription == msg(R.string.add_favorite) }
                 if (ref == remoteFile) frame("favorite-menu")
                 ui { key(KeyEvent.KEYCODE_DPAD_CENTER) }
-            } else ui { tapRow(grid(), find("添加收藏 · " + name)) }
+            } else ui { tapRow(grid(), find(msg(R.string.add_favorite) + " · " + name)) }
             waitFor("add favorite " + name) {
                 ref in screen.favorites.snapshot() && screen.tvDrawer == null &&
                     (!screen.tv || grid().hasFocus() && grid().selectedItemPosition == index)
@@ -299,42 +299,42 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             check(!tab.loading && !tab.choosing && screen.workspace.clip == null)
         }
         check(screen.favorites.snapshot() == setOf(legacy))
-        ui { check(find("收藏此目录").performClick()) }
+        ui { check(find(msg(R.string.favorite_folder)).performClick()) }
         waitFor("folder star") { folder.favorite() in screen.favorites.snapshot() }
         star(tab.rows.single().item.name, remoteFile, 4)
         frame("starred")
         jump(host)
         star("sample", share.favorite()!!, 0)
         jump(Place.Device(source))
-        ui { check(find("取消收藏此目录").isActivated) }
+        ui { check(find(msg(R.string.unfavorite_folder)).isActivated) }
         star(local.name, Favorite.Local(local), 4)
         if (!screen.tv) {
             ui {
                 val list = grid()
-                val icon = find("取消收藏 · " + local.name)
+                val icon = find(msg(R.string.remove_favorite) + " · " + local.name)
                 check(icon.width >= context.dp(48) && icon.height >= context.dp(48))
                 tapRow(list, icon)
             }
             // View dispatches performClick on a later main-loop turn. Verify the rebound view as well as storage.
             waitFor("single tap clears star") {
                 Favorite.Local(local) !in screen.favorites.snapshot() &&
-                    grid().all().any { it.contentDescription == "添加收藏 · " + local.name && !it.isActivated }
+                    grid().all().any { it.contentDescription == msg(R.string.add_favorite) + " · " + local.name && !it.isActivated }
             }
-            ui { tapRow(grid(), find("添加收藏 · " + local.name)) }
+            ui { tapRow(grid(), find(msg(R.string.add_favorite) + " · " + local.name)) }
             waitFor("single tap adds star") {
                 Favorite.Local(local) in screen.favorites.snapshot() &&
-                    grid().all().any { it.contentDescription == "取消收藏 · " + local.name && it.isActivated }
+                    grid().all().any { it.contentDescription == msg(R.string.remove_favorite) + " · " + local.name && it.isActivated }
             }
             val revision = FavoriteStore.revision
             ui {
                 val list = grid()
-                val icon = find("取消收藏 · " + local.name)
+                val icon = find(msg(R.string.remove_favorite) + " · " + local.name)
                 tapRow(list, icon)
                 tapRow(list, icon)
             }
             waitFor("two fast star taps") {
                 FavoriteStore.revision >= revision + 2 && Favorite.Local(local) in screen.favorites.snapshot() &&
-                    grid().all().any { it.contentDescription == "取消收藏 · " + local.name && it.isActivated }
+                    grid().all().any { it.contentDescription == msg(R.string.remove_favorite) + " · " + local.name && it.isActivated }
             }
             check(tab.at == Place.Device(source) && !tab.loading)
             note("Phone quick-star: 48dp target, single and double tap, actual storage and icon state passed")
@@ -368,7 +368,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
         ui { key(KeyEvent.KEYCODE_A, true) }
         ready()
         check(tab.selected.size == expected.size)
-        ui { check(find("取消收藏").performClick()) }
+        ui { check(find(msg(R.string.remove_favorite)).performClick()) }
         waitFor("favorites cleared") { !tab.loading && !tab.choosing && tab.rows.isEmpty() }
         check(FavoriteStore(context).snapshot().isEmpty() && source.isDirectory && local.isFile)
         jump(folder)
@@ -427,13 +427,13 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             }
             frame("home")
             ui {
-                val home = find("首页")
+                val home = find(msg(R.string.home))
                 check(home.requestFocusFromTouch())
                 if (television) {
                     key(KeyEvent.KEYCODE_DPAD_DOWN)
-                    check(find("本机").isFocused) { "D-pad focus did not reach local files" }
+                    check(find(msg(R.string.local)).isFocused) { "D-pad focus did not reach local files" }
                     key(KeyEvent.KEYCODE_DPAD_CENTER)
-                } else check(find("本机").performClick())
+                } else check(find(msg(R.string.local)).performClick())
             }
             ready()
             val space = screen.workspace
@@ -481,15 +481,15 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             check(space.visible().size == 2)
             if (television) {
                 ui { space.select(space.tabs.last()); screen.render() }
-                waitFor("paste focus in an empty folder") { find("粘贴 1 项").hasFocus() }
+                waitFor("paste focus in an empty folder") { find(msg(R.string.paste_count, 1)).hasFocus() }
                 ui { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
-                waitFor("empty folder menu") { screen.frame.findFocus()?.contentDescription == "粘贴 1 项" }
+                waitFor("empty folder menu") { screen.frame.findFocus()?.contentDescription == msg(R.string.paste_count, 1) }
                 ui { key(KeyEvent.KEYCODE_DPAD_LEFT) }
-                waitFor("empty folder return") { screen.tvDrawer == null && find("粘贴 1 项").hasFocus() }
+                waitFor("empty folder return") { screen.tvDrawer == null && find(msg(R.string.paste_count, 1)).hasFocus() }
                 ui { key(KeyEvent.KEYCODE_DPAD_CENTER) }
                 waitFor("empty folder pasted") { space.clip == null }
                 note("TV empty folder focused Paste, Right/Left and center confirmed")
-            } else ui { check(find("粘贴 1 项").performClick()) }
+            } else ui { check(find(msg(R.string.paste_count, 1)).performClick()) }
             waitFor { space.localProgress == null && space.visible().none { it.loading } }
             val copied = File(target,src.name)
             check(copied.readBytes().contentEquals(data) && src.readBytes().contentEquals(data))
@@ -527,7 +527,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
                 }
                 waitFor("remote multi-selection delete visible") {
                     val focused = screen.frame.findFocus()
-                    screen.tvDrawer != null && focused?.contentDescription == "删除" &&
+                    screen.tvDrawer != null && focused?.contentDescription == msg(R.string.delete) &&
                         focused.getGlobalVisibleRect(android.graphics.Rect())
                 }
                 frame("remote-delete")
@@ -535,7 +535,7 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
                 waitFor("selection intact after closing delete menu") {
                     screen.tvDrawer == null && first.selected.size == first.rows.size
                 }
-            } else ui { check(find("删除").getGlobalVisibleRect(android.graphics.Rect())) }
+            } else ui { check(find(msg(R.string.delete)).getGlobalVisibleRect(android.graphics.Rect())) }
             note("Remote multi-select Delete visible, no changes sent to sample")
             ui {
                 key(KeyEvent.KEYCODE_C, true)
@@ -543,22 +543,22 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             }
             ready()
             ui {
-                check(screen.frame.all().filterIsInstance<TextView>().count { it.text.toString().startsWith("粘贴 ") } == 1)
+                check(screen.frame.all().filterIsInstance<TextView>().count { it.text == msg(R.string.paste_count, 4) } == 1)
             }
             frame("clipboard")
             if (television) {
                 waitFor("copied source") { screen.frame.all().filterIsInstance<GridView>().last().hasFocus() }
                 ui { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
-                waitFor("switch target") { screen.frame.findFocus()?.contentDescription == "切换到另一栏" }
+                waitFor("switch target") { screen.frame.findFocus()?.contentDescription == msg(R.string.switch_panes) }
                 ui { key(KeyEvent.KEYCODE_DPAD_CENTER) }
                 waitFor("receiver") { screen.frame.all().filterIsInstance<GridView>().first().hasFocus() }
                 ui { key(KeyEvent.KEYCODE_DPAD_RIGHT) }
-                waitFor("pane paste") { screen.frame.findFocus()?.contentDescription == "粘贴 4 项" }
+                waitFor("pane paste") { screen.frame.findFocus()?.contentDescription == msg(R.string.paste_count, 4) }
                 ui { key(KeyEvent.KEYCODE_DPAD_LEFT) }
                 note("TV destination pane shows Paste first with one Right press")
             }
             ui {
-                check(find("取消粘贴").performClick())
+                check(find(msg(R.string.cancel_paste)).performClick())
                 check(space.clip == null)
                 val right = space.tabs.last()
                 space.select(right)
@@ -570,14 +570,14 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
             ui { check(space.pasteBar(first) != null && space.pasteBar(space.tabs.last()) == null) }
             frame("cut")
             ui {
-                check(find("取消粘贴").performClick())
+                check(find(msg(R.string.cancel_paste)).performClick())
                 space.select(first)
                 space.dual()
                 screen.openFolder(first,first.rows.first { it.item.name == "资料" })
             }
             ready()
             frame("remote")
-            ui { check(find("上一级").performClick()) }
+            ui { check(find(msg(R.string.up)).performClick()) }
             ready()
             check(first.at == Place.Share(profile.id,"sample",""))
             ui { screen.openFolder(first, first.rows.first { it.item.name == "资料" }) }

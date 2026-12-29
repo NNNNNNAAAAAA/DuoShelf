@@ -32,7 +32,7 @@ internal class DeleteTargets(storage: Storage, directory: String, items: List<It
     }
 }
 
-internal fun changedSelection(): Nothing = throw RemoteProblem("项目已经变化，请刷新后重新选择")
+internal fun changedSelection(): Nothing = throw RemoteProblem(msg(R.string.delete_changed))
 
 /** One immutable inventory for one confirmation. Never include a later arrival in a retry. */
 internal class RemoteDelete private constructor(
@@ -45,7 +45,7 @@ internal class RemoteDelete private constructor(
     val folders = entries.values.count { it.folder }
     val hidden = entries.values.count { it.hidden || it.name.startsWith('.') }
     val bytes = entries.values.fold(0L) { total, item ->
-        require(item.folder || item.size <= Long.MAX_VALUE - total) { "总大小超出范围，请分批删除" }
+        require(item.folder || item.size <= Long.MAX_VALUE - total) { msg(R.string.delete_size_limit) }
         if (item.folder) total else total + item.size
     }
 
@@ -53,15 +53,15 @@ internal class RemoteDelete private constructor(
         private fun safeName(name: String) {
             require(validName(name) && name.isNotBlank() && name.none {
                 it in '\u202A'..'\u202E' || it in '\u2066'..'\u2069' || it in "\u007f\u2028\u2029"
-            }) { "路径含有不明确的文件名，已停止删除" }
+            }) { msg(R.string.delete_unsafe_path) }
             require(!name.startsWith(".duoshelf-stage-", true) && !LocalFiles.temporary.matches(name) &&
-                !name.equals(LocalFiles.TRASH, true)) { "不能删除传输临时项目或回收站" }
+                !name.equals(LocalFiles.TRASH, true)) { msg(R.string.delete_protected) }
         }
 
         private fun checkPath(tree: DeleteTree, path: String, check: () -> Unit,
                               expected: Map<String, Item> = emptyMap()) {
             if (path.isEmpty()) return
-            require(path.startsWith('/')) { "目录路径无效" }
+            require(path.startsWith('/')) { msg(R.string.invalid_directory_path) }
             var part = ""
             for (name in path.drop(1).split('/')) {
                 safeName(name)
@@ -73,9 +73,9 @@ internal class RemoteDelete private constructor(
 
         fun inspect(tree: DeleteTree, parent: String, selected: List<Item>,
                     check: () -> Unit = {}): RemoteDelete {
-            require(selected.isNotEmpty()) { "请先选择要删除的项目" }
+            require(selected.isNotEmpty()) { msg(R.string.select_to_delete) }
             val roots = selected.toList()
-            require(roots.map { it.name }.toSet().size == roots.size) { "选择中有重复项目" }
+            require(roots.map { it.name }.toSet().size == roots.size) { msg(R.string.selection_duplicates) }
             check()
             checkPath(tree, parent, check)
             val actual = tree.children(parent).groupBy { it.name }
@@ -84,13 +84,13 @@ internal class RemoteDelete private constructor(
             fun visit(dir: String, item: Item, depth: Int) {
                 check()
                 safeName(item.name)
-                require(!item.unsafe) { "不能删除链接、重解析点或特殊文件" }
-                require(item.folder || item.size >= 0) { "无法核对文件长度，已停止删除" }
+                require(!item.unsafe) { msg(R.string.delete_special) }
+                require(item.folder || item.size >= 0) { msg(R.string.delete_unknown_length) }
                 tree.checkCandidate(item)
                 val path = joinPath(dir, item.name)
                 pathSize += path.length
                 require(depth <= 64 && found.size < 50_000 && pathSize < 8_000_000) {
-                    "文件夹层级过深或项目过多，请分批删除"
+                    msg(R.string.delete_too_many)
                 }
                 if (found.put(path, item) != null) changedSelection()
                 if (item.folder) {

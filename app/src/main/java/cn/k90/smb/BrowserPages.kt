@@ -39,8 +39,14 @@ internal fun Ui.actionRow(glyph: Glyph, title: String, subtitle: String = "", co
     pad(12, 9)
     put(token(glyph, color), 39, 39)
     flex(column().apply {
-        put(label(title, 15, if (color == error) color else ink, true).apply { singleLineEnd() })
-        if (subtitle.isNotBlank()) put(label(subtitle, 12, muted).apply { singleLineEnd() }, top = 4)
+        put(label(title, 15, if (color == error) color else ink, true).apply {
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+        })
+        if (subtitle.isNotBlank()) put(label(subtitle, 12, muted).apply {
+            maxLines = 3
+            ellipsize = TextUtils.TruncateAt.END
+        }, top = 4)
     }, 11)
     if (next) put(icon(Glyph.NEXT, muted), 18, 18, left = 5)
     press(action)
@@ -54,7 +60,7 @@ internal class Actions(private val screen: Screen, title: String) {
         pad(12, 12)
         put(ui.row().apply {
             flex(ui.label(title, 19, ui.ink, true).apply { pad(9, 6); maxLines = 3; ellipsize = TextUtils.TruncateAt.END })
-            put(ui.iconButton(Glyph.CLOSE, "关闭") { dialog.dismiss() }, 44, 44)
+            put(ui.iconButton(Glyph.CLOSE, msg(R.string.close)) { dialog.dismiss() }, 44, 44)
         }, top = 2)
         gap(5)
     }
@@ -99,14 +105,14 @@ internal class Actions(private val screen: Screen, title: String) {
 internal fun Screen.actions(title: String, build: Actions.() -> Unit) = Actions(this, title).apply(build).show()
 
 internal fun MainActivity.title(place: Place) = when (place) {
-    Place.Home -> "首页"
-    Place.Transfers -> "传输中心"
-    Place.NetworkHome -> "远程连接"
-    Place.Favorites -> "我的收藏"
-    Place.Bin -> "回收站"
+    Place.Home -> msg(R.string.home)
+    Place.Transfers -> msg(R.string.transfer_center)
+    Place.NetworkHome -> msg(R.string.connections)
+    Place.Favorites -> msg(R.string.my_favorites)
+    Place.Bin -> msg(R.string.trash)
     is Place.Device -> volumes().find { it.root == place.folder }?.name ?: place.folder.name
     is Place.Share -> if (place.path.isEmpty() && book.profile(place.id)?.isSmb == false)
-        book.profile(place.id)?.name.orEmpty() else place.path.substringAfterLast('\\').ifBlank { place.share.ifBlank { book.profile(place.id)?.name ?: "共享" } }
+        book.profile(place.id)?.name.orEmpty() else place.path.substringAfterLast('\\').ifBlank { place.share.ifBlank { book.profile(place.id)?.name ?: msg(R.string.share) } }
     is Place.Kind -> place.type.title
 }
 
@@ -137,7 +143,7 @@ internal fun MainActivity.tabBar(): View = with(ui) {
             setOnLongClickListener { workspace.close(tab); render(); true }
         }, WRAP, left = 5)
     }
-    row.put(iconButton(Glyph.PLUS, "新建标签") { workspace.newTab(); render() }, 42, 42, left = 6)
+    row.put(iconButton(Glyph.PLUS, msg(R.string.new_tab)) { workspace.newTab(); render() }, 42, 42, left = 6)
     HorizontalScrollView(this@tabBar).apply {
         isHorizontalScrollBarEnabled = false
         addView(row)
@@ -145,22 +151,22 @@ internal fun MainActivity.tabBar(): View = with(ui) {
     }
 }
 
-internal fun MainActivity.showWindows() = actions("窗口管理") {
-    option(Glyph.PLUS, "新建标签", "独立浏览其他目录") { workspace.newTab(); render() }
-    option(Glyph.SPLIT, if (workspace.pair == null) "开启双栏" else "收起双栏",
-        if (wide) "左右两个窗口" else "竖屏上下排列，横屏左右排列") { workspace.dual(); refreshAll() }
-    option(Glyph.OPEN, "新系统窗口", "由 Android 管理独立任务和分屏") { newSystemWindow() }
+internal fun MainActivity.showWindows() = actions(msg(R.string.windows)) {
+    option(Glyph.PLUS, msg(R.string.new_tab), msg(R.string.tab_hint)) { workspace.newTab(); render() }
+    option(Glyph.SPLIT, if (workspace.pair == null) msg(R.string.enable_dual) else msg(R.string.disable_dual),
+        if (wide) msg(R.string.dual_side) else msg(R.string.dual_hint)) { workspace.dual(); refreshAll() }
+    option(Glyph.OPEN, msg(R.string.new_system_window), msg(R.string.system_window_hint)) { newSystemWindow() }
     divider()
     for ((index, tab) in workspace.tabs.withIndex()) {
         val selected = workspace.current == tab
         root.put(ui.row().apply {
             flex(ui.actionRow(if (selected) Glyph.CHECK else symbol(tab.at), title(tab.at),
-                "标签 " + (index + 1) + if (selected) "   ·   当前" else "", if (selected) ui.accent else ui.muted, false) {
+                msg(R.string.tab_number, index + 1) + if (selected) "   ·   " + msg(R.string.current) else "", if (selected) ui.accent else ui.muted, false) {
                 done()
                 workspace.select(tab)
                 refresh(tab)
             })
-            put(ui.iconButton(Glyph.CLOSE, "关闭标签 " + (index + 1)) {
+            put(ui.iconButton(Glyph.CLOSE, msg(R.string.close_tab_number, index + 1)) {
                 done()
                 workspace.close(tab)
                 refreshAll()
@@ -170,7 +176,7 @@ internal fun MainActivity.showWindows() = actions("窗口管理") {
 }
 
 internal fun MainActivity.windowButton(tab: Tab) = with(ui) {
-    iconButton(Glyph.TABS, "窗口管理 · " + workspace.tabs.size) {
+    iconButton(Glyph.TABS, msg(R.string.windows_count, workspace.tabs.size)) {
         workspace.select(tab)
         showWindows()
     }
@@ -179,9 +185,11 @@ internal fun MainActivity.windowButton(tab: Tab) = with(ui) {
 internal fun MainActivity.header(tab: Tab, title: String, back: Boolean = false, extra: View? = null,
                                  favorite: View? = null) = with(ui) {
     row().apply {
-        if (back) put(iconButton(Glyph.BACK, "返回") { workspace.select(tab); back() }, 43, 43)
+        if (back) put(iconButton(Glyph.BACK, msg(R.string.back)) { workspace.select(tab); back() }, 43, 43)
         flex(label(title, if (workspace.pair != null) 21 else 25, ink, true).apply {
-            singleLineEnd()
+            if (tab.choosing || tab.at in listOf(Place.Home, Place.Transfers, Place.NetworkHome, Place.Favorites, Place.Bin))
+                fitCaption(14)
+            else singleLineEnd()
             if (workspace.pair != null) {
                 setTextColor(if (tab == workspace.current) accent else muted)
                 background = ripple(Color.TRANSPARENT, 12)
@@ -197,9 +205,9 @@ internal fun MainActivity.header(tab: Tab, title: String, back: Boolean = false,
 
 private data class Nav(val icon: Glyph, val name: String, val destination: Place)
 
-private fun MainActivity.links() = listOf(Nav(Glyph.HOME, "首页", Place.Home),
-    Nav(Glyph.DRIVE, "本机", Place.Device(primaryRoot)), Nav(Glyph.SERVER, "远程", Place.NetworkHome),
-    Nav(Glyph.TASKS, "传输", Place.Transfers))
+private fun MainActivity.links() = listOf(Nav(Glyph.HOME, msg(R.string.home), Place.Home),
+    Nav(Glyph.DRIVE, msg(R.string.local), Place.Device(primaryRoot)), Nav(Glyph.SERVER, msg(R.string.remote), Place.NetworkHome),
+    Nav(Glyph.TASKS, msg(R.string.transfers), Place.Transfers))
 
 private fun MainActivity.selected(place: Place): Boolean {
     val at = workspace.current.at
@@ -221,7 +229,7 @@ internal fun MainActivity.bottomBar() = with(ui) {
                 put(icon(ico, color).apply {
                     if (selected) background = shape(mint, 14)
                 }, 56, 29)
-                put(label(name, 12, color, selected), WRAP, top = 3)
+                put(label(name, 12, color, selected).apply { gravity = Gravity.CENTER; fitCaption() }, top = 3)
                 press { go(workspace.current, target) }
             })
         }
@@ -233,9 +241,9 @@ internal fun MainActivity.sidebar() = with(ui) {
     scroll(column().apply {
         pad(9, 18)
         setBackgroundColor(card)
-        put(label(if (large) "双栖文件" else "双栖", 21, accent, true).apply { pad(11, 6) })
+        put(label(if (large) msg(R.string.app_name) else msg(R.string.app_short_name), 21, accent, true).apply { pad(9, 6); fitCaption(14) })
         gap(13)
-        val items = links() + listOf(Nav(Glyph.STAR, "收藏", Place.Favorites), Nav(Glyph.TRASH, "回收站", Place.Bin))
+        val items = links() + listOf(Nav(Glyph.STAR, msg(R.string.favorites), Place.Favorites), Nav(Glyph.TRASH, msg(R.string.trash), Place.Bin))
         for ((ico, name, target) in items) {
             val selected = selected(target)
             val color = if (selected) accent else muted
@@ -244,10 +252,10 @@ internal fun MainActivity.sidebar() = with(ui) {
                 pad(if (large) 15 else 9, 7)
                 background = ripple(if (selected) mint else Color.TRANSPARENT, 15)
                 put(icon(ico, color), 20, 20)
-                flex(label(name, if (large) 16 else 14, color, selected), if (large) 13 else 7)
+                flex(label(name, if (large) 16 else 14, color, selected).apply { fitCaption() }, if (large) 13 else 7)
                 press { go(workspace.current, target) }
             }, top = 5)
         }
-        put(link("窗口管理") { showWindows() }, top = 15)
+        put(link(msg(R.string.windows)) { showWindows() }, top = 15)
     })
 }

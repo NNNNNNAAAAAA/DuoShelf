@@ -1,0 +1,1138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Archive and reader controls -->
+    <string name="archive_gbk_names">Читати назви файлів у китайському кодуванні GBK</string>
+    <string name="document_pages">%1$d / %2$d</string>
+    <string name="document_tv_turn_pages">%1$d / %2$d\u2003← → Сторінки · OK Інструменти</string>
+    <string name="document_tv_tools">%1$d / %2$d\u2003OK для виклику інструментів</string>
+    <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>
+    <string name="pdf_range">Введіть номер сторінки від 1 до %1$d</string>
+    <string name="pdf_opening">Відтворення сторінки %1$d…</string>
+    <string name="pdf_description">PDF, сторінка %1$d з %2$d</string>
+    <string name="chapter_label">%1$d\u2003%2$s</string>
+    <string name="chapter_current">Розділ %1$d · %2$s</string>
+    <string name="chapter_parts">Розділ %1$d · Частина %2$d з %3$d · %4$s</string>
+    <string name="chapter_tv">Розділ %1$d/%2$d\u2003← → Гортати · OK Зміст</string>
+    <string name="chapter_loading">Відкриття розділу %1$d…</string>
+
+    <!-- Address -->
+    <string name="invalid_address">Введіть правильну адресу сервера</string>
+    <string name="protocol_mismatch">Адреса не відповідає вибраному протоколу</string>
+    <string name="credentials_in_address">Вилучіть ім’я користувача й пароль з адреси та введіть їх окремо.</string>
+    <string name="address_query">Вилучіть параметри запиту та фрагменти з адреси</string>
+    <string name="check_ipv6">Перевірте формат IPv6-адреси</string>
+    <string name="ipv6_bracket">В IPv6-адресі немає закривної квадратної дужки</string>
+    <string name="invalid_ipv6">Неправильна IPv6-адреса</string>
+    <string name="invalid_host">Неправильна назва хоста</string>
+    <string name="invalid_port">Введіть правильний порт</string>
+    <string name="invalid_path_encoding">Неправильне кодування шляху в адресі</string>
+    <string name="conflicting_path">Указано різні папки. Залиште шлях лише в одному полі.</string>
+    <string name="invalid_start_folder">Неправильна початкова папка</string>
+
+    <!-- ArchiveActions -->
+    <string name="select_files">Спершу виберіть файли або папки</string>
+    <string name="reconnect_archive">Підключіться знову, щоб відкрити архів</string>
+    <string name="archive_default_name">Архів (%1$s)</string>
+    <string name="extract_title">Розпакувати %1$s</string>
+    <string name="compress_title">Стиснути %1$s</string>
+    <string name="compress_many">Стиснути вибрані елементи (%1$s)</string>
+    <string name="extract_folder">Назва папки для розпакування</string>
+    <string name="archive_name">Назва архіву</string>
+    <string name="archive_password">Пароль архіву</string>
+    <string name="password_if_any">Пароль архіву</string>
+    <string name="set_password">Задати пароль</string>
+    <string name="show">Показати</string>
+    <string name="hide">Приховати</string>
+    <string name="extract_unique">Створюється окрема папка. Якщо назву зайнято, до неї додасться номер.</string>
+    <string name="archive_plain">Формат без шифрування. До повторюваних назв додасться номер.</string>
+    <string name="archive_no_password">Залиште поле порожнім для архіву без шифрування. Назви видно навіть із паролем.</string>
+    <string name="archive_zip_aes">AES шифрує вміст. Назви видно. Для паролів з ієрогліфами на різних пристроях краще вибрати 7z.</string>
+    <string name="archive_aes">AES шифрує вміст. Назви видно. Пароль використовується лише для цього завдання.</string>
+    <string name="rar_single">Однотомний RAR4 / RAR5</string>
+    <string name="archive_cache_hint">Для перегляду списку чи розпакування весь архів тимчасово зберігається на пристрої.</string>
+    <string name="keep_archive">Вихідний архів зберігається</string>
+    <string name="folder_count">Папок: %1$s</string>
+    <string name="file_count">Файлів: %1$s</string>
+    <string name="review_selection">Перевірити</string>
+    <string name="archive_selection">Вміст архіву</string>
+    <string name="first_three_hundred">…Показано лише перші 300 елементів</string>
+    <string name="switch_plain">Перейти на формат без шифрування?</string>
+    <string name="switch_erases_password">%1$s не підтримує паролі. Після зміни формату пароль буде стерто, а архів створено без шифрування.</string>
+    <string name="clear_and_switch">Очистити й змінити</string>
+    <string name="archive_remote_hint">Віддалені файли доступні лише для читання. Архів збережеться на пристрої.</string>
+    <string name="new_folder">Нова папка</string>
+    <string name="save_locally">Зберегти на пристрої</string>
+    <string name="choose_location">Вибрати місце</string>
+    <string name="choose_local_location">Вибрати папку на пристрої</string>
+    <string name="current_folder">Поточна папка</string>
+    <string name="downloads_folder">Папка завантажень</string>
+    <string name="device_storage">Пам’ять пристрою</string>
+    <string name="browse_local">Переглянути локальні папки</string>
+    <string name="task_running">Дочекайтеся завершення завдання та повторіть спробу</string>
+    <string name="save_name_required">Введіть назву для збереження</string>
+    <string name="reading_archive">Читання архіву…</string>
+    <string name="cache_local_size">Кеш на пристрої · %1$s</string>
+    <string name="stop">Зупинити</string>
+    <string name="start_task_failed">Не вдалося почати. Перевірте передавання й обмеження системи.</string>
+    <string name="open_with">Відкрити за допомогою</string>
+    <string name="list_archive">Вміст</string>
+    <string name="start_extract">Розпакувати</string>
+    <string name="start_compress">Стиснути</string>
+    <string name="archive_contents">Вміст архіву</string>
+    <string name="list_limit">Показано лише перші %1$s</string>
+    <string name="entry_count">Елементів: %1$s</string>
+    <string name="encrypted">Зашифровано</string>
+
+    <!-- ArchiveFolders -->
+    <string name="parent_folder">Батьківська папка</string>
+    <string name="choose_save_folder">Вибрати цільову папку</string>
+    <string name="cancel">Скасувати</string>
+    <string name="save_here">Зберегти тут</string>
+    <string name="loading_folder">Читання папки…</string>
+    <string name="no_subfolders">Немає вкладених папок</string>
+
+    <!-- ArchiveNames -->
+    <string name="extracted_files">Розпаковані файли</string>
+    <string name="unsafe_name">Небезпечна назва або неправильне кодування</string>
+    <string name="archive_path_invalid">В архіві абсолютний або неправильний шлях</string>
+    <string name="too_many_entries">Забагато елементів або рівнів. Обробіть частинами.</string>
+    <string name="invalid_size">Неправильний розмір файлу або перевищено ліміт</string>
+    <string name="extract_too_large">Завеликий обсяг після розпакування або замало місця</string>
+    <string name="archive_many_folders">В архіві забагато папок</string>
+    <string name="archive_name_conflict">Збігаються назви файлів чи папок. Обробіть окремо.</string>
+
+    <!-- ArchiveReader -->
+    <string name="writing_locally">Запис на пристрій</string>
+    <string name="extract_sequential">Розпакування по черзі. Розмір оновлюється під час роботи.</string>
+    <string name="rar_multiple">Багатотомні RAR не підтримуються. Відкрийте перший том в іншій програмі.</string>
+    <string name="encrypted_names">Назви зашифровано. Введіть пароль архіву.</string>
+    <string name="archive_needs_password">Потрібен пароль архіву</string>
+    <string name="zip_multiple">Багатотомний ZIP або неповний каталог не підтримується</string>
+    <string name="unsupported_seven_entry">Елемент 7z не підтримується</string>
+    <string name="seven_missing_name">У 7z немає назви файлу</string>
+    <string name="seven_incomplete">Неповні дані 7z</string>
+    <string name="tar_header">Спеціальний файл або пошкоджений заголовок TAR</string>
+    <string name="tar_trailing">Зайві дані в кінці TAR</string>
+    <string name="tar_incomplete">Неповний архів TAR</string>
+    <string name="extract_length">Розмір після розпакування не збігається</string>
+    <string name="archive_links">Архів містить посилання або спеціальні файли</string>
+    <string name="extract_folder_changed">Папка розпакування змінилася</string>
+    <string name="extract_interrupted">Читання перервано під час розпакування</string>
+    <string name="extract_path_changed">Шлях розпакування змінився</string>
+    <string name="extract_oversized">Розмір розпакованих даних більший за заявлений</string>
+    <string name="low_space">Недостатньо місця</string>
+    <string name="compressed_eof">Стиснуті дані обірвано</string>
+    <string name="rar_index_limit">Індекс RAR завеликий. Відкрийте в іншій програмі.</string>
+    <string name="tar_limit">Завеликий обсяг даних у TAR</string>
+
+    <!-- ArchiveRequest -->
+    <string name="extract">Розпакувати</string>
+    <string name="compress">Стиснути</string>
+    <string name="too_many_selected">Вибрано забагато елементів</string>
+    <string name="duplicate_selection">Не можна вибрати той самий елемент двічі</string>
+    <string name="archive_changed">Архів змінився. Виберіть його ще раз.</string>
+    <string name="archive_cache_full">Недостатньо місця в кеші для архіву із сервера</string>
+    <string name="archive_caching">Завантаження архіву в кеш</string>
+    <string name="check_before_extract">Перевірка перед розпакуванням</string>
+    <string name="check_before_compress">Перевірка перед стисненням</string>
+    <string name="archive_inside_source">Збережіть архів поза вибраними папками</string>
+    <string name="destination_denied">Не вдалося відкрити цільову папку. Перевірте дозволи.</string>
+    <string name="saving">Збереження</string>
+    <string name="extracted_count">Розпаковано: %1$s</string>
+    <string name="compressed_count">Стиснуто: %1$s</string>
+    <string name="seven_memory">Для 7z потрібно забагато пам’яті. Скористайтеся іншою програмою.</string>
+    <string name="enter_archive_password">Введіть пароль архіву</string>
+    <string name="cannot_read_archive">Не вдалося прочитати архів. Перевірте пароль, формат, цілісність і вільне місце.</string>
+    <string name="compress_failed">Помилка стиснення. Перевірте вільне місце, дозволи та вихідні файли.</string>
+    <string name="cleanup_failed">Не вдалося видалити тимчасові дані. Перевірте %1$s у цільовій папці.</string>
+
+    <!-- ArchiveWriter -->
+    <string name="cannot_compress_links">Не можна стиснути символьні посилання, точки повторного аналізу чи спеціальні файли</string>
+    <string name="password_unsupported">Формат не підтримує паролі</string>
+    <string name="item_count">Елементів: %1$s</string>
+    <string name="rar_read_only">RAR можна лише розпакувати</string>
+    <string name="checking_source">Перевірка вихідної папки</string>
+
+    <!-- Benchmark -->
+    <string name="empty_speed_test">Не можна виміряти швидкість на порожньому файлі</string>
+
+    <!-- BrowserPages -->
+    <string name="close">Закрити</string>
+    <string name="home">Головна</string>
+    <string name="transfer_center">Передавання</string>
+    <string name="connections">Підключення</string>
+    <string name="my_favorites">Вибране</string>
+    <string name="trash">Кошик</string>
+    <string name="share">Спільний ресурс</string>
+    <string name="new_tab">Нова вкладка</string>
+    <string name="windows">Вікна</string>
+    <string name="tab_hint">Відкрийте іншу папку окремо</string>
+    <string name="enable_dual">Дві панелі</string>
+    <string name="disable_dual">Одна панель</string>
+    <string name="dual_side">Дві панелі поруч</string>
+    <string name="dual_hint">У книжковій орієнтації одна над одною, в альбомній поруч</string>
+    <string name="new_system_window">Нове системне вікно</string>
+    <string name="system_window_hint">Завданнями та поділом екрана керує Android</string>
+    <string name="tab_number">Вкладка %1$s</string>
+    <string name="current">Поточна</string>
+    <string name="close_tab_number">Закрити вкладку %1$s</string>
+    <string name="windows_count">Вікна · %1$s</string>
+    <string name="back">Назад</string>
+    <string name="local">Локально</string>
+    <string name="remote">Мережа</string>
+    <string name="transfers">Передачі</string>
+    <string name="app_name">DuoShelf</string>
+    <string name="app_short_name">DuoShelf</string>
+    <string name="favorites">Вибране</string>
+
+    <!-- Checkpoint -->
+    <string name="checkpoint_version">Несумісна версія даних відновлення</string>
+    <string name="checkpoint_corrupt">Дані відновлення пошкоджено</string>
+
+    <!-- ClipboardActions -->
+    <string name="connection_removed">Підключення видалено</string>
+    <string name="refresh_select">Оновіть і виберіть ще раз</string>
+    <string name="select_first">Спершу виберіть елементи</string>
+    <string name="open_parent_first">Спершу відкрийте папку об’єкта з вибраного</string>
+    <string name="cut_hint">Вирізано. Вставте в потрібну папку.</string>
+    <string name="copy_hint">Скопійовано. Вставте в іншій папці чи вікні.</string>
+    <string name="copy_first">Спершу скопіюйте або виріжте</string>
+    <string name="open_destination">Спершу відкрийте цільову папку</string>
+    <string name="already_here">Вибрані елементи вже в цій папці</string>
+    <string name="paste_again">Вибір або розташування змінилися. Вставте ще раз.</string>
+    <string name="copy_details">Буде створено копію. Оригінал збережеться. Однакові назви зміняться автоматично.</string>
+    <string name="direct_move_details">Переміщення в межах одного ресурсу SMB. Однакові назви зміняться автоматично.</string>
+    <string name="local_move_details">Після перевірки оригінали на пристрої потраплять у кошик, порожні папки буде видалено.</string>
+    <string name="remote_move_details">Після копіювання й перевірки оригінали буде видалено з вихідного пристрою. Відновити їх із локального кошика не можна.</string>
+    <string name="move_question">Перемістити «%1$s»?</string>
+    <string name="move_many_question">Перемістити вибрані елементи (%1$s)?</string>
+    <string name="copy_question">Копіювати «%1$s»?</string>
+    <string name="copy_many_question">Скопіювати вибрані елементи (%1$s)?</string>
+    <string name="source_target">Звідки: %1$s\n\nКуди: %2$s</string>
+    <string name="confirm_move">Перемістити</string>
+    <string name="confirm_copy">Копіювати</string>
+    <string name="clipboard_retained">Триває інше завдання. Буфер обміну збережено.</string>
+    <string name="resolve_resume">Спершу відновіть або скасуйте збережене передавання</string>
+    <string name="no_remote_size">Сервер не надав розмір файлу</string>
+    <string name="transfer_start_failed">Не вдалося почати передавання. Перевірте поточні завдання й обмеження системи.</string>
+    <string name="item_changed_retry">Елемент змінився. Оновіть і повторіть спробу.</string>
+    <string name="destination_taken">Назву в цільовій папці вже зайнято</string>
+
+    <!-- Connections -->
+    <string name="connection_missing">Підключення не знайдено</string>
+    <string name="sign_in_manager">Спершу увійдіть у DuoShelf</string>
+    <string name="password_unlock_failed">Не вдалося прочитати збережений пароль. Увійдіть знову.</string>
+
+    <!-- Dav -->
+    <string name="dav_denied">Помилка входу WebDAV або бракує дозволів</string>
+    <string name="dav_redirect">Введіть кінцеву адресу WebDAV. Облікові дані не пересилаються.</string>
+    <string name="dav_missing">Шлях WebDAV не знайдено</string>
+    <string name="remote_changed">Файл на сервері змінився. Виберіть знову.</string>
+    <string name="dav_request_failed">Помилка запиту WebDAV (HTTP %1$s)</string>
+    <string name="dav_multistatus">Немає відповіді WebDAV Multi-Status</string>
+    <string name="dav_folder_large">Папка WebDAV завелика. Відкрийте вкладену папку напряму.</string>
+    <string name="dav_xml">Непідтримуване оголошення XML у відповіді WebDAV</string>
+    <string name="xml_external">Зовнішні сутності XML заблоковано</string>
+    <string name="dav_unconfirmed">Операцію WebDAV не підтверджено (HTTP %1$s)</string>
+    <string name="dav_etag">Немає сильного ETag WebDAV. Версію перевірити неможливо. Оригінал збережено.</string>
+    <string name="dav_incomplete">Неповні дані про файл WebDAV</string>
+    <string name="dav_no_length">WebDAV не надав розмір файлу</string>
+    <string name="dav_range">WebDAV неправильно обробив діапазон. Читання зупинено для захисту файлу.</string>
+
+    <!-- DirectoryPage -->
+    <string name="jump_parent">Перейти до батьківської папки</string>
+    <string name="all_shares">Усі спільні ресурси</string>
+    <string name="up">Вгору</string>
+    <string name="add_favorite">До вибраного</string>
+    <string name="unfavorite_folder">Вилучити папку з вибраного</string>
+    <string name="favorite_folder">Додати папку до вибраного</string>
+    <string name="remove_favorite">Вилучити з вибраного</string>
+    <string name="selected_count">Вибрано: %1$s</string>
+    <string name="folder_actions">Дії з папкою</string>
+    <string name="trash_long_press">Утримуйте, щоб видалити назавжди</string>
+    <string name="favorite_sources">Локальне й мережеве вибране</string>
+    <string name="recent_hundred">100 останніх змінених файлів на пристрої</string>
+    <string name="local_files">Локальні файли</string>
+    <string name="file_actions">Дії з файлами</string>
+    <string name="folder_path">Шлях до папки · %1$s</string>
+    <string name="unmount">Від’єднати</string>
+    <string name="mount">Під’єднати</string>
+    <string name="deselect_all">Зняти виділення</string>
+    <string name="select_all">Вибрати все</string>
+    <string name="search">Пошук</string>
+    <string name="list_view">Список</string>
+    <string name="grid_view">Сітка</string>
+    <string name="done">Готово</string>
+    <string name="opening">Відкриття…</string>
+    <string name="specify_share">Указати назву ресурсу</string>
+    <string name="sign_in_again">Увійти знову</string>
+    <string name="manage_permissions">Дозволи на доступ до файлів</string>
+    <string name="reload">Оновити</string>
+    <string name="trash_empty">Кошик порожній</string>
+    <string name="no_favorites_match">У вибраному нічого не знайдено</string>
+    <string name="tv_favorite_hint">Виберіть файл або папку, натисніть праворуч і виберіть «До вибраного»</string>
+    <string name="favorite_hint">Торкніться зірки або утримуйте файл чи папку, щоб додати до вибраного</string>
+    <string name="no_shares">Немає доступних спільних ресурсів</string>
+    <string name="no_items_match">Нічого не знайдено</string>
+    <string name="enter_share">Ввести назву ресурсу вручну</string>
+    <string name="favorited">У вибраному</string>
+    <string name="pending_move">До переміщення</string>
+    <string name="pending_copy">До копіювання</string>
+    <string name="shared_folder">Спільна папка</string>
+    <string name="folder">Папка</string>
+    <string name="filter_folder">Фільтр папки</string>
+    <string name="search_folder">Пошук у цій папці</string>
+    <string name="copy">Копіювати</string>
+    <string name="cut">Вирізати</string>
+    <string name="trash_action">У кошик</string>
+    <string name="delete">Видалити</string>
+    <string name="select_destination">Виберіть цільову папку</string>
+    <string name="from_storage">З %1$s</string>
+    <string name="pick_location">Куди</string>
+    <string name="paste_count">Вставити (%1$s)</string>
+    <string name="cancel_paste">Скасувати вставлення</string>
+
+    <!-- DirectoryUpdates -->
+    <string name="grant_storage_first">Дозвольте керувати файлами</string>
+    <string name="refresh_failed">Не вдалося оновити. Невдовзі повторимо спробу.</string>
+    <string name="refresh_paused">Автооновлення призупинено. Оновіть вручну.</string>
+
+    <!-- DiskTree -->
+    <string name="cannot_read_local_folder">Не вдалося прочитати локальну папку. Перевірте дозволи.</string>
+    <string name="regular_files_only">Підтримуються лише звичайні файли</string>
+    <string name="local_source_changed">Локальний вихідний файл змінився</string>
+    <string name="create_folder_failed">Не вдалося створити папку. Перевірте дозволи та збіги назв.</string>
+    <string name="destination_full">У цільовій папці бракує місця</string>
+    <string name="no_overwrite">Об’єкт уже існує. Нічого не перезаписано.</string>
+    <string name="type_changed">Тип файлу змінився</string>
+
+    <!-- DocumentActivity -->
+    <string name="reopen_from_folder">Знову відкрийте файл із його папки</string>
+    <string name="reading">Читання…</string>
+    <string name="back_to_files">До списку файлів</string>
+    <string name="find_text">Знайти текст</string>
+    <string name="previous_page">Попередня сторінка</string>
+    <string name="next_page">Наступна сторінка</string>
+    <string name="contents">Зміст</string>
+    <string name="go_to_page">До сторінки</string>
+    <string name="encoding">Кодування</string>
+    <string name="font_smaller">Зменшити шрифт</string>
+    <string name="font_larger">Збільшити шрифт</string>
+    <string name="reading_temporary">Завантаження в кеш: %1$s</string>
+    <string name="preview_unavailable">Перегляд недоступний</string>
+    <string name="retry">Повторити</string>
+    <string name="change_chapter">Змінити розділ</string>
+    <string name="open_in_app">Відкрити в іншій програмі</string>
+    <string name="select_page">Вибрати сторінку</string>
+    <string name="select_encoding">Вибрати кодування</string>
+    <string name="automatic">Автоматично</string>
+    <string name="find_chapter">Знайти в розділі</string>
+    <string name="enter_query">Введіть текст для пошуку</string>
+    <string name="find_next">Знайти далі</string>
+    <string name="text_not_found">В області перегляду збігів немає</string>
+
+    <!-- DocumentParts -->
+    <string name="document_invalid_parts">Повторювані або неправильні частини документа</string>
+    <string name="document_missing_body">Немає тексту документа. Відкрийте в іншій програмі.</string>
+    <string name="document_too_large">Документ завеликий для попереднього перегляду</string>
+    <string name="document_bad_size">Неправильний розмір документа</string>
+    <string name="document_corrupt">Документ не пройшов перевірку цілісності</string>
+    <string name="document_xml">Непідтримуване оголошення XML у документі</string>
+    <string name="external_entities">Зовнішні сутності заблоковано</string>
+    <string name="document_complex">Надто складна структура документа</string>
+
+    <!-- DownloadStore -->
+    <string name="save_via_local">Виберіть локальну папку для збереження</string>
+    <string name="resume_unreadable">Не вдалося прочитати дані відновлення. Передавання зупинено для захисту локальних файлів.</string>
+    <string name="task_changed">Завдання змінилося. Оновіть список передавань і повторіть спробу.</string>
+    <string name="unfinished_download">Спершу відновіть або скасуйте незавершене завантаження</string>
+    <string name="create_download_folder">Не вдалося створити папку Download</string>
+    <string name="temp_create_failed">Не вдалося створити тимчасовий файл</string>
+    <string name="temp_download_failed">Не вдалося створити тимчасовий файл у Download</string>
+    <string name="space_needed">Недостатньо місця. Потрібно ще %1$s. Доступно %2$s.</string>
+    <string name="folder_needs_permission">Дозвольте керувати файлами для доступу до цієї папки</string>
+    <string name="system_download_unsupported">У цій версії не можна відкрити системні завантаження</string>
+    <string name="temp_query_failed">Не вдалося отримати дані тимчасового файлу в Download</string>
+    <string name="temp_missing">У вибраній папці не знайдено тимчасового файлу</string>
+    <string name="resume_expired">Скиньте дані відновлення. Строк дії файлу минув, його вже збережено або він більше не належить DuoShelf.</string>
+    <string name="temp_open_failed">Не вдалося відкрити тимчасовий файл у Download</string>
+    <string name="temp_invalid">Неправильний стан тимчасового файлу. Файл не збережено.</string>
+    <string name="download_publish_failed">Не вдалося зберегти файл у Download</string>
+    <string name="temp_clean_failed">Не вдалося видалити тимчасовий файл із вибраної папки</string>
+    <string name="temp_remove_failed">Не вдалося видалити тимчасовий елемент</string>
+    <string name="download_stalled">Запис у Download зупинився</string>
+
+    <!-- EpubBook -->
+    <string name="epub_incomplete">Неповний каталог EPUB</string>
+    <string name="epub_open_failed">Не вдалося відкрити EPUB. Файл пошкоджений або формат не підтримується.</string>
+    <string name="chapter_truncated">Показано лише перші 262 144 символи розділу</string>
+    <string name="chapter_unavailable">Цей розділ недоступний. Виберіть інший у змісті або відкрийте книгу в іншій програмі.</string>
+    <string name="illustration">Ілюстрація</string>
+    <string name="chapter_empty">У розділі немає тексту для перегляду. Виберіть інший.</string>
+
+    <!-- EpubPackage -->
+    <string name="ebook_entity">Непідтримуване оголошення сутності в книзі</string>
+    <string name="ebook_declaration">Непідтримуване оголошення документа в книзі</string>
+    <string name="epub_metadata">Немає даних про книгу EPUB</string>
+    <string name="ebook_encrypted">Книгу зашифровано. Скористайтеся авторизованою програмою.</string>
+    <string name="ebook_resources">У книзі забагато ресурсів або повторюються ідентифікатори</string>
+    <string name="ebook_chapter_limit">У книзі понад 4096 розділів. Відкрийте в іншій програмі.</string>
+    <string name="ebook_body_encrypted">Текст зашифровано. Скористайтеся авторизованою програмою.</string>
+    <string name="epub_no_text">Текст EPUB недоступний. Можливо, він зашифрований або верстка не підтримується.</string>
+    <string name="chapter_number">Розділ %1$s</string>
+
+    <!-- EpubViews -->
+    <string name="chapter_list">Зміст</string>
+    <string name="filter_chapters">Фільтр розділів</string>
+    <string name="chapter_query">Назва або номер розділу</string>
+    <string name="no_chapters">Розділів не знайдено</string>
+
+    <!-- FavoriteActions -->
+    <string name="favorite_access">Локально · Потрібен доступ до файлів</string>
+    <string name="favorite_unavailable">Локально · Файл відсутній або носій від’єднано</string>
+    <string name="sign_in_needed">Потрібен вхід</string>
+    <string name="connection_changed_retry">Підключення змінилося. Оновіть і повторіть спробу.</string>
+    <string name="favorite_added">Додано до вибраного</string>
+    <string name="favorite_removed">Вилучено з вибраного</string>
+    <string name="connection_reopen">Підключення змінилося. Відкрийте ще раз.</string>
+    <string name="local_unavailable">Шлях недоступний. Перевірте вихідний файл або носій.</string>
+    <string name="original_connection_gone">Вихідне підключення змінено або видалено</string>
+    <string name="open_folder">Відкрити папку</string>
+    <string name="open_file">Відкрити файл</string>
+    <string name="another_app">Інша програма</string>
+    <string name="keep_originals">Файли й папки збережуться</string>
+    <string name="open_containing">Відкрити папку об’єкта</string>
+    <string name="open_new_tab">Відкрити в новій вкладці</string>
+    <string name="multi_select">Вибрати кілька</string>
+
+    <!-- FileActions -->
+    <string name="name_required">Введіть назву</string>
+    <string name="ok">ОК</string>
+    <string name="task_active">Завдання вже виконується</string>
+    <string name="resolve_checkpoint">Відновіть або скасуйте попереднє передавання</string>
+    <string name="duplicate_here">Створити копію тут</string>
+    <string name="choose_target">Вибрати місце призначення</string>
+    <string name="name">Назва</string>
+    <string name="new_folder_at">Нова папка в «%1$s»</string>
+    <string name="share_by_name">Відкрити ресурс за назвою</string>
+    <string name="unmount_here">Від’єднати це розташування</string>
+    <string name="mount_documents">Під’єднати у «Файлах» Android</string>
+    <string name="smb_read_only">SMB лише для читання</string>
+    <string name="switch_connection">Змінити підключення</string>
+    <string name="select_multiple">Вибрати кілька елементів</string>
+    <string name="sort_by">Сортувати за</string>
+    <string name="reverse_sort">У зворотному порядку</string>
+    <string name="sort_hint">Зберігається для цього місця. Виберіть ще раз, щоб змінити порядок.</string>
+    <string name="refresh_folder">Оновити папку</string>
+    <string name="location_new_tab">Відкрити тут у новій вкладці</string>
+    <string name="go_home">На головну</string>
+    <string name="rename">Перейменувати</string>
+    <string name="file_name">Назва файлу</string>
+    <string name="rename_remote">Перейменувати на сервері</string>
+    <string name="restore">Відновити</string>
+    <string name="delete_permanently_question">Видалити назавжди?</string>
+    <string name="delete_permanently_body">Об’єкт «%1$s» та його вміст буде видалено з пристрою. Цю дію не можна скасувати.</string>
+    <string name="delete_forever">Видалити назавжди</string>
+    <string name="restore_original">Відновити у вихідну папку</string>
+    <string name="irreversible">Не можна скасувати</string>
+    <string name="temporary_full_file">Тимчасова копія всього файлу · %1$s</string>
+    <string name="read_on_demand">Читати із сервера на запит</string>
+    <string name="preview_as_text">Переглянути як текст</string>
+    <string name="first_text_limit">Лише перші 256 КіБ</string>
+    <string name="share_file">Поділитися…</string>
+    <string name="archive_formats">ZIP, 7z або TAR</string>
+    <string name="move_to_trash">У кошик</string>
+    <string name="remote_delete_hint">Видалення із сервера. Відновити з локального кошика не можна.</string>
+    <string name="copy_to_downloads">Копіювати в завантаження пристрою</string>
+    <string name="save_download">Зберегти в Download</string>
+    <string name="advanced_transfer">Параметри передавання</string>
+    <string name="speed_concurrency_hash">Швидкість, паралельне читання й перевірка</string>
+    <string name="specify_hash">Указати контрольну суму SHA-256</string>
+    <string name="mount_folder">Під’єднати цю папку</string>
+    <string name="mount_hint">Лише читання в системному вікні вибору файлів</string>
+    <string name="properties">Властивості</string>
+    <string name="select_file">Спершу виберіть файл</string>
+    <string name="trash_one">«%1$s» можна відновити з локального кошика.</string>
+    <string name="trash_multiple">Вибрані елементи (%1$s) із вмістом потраплять у кошик. Їх можна відновити.</string>
+    <string name="trash_question">Перемістити до кошика?</string>
+    <string name="send_to_trash">Перемістити</string>
+    <string name="open_tabs">Відкриті вкладки</string>
+    <string name="other_connections">Інші підключення</string>
+
+    <!-- Format -->
+    <string name="duration_seconds">%1$s с</string>
+    <string name="calculating">Обчислення…</string>
+    <string name="duration_hours">%1$s год %2$s хв</string>
+    <string name="duration_minutes">%1$s хв %2$s с</string>
+
+    <!-- Home -->
+    <string name="storage_used">Зайнято %1$s%%</string>
+    <string name="open">Відкрити</string>
+    <string name="free_of">вільно з %1$s</string>
+    <string name="file_manager">Файловий менеджер</string>
+    <string name="settings">Налаштування</string>
+    <string name="free_space">Вільно %1$s</string>
+    <string name="downloads">Завантаження</string>
+    <string name="pictures">Зображення</string>
+    <string name="video">Відео</string>
+    <string name="audio">Аудіо</string>
+    <string name="documents">Документи</string>
+    <string name="archives">Архіви</string>
+    <string name="packages">Пакети</string>
+    <string name="recent_files">Недавні</string>
+    <string name="dual_pane">Дві панелі</string>
+    <string name="new_version_found">Доступна версія %1$s</string>
+    <string name="update_downloaded">Оновлення завантажено. Натисніть для встановлення.</string>
+    <string name="view_changes">Що нового</string>
+    <string name="add">Додати</string>
+    <string name="all">Усі</string>
+    <string name="list_shares_hint">SMB 2 · SMB 3 / Пошук ресурсів</string>
+    <string name="other_servers">Інші сервери</string>
+    <string name="add_connection">Додати підключення</string>
+    <string name="resume_transfer">Відновити</string>
+    <string name="manage_mounts">Ресурси</string>
+    <string name="remote_control">Пульт</string>
+    <string name="tv_hint">У списку натисніть праворуч або «Меню», щоб відкрити дії. Виберіть стрілками вгору чи вниз і натисніть ОК. Ліворуч повертає до файлу.</string>
+    <string name="open_windows">Керування вікнами</string>
+    <string name="file_settings">Налаштування файлів</string>
+    <string name="hide_dotfiles">Приховати файли з крапкою на початку</string>
+    <string name="show_hidden">Показати приховані файли</string>
+    <string name="hidden_visible">Приховані елементи видно</string>
+    <string name="hidden_invisible">Приховані елементи не видно</string>
+    <string name="disable_refresh">Вимкнути автооновлення папок</string>
+    <string name="enable_refresh">Увімкнути автооновлення папок</string>
+    <string name="refresh_on_hint">Увімкнено · Перевіряється відкрита папка, позиція зберігається</string>
+    <string name="refresh_off_hint">Вимкнено · Оновлюйте вручну через меню папки</string>
+    <string name="refresh_on">Автооновлення ввімкнено</string>
+    <string name="refresh_off">Автооновлення вимкнено</string>
+    <string name="disable_thumbnails">Сховати локальні мініатюри</string>
+    <string name="enable_thumbnails">Показати локальні мініатюри</string>
+    <string name="local_thumbnail_hint">Мініатюри фото й відео створюються лише на пристрої</string>
+    <string name="unmetered">Лише безлімітні мережі</string>
+    <string name="all_networks">Усі мережі</string>
+    <string name="no_auto_read">Не завантажувати автоматично</string>
+    <string name="remote_thumbnails">Мережеві мініатюри фото</string>
+    <string name="memory_only">Лише в оперативній пам’яті</string>
+    <string name="thumbnail_policy_hint">Видимі зображення до 4 МіБ завантажуються за потреби. У більших JPEG шукається вбудована мініатюра. Відкривати зображення можна й без мініатюр.</string>
+    <string name="file_access">Доступ до локальних файлів</string>
+    <string name="access_granted">Керування файлами дозволено</string>
+    <string name="access_required">Для керування та збереження потрібен дозвіл</string>
+    <string name="download_without_access">Файл можна скопіювати в Download без дозволу</string>
+    <string name="system_mounts">Системні підключення</string>
+    <string name="mount_share_hint">Додати ресурси SMB до вікна вибору файлів Android</string>
+    <string name="window_options">Вікна й дві панелі</string>
+    <string name="version_updates">Версія й оновлення</string>
+    <string name="current_release">Версія %1$s · GitHub Releases</string>
+    <string name="about">Про DuoShelf</string>
+    <string name="two_way">Локально й мережею · В обидва боки</string>
+    <string name="about_text">Підтримує SMB 2/3, SFTP, FTP, FTPS і WebDAV.\n\nУтримуйте файл або папку, щоб скопіювати, вирізати чи вибрати кілька елементів. Відкрийте локальну або мережеву папку та вставте. Кнопка вікон відкриває вкладки або дві панелі. На ТБ натисніть праворуч для дій і ліворуч для повернення до того ж рядка.\n\nРесурси SMB читаються на запит через інтерфейс документів Android. Незбережені паролі залишаються в пам’яті лише до завершення процесу.</string>
+    <string name="got_it">Зрозуміло</string>
+    <string name="view_details">Докладніше</string>
+    <string name="awaiting_resume">Очікує відновлення</string>
+    <string name="discard_checkpoint">Скинути поступ</string>
+    <string name="discard_question">Скинути поступ?</string>
+    <string name="discard_hint">Буде видалено лише незавершений тимчасовий файл цього передавання.</string>
+    <string name="discard">Скинути</string>
+    <string name="clear_bad_checkpoint">Видалити пошкоджені дані відновлення</string>
+    <string name="clear_checkpoint_question">Очистити дані відновлення?</string>
+    <string name="clear_checkpoint_hint">Видаляються лише нечитабельні записи. Нерозпізнані тимчасові файли зберігаються.</string>
+    <string name="clean">Очистити</string>
+    <string name="completed">Завершено</string>
+    <string name="clear_history">Очистити історію</string>
+    <string name="clear_history_question">Очистити історію передавань?</string>
+    <string name="clear_history_hint">Вихідні й цільові файли збережуться.</string>
+    <string name="clear">Очистити</string>
+    <string name="no_transfers">Немає завершених передавань</string>
+    <string name="transfer_empty_hint">Утримуйте елемент, щоб скопіювати або вирізати, а тоді вставте в локальну чи мережеву папку</string>
+    <string name="saved_destination">Збережено в %1$s</string>
+    <string name="open_directory">Відкрити папку</string>
+    <string name="copy_hash">Копіювати хеш</string>
+    <string name="select_original_account">Виберіть вихідний обліковий запис</string>
+    <string name="add_original_server">Спершу додайте вихідне підключення</string>
+
+    <!-- LocalFiles -->
+    <string name="invalid_name">Назва неправильна або задовга</string>
+    <string name="many_duplicates">Забагато однойменних файлів</string>
+    <string name="path_not_managed">Шлях поза доступним сховищем</string>
+    <string name="unsafe_storage_path">Операції з коренем носія, зовнішніми шляхами й символьними посиланнями заборонено</string>
+    <string name="protected_folder">Захищена папка</string>
+    <string name="folder_read_denied">Не вдалося прочитати папку. Перевірте дозволи.</string>
+    <string name="new_folder_conflict">Не вдалося створити папку. Можливо, назву зайнято.</string>
+    <string name="move_denied">Не вдалося перемістити чи перейменувати. Перевірте дозволи.</string>
+    <string name="folder_inside_itself">Не можна помістити папку в неї саму чи в її підпапку</string>
+    <string name="source_gone">Вихідного файлу більше немає</string>
+    <string name="move_across_volumes">Спершу скопіюйте дані на інший носій. Перевірте копію перед видаленням оригіналів.</string>
+    <string name="create_destination_failed">Не вдалося створити цільову папку</string>
+    <string name="unreadable_subfolders">Не вдалося прочитати деякі папки. Оригінали збережено.</string>
+    <string name="source_changed_kept">Джерело змінилося під час копіювання. Оригінал збережено.</string>
+    <string name="create_trash_failed">Не вдалося створити кошик</string>
+    <string name="trash_record_failed">Не вдалося створити запис у кошику</string>
+    <string name="restore_folder_failed">Не вдалося відновити вихідну папку</string>
+    <string name="empty_folder_failed">Не вдалося очистити папку</string>
+
+    <!-- MainActivity -->
+    <string name="view_task">Переглянути завдання</string>
+    <string name="storage_legacy_reason">Для читання, керування та збереження файлів потрібен доступ до сховища.</string>
+    <string name="storage_reason">Для перегляду локальних файлів, копіювання й переміщення потрібен доступ до файлів. Без нього можна переглядати мережеві ресурси й копіювати по одному файлу в Download.</string>
+    <string name="allow_files">Дозволити керування файлами</string>
+    <string name="grant_access">Дозволити</string>
+    <string name="storage_settings_missing">Параметри доступу недоступні. Надайте дозвіл у налаштуваннях пристрою.</string>
+    <string name="local_task_active">Уже триває локальна операція</string>
+    <string name="operation_done">Готово · %1$s</string>
+    <string name="stopped_keep_completed">Зупинено. Завершені елементи збережено.</string>
+    <string name="local_task_failed">Помилка локальної операції. Перевірте вільне місце й дозволи.</string>
+    <string name="show_progress">Перебіг передавання</string>
+
+    <!-- Network -->
+    <string name="ssh_key_changed">Ключ вузла SSH змінився. Підключення відхилено. Перевірте сервер.</string>
+    <string name="check_fingerprint">Перевірте відбиток ключа SSH</string>
+    <string name="invalid_directory_path">Неправильний шлях до папки</string>
+    <string name="sftp_login_failed">Помилка входу SFTP. Перевірте ім’я, пароль і спосіб входу.</string>
+    <string name="read_regular_only">Можна читати лише звичайні файли</string>
+    <string name="ftps_cert_mismatch">Сертифікати сервера FTPS під час входу й передавання не збігаються</string>
+    <string name="ftps_unexpected_data">Неочікувані дані під час надсилання через FTPS</string>
+    <string name="ftp_refused">Сервер FTP відхилив підключення</string>
+    <string name="ftp_login_failed">Помилка входу FTP. Перевірте обліковий запис і режим шифрування.</string>
+    <string name="ftp_binary_mode">Не вдалося ввімкнути двійковий режим</string>
+    <string name="ftp_directory">Не вдалося прочитати папку FTP. Перевірте шлях і дозволи.</string>
+    <string name="no_file_info">Сервер не надав даних про файл</string>
+    <string name="ftp_read_failed">Помилка читання FTP. Перевірте доступ і підтримку відновлення через REST.</string>
+
+    <!-- OfficePreview -->
+    <string name="office_structure">Неправильна структура документа</string>
+    <string name="office_other_app">Відкрийте цей формат в іншій програмі</string>
+    <string name="office_unavailable">Документ може бути зашифрованим, пошкодженим чи надто складним. Відкрийте в іншій програмі.</string>
+    <string name="no_slides">Немає слайдів для перегляду</string>
+    <string name="slide_number">Слайд %1$s</string>
+    <string name="ppt_text">Текст PowerPoint</string>
+    <string name="word_text">Текст Word</string>
+    <string name="limited_formatting">Спрощене оформлення</string>
+    <string name="truncated">Показано частину</string>
+    <string name="too_much_sheet_text">У таблиці забагато тексту. Відкрийте в іншій програмі.</string>
+    <string name="no_sheets">Немає аркушів для перегляду</string>
+    <string name="sheet">Аркуш</string>
+    <string name="sheet_empty">(Порожній аркуш)</string>
+    <string name="excel_values">Excel · Вихідні значення та збережені результати формул</string>
+
+    <!-- OpenFiles -->
+    <string name="internal_storage">Внутрішня пам’ять</string>
+    <string name="file">Файл</string>
+    <string name="file_access_expired">Строк доступу до файлу минув</string>
+    <string name="read_only">Лише читання</string>
+
+    <!-- PasteRequest -->
+    <string name="open_share">Відкрийте конкретну спільну папку</string>
+    <string name="local_downloads">Папка завантажень пристрою</string>
+    <string name="settings_changed">Параметри підключення змінилися. Виберіть знову.</string>
+    <string name="account_changed">Дані облікового запису змінилися. Виберіть знову.</string>
+    <string name="move">Перемістити</string>
+
+    <!-- PdfActivity -->
+    <string name="reopen_pdf">Знову відкрийте PDF із папки</string>
+    <string name="fit_width_short">Ширина</string>
+    <string name="fit_width">За шириною</string>
+    <string name="zoom_out">Зменшити</string>
+    <string name="zoom_in">Збільшити</string>
+    <string name="full_page">Сторінка</string>
+    <string name="fit_page">Уся сторінка</string>
+    <string name="zoom_double">Збільшити вдвічі</string>
+    <string name="pdf_tv_pan">Стрілки для зсуву · ОК для скидання</string>
+    <string name="pdf_tv_hint">← → Сторінки · ОК Масштаб · ↓ До сторінки</string>
+    <string name="drag_to_pan">Перетягніть для зсуву</string>
+    <string name="swipe_hint">Гортайте свайпом · Натисніть номер для переходу</string>
+    <string name="jump_to_page">Перейти до сторінки</string>
+    <string name="page_number">Номер сторінки</string>
+    <string name="go">Перейти</string>
+    <string name="pdf_password_wrong">Неправильний пароль або непідтримуване шифрування PDF</string>
+    <string name="pdf_needs_password">Для PDF потрібен пароль</string>
+    <string name="pdf_locked">Потрібен пароль або шифрування PDF не підтримується. Відкрийте в іншій програмі.</string>
+    <string name="pdf_protected">PDF · Захист паролем</string>
+    <string name="pdf_password">Пароль PDF</string>
+    <string name="pdf_enter_password">Введіть пароль для відкриття</string>
+    <string name="password_required">Введіть пароль</string>
+    <string name="open_pdf">Відкрити PDF</string>
+
+    <!-- PdfChannel -->
+    <string name="page_memory">Недостатньо пам’яті для цієї сторінки</string>
+    <string name="pdf_isolation">Немає зв’язку з ізольованою службою PDF</string>
+    <string name="pdf_invalid">PDF пошкоджений або не підтримується</string>
+    <string name="pdf_timeout">Перегляд PDF не відповідає. Повторіть спробу або відкрийте в іншій програмі.</string>
+    <string name="pdf_read_failed">Не вдалося прочитати PDF. Перевірте файл або відкрийте знову.</string>
+
+    <!-- PhotoActivity -->
+    <string name="reopen_image">Знову відкрийте зображення з папки</string>
+    <string name="image_reconnect">Підключення змінилося. Відкрийте зображення знову.</string>
+    <string name="retry_image">Не вдалося показати зображення. Натисніть для повтору.</string>
+    <string name="previous_image">Попереднє фото</string>
+    <string name="next_image">Наступне фото</string>
+    <string name="fit_screen">За розміром екрана</string>
+    <string name="image_tv_pan">Стрілки для зсуву · ОК для скидання</string>
+    <string name="image_tv_hint">← → Гортати · ОК Масштаб · Меню Відкрити за допомогою</string>
+
+    <!-- PhotoSurface -->
+    <string name="preview_cancelled">Перегляд скасовано</string>
+    <string name="image_decode_failed">Не вдалося декодувати зображення</string>
+
+    <!-- PreviewSource -->
+    <string name="preview_unknown_size">Розмір файлу невідомий. Скористайтеся іншою програмою.</string>
+    <string name="local_file_changed">Локальний файл змінився</string>
+    <string name="file_changed_retry">Файл змінився. Оновіть і повторіть спробу.</string>
+    <string name="file_short_read">Файл прочитано не повністю</string>
+    <string name="remote_preview_limit">Для перегляду %1$s із сервера потрібне місце в кеші. Ліміт — %2$s МіБ. Спробуйте іншу програму.</string>
+    <string name="opening_kind">Відкриття %1$s…</string>
+
+    <!-- Progress -->
+    <string name="connecting">Підключення</string>
+    <string name="scanning">Перевірка елементів</string>
+    <string name="paused">Призупинено</string>
+    <string name="moving">Переміщення</string>
+    <string name="review_originals">Скопійовано. Перевірте оригінали</string>
+    <string name="checking_resume">Перевірка даних відновлення</string>
+    <string name="testing_speed">Перевірка швидкості</string>
+    <string name="copying">Копіювання</string>
+    <string name="verifying_file">Перевірка файлу</string>
+    <string name="waiting_reconnect">Очікування підключення</string>
+    <string name="saving_file">Збереження файлу</string>
+    <string name="cancelled">Скасовано</string>
+    <string name="incomplete">Не завершено</string>
+    <string name="speed_test_finished">Перевірку швидкості завершено</string>
+    <string name="transfer_finished">Передавання завершено</string>
+
+    <!-- Release -->
+    <string name="update_url_invalid">Неправильна адреса оновлення</string>
+    <string name="update_redirects">Забагато переспрямувань під час оновлення</string>
+    <string name="update_data_limit">Завеликий обсяг даних про оновлення</string>
+    <string name="update_invalid">Пакет оновлення не пройшов перевірку</string>
+
+    <!-- RemoteDelete -->
+    <string name="delete_changed">Елементи змінилися. Оновіть і виберіть ще раз.</string>
+    <string name="delete_size_limit">Завеликий обсяг. Видаляйте частинами.</string>
+    <string name="delete_unsafe_path">Неоднозначний шлях. Видалення зупинено.</string>
+    <string name="delete_protected">Не можна видалити тимчасові дані передавання чи кошик</string>
+    <string name="select_to_delete">Виберіть елементи для видалення</string>
+    <string name="selection_duplicates">У виборі є дублікати</string>
+    <string name="delete_special">Не можна видалити посилання, точки повторного аналізу чи спеціальні файли</string>
+    <string name="delete_unknown_length">Не вдалося перевірити розмір файлу. Видалення зупинено.</string>
+    <string name="delete_too_many">Забагато елементів або рівнів. Видаляйте частинами.</string>
+
+    <!-- RemoteDeleteActions -->
+    <string name="dav_delete_folder">Відкрийте папку WebDAV і виберіть файли для видалення</string>
+    <string name="cannot_delete">Не можна видалити цей елемент</string>
+    <string name="delete_busy">Триває передавання. Видаліть вибрані елементи пізніше.</string>
+    <string name="selection_changed">Папка або вибір змінилися. Виберіть ще раз.</string>
+    <string name="wait_for_task">Дочекайтеся завершення операції</string>
+    <string name="delete_pending">Є незавершене передавання цих елементів. Завершіть або скасуйте його.</string>
+    <string name="counting_remote">Підрахунок елементів на сервері…</string>
+    <string name="rechecking_remote">Повторна перевірка елементів на сервері…</string>
+    <string name="delete_progress">Видалення %1$s з %2$s</string>
+    <string name="remote_deleted">Видалено із сервера: %1$s</string>
+    <string name="delete_stopped">Видалення зупинено</string>
+    <string name="delete_failed">Не вдалося завершити видалення</string>
+    <string name="delete_partial">Частину елементів видалено</string>
+    <string name="delete_confirmed">Підтверджено видалення: %1$s з %2$s.</string>
+    <string name="delete_check_server">Видалення незворотне. Оновіть список і перевірте, що лишилося на сервері.</string>
+    <string name="delete_confirmed_count">Підтверджено видалення: %1$s</string>
+    <string name="delete_server_warning">Елементи буде видалено із сервера. Відновити їх із локального кошика не можна.</string>
+    <string name="more_selected">Додатково вибрано: %1$s</string>
+    <string name="folder_count_recursive">Папок разом із вкладеними: %1$s</string>
+    <string name="hidden_count">Зокрема прихованих: %1$s</string>
+    <string name="remote_delete_question">Видалити із сервера?</string>
+    <string name="confirm_delete">Видалити</string>
+
+    <!-- RemotePages -->
+    <string name="my_servers">Мої сервери</string>
+    <string name="connect_nas">Підключити NAS</string>
+    <string name="nas_hint">Укажіть адресу сервера й обліковий запис для перегляду ресурсів SMB. Назву ресурсу можна не вказувати.</string>
+    <string name="add_smb">Додати підключення SMB</string>
+    <string name="manage">Керувати</string>
+    <string name="mount_empty_hint">Відкрийте ресурс SMB або підпапку й виберіть «Під’єднати» для доступу через системне вікно вибору файлів.</string>
+    <string name="choose_protocol">Тип підключення</string>
+    <string name="open_connection">Відкрити підключення</string>
+    <string name="new_tab_open">Відкрити в новій вкладці</string>
+    <string name="list_all_shares">Показати всі ресурси</string>
+    <string name="edit_connection">Змінити підключення</string>
+    <string name="edit_password_hint">Для зміни введіть пароль знову</string>
+    <string name="sign_out">Вийти</string>
+    <string name="sign_out_hint">Видалити збережений пароль і від’єднати ресурси цього підключення</string>
+    <string name="sign_out_question">Вийти з облікового запису?</string>
+    <string name="sign_out_detail">Адреса сервера й ім’я користувача збережуться. Спершу призупиніть читання.</string>
+    <string name="remove_connection">Видалити підключення</string>
+    <string name="server_files_unchanged">Файли на сервері не зміняться</string>
+    <string name="remove_connection_question">Видалити підключення?</string>
+    <string name="remove_connection_hint">Пароль, під’єднані ресурси та вибране для цього підключення буде видалено. Файли на сервері не зміняться.</string>
+    <string name="remove">Видалити</string>
+    <string name="connection_options">Параметри %1$s</string>
+    <string name="finish_transfer_first">Спершу завершіть передавання через це підключення</string>
+    <string name="open_share_title">Відкрити ресурс</string>
+    <string name="share_hint">Назва ресурсу, наприклад downloads</string>
+    <string name="invalid_share">Неправильна назва ресурсу</string>
+    <string name="connect_to">Підключитися до %1$s</string>
+    <string name="smb_sign_in_hint">Після входу з’явиться список ресурсів. Папку вказувати не потрібно.</string>
+    <string name="plaintext_warning">Протокол передає облікові дані та вміст без шифрування. Використовуйте лише в довірених мережах.</string>
+    <string name="server_address">Адреса сервера</string>
+    <string name="address_hint">IP, назва хоста або повна адреса</string>
+    <string name="port">Порт</string>
+    <string name="username">Ім’я користувача</string>
+    <string name="windows_account">Обліковий запис Windows</string>
+    <string name="password">Пароль</string>
+    <string name="enter_password">Введіть пароль</string>
+    <string name="connection_name">Назва підключення</string>
+    <string name="connection_name_hint">Типово адреса сервера</string>
+    <string name="domain">Домен</string>
+    <string name="optional">Необов’язково</string>
+    <string name="start_path">Початковий шлях</string>
+    <string name="optional_share_hint">Порожньо для всіх або, наприклад, downloads</string>
+    <string name="dav_path_hint">Необов’язково, наприклад /dav</string>
+    <string name="share_subfolder">Ресурс або підпапка (необов’язково)</string>
+    <string name="more_options">Більше параметрів\u0020\u0020＋</string>
+    <string name="less_options">Згорнути\u0020\u0020−</string>
+    <string name="save_password">Зберегти зашифрований пароль на пристрої</string>
+    <string name="connect_save">Підключити й зберегти</string>
+    <string name="enter_username">Введіть ім’я користувача</string>
+    <string name="connecting_wait">Підключення…</string>
+    <string name="verify_host">Перевірити відбиток ключа SSH</string>
+    <string name="verify_host_hint">Звірте відбиток із даними сервера. Після підтвердження підключення довірятиме лише цьому ключу.</string>
+    <string name="fingerprint_matches">Збігається</string>
+    <string name="mount_detail">У вікні вибору файлів Android з’явиться ресурс лише для читання. Сумісні програми зможуть читати вибрані вами файли на запит.</string>
+    <string name="mount_no_password">Пароль не збережено. Після завершення процесу увійдіть знову.</string>
+    <string name="mount_read_only">Лише для читання</string>
+    <string name="mounted">Під’єднано. Відкрийте в системному вікні вибору файлів.</string>
+    <string name="unmount_question">Від’єднати %1$s?</string>
+    <string name="unmount_detail">Ресурс зникне з вікна вибору файлів. Файли на сервері не зміняться.</string>
+    <string name="readonly">Лише читання</string>
+    <string name="unmount_title">Від’єднати %1$s</string>
+    <string name="mount_instructions">Під’єднайте ресурс SMB або підпапку для читання через вікно вибору файлів Android.</string>
+    <string name="browse_connections">Переглянути підключення</string>
+
+    <!-- RemoteTree -->
+    <string name="name_taken_refresh">Назву зайнято. Оновіть і повторіть спробу.</string>
+    <string name="folder_required">Потрібна папка. Посилання не підтримуються.</string>
+    <string name="remote_item_changed">Елемент на сервері змінився</string>
+    <string name="ftp_operation_failed">Помилка FTP (%1$s). Перевірте папку й дозволи.</string>
+    <string name="ftp_write_denied">Сервер FTP заборонив запис</string>
+    <string name="dav_delete_warning">У папці WebDAV могли з’явитися файли з інших пристроїв. Відкрийте її та виберіть файли для видалення.</string>
+    <string name="dav_keep_folders">Порожні папки WebDAV збережено, щоб уникнути рекурсивного видалення</string>
+
+    <!-- ShareDocuments -->
+    <string name="mount_summary">SMB лише читання</string>
+    <string name="mount_unavailable">Ресурс недоступний</string>
+    <string name="remote_size_error">Не вдалося отримати розмір файлу на сервері</string>
+    <string name="proxy_unsupported">Пристрій не підтримує файлові дескриптори проксі</string>
+
+    <!-- Smb -->
+    <string name="account_invalid">Введіть правильні дані облікового запису</string>
+    <string name="disconnected">З’єднання перервано. Увійдіть знову.</string>
+    <string name="not_disk_share">Цей ресурс не є папкою</string>
+    <string name="smb_guest">Сервер надав лише гостьовий доступ. Увійдіть з обліковим записом Windows із правом читання ресурсу.</string>
+    <string name="wrong_resume_server">Сервер не відповідає серверу збереженого передавання</string>
+    <string name="tls_failed">Помилка перевірки TLS. Перевірте сертифікат, домен і час на пристрої.</string>
+    <string name="smb_login_failed">Помилка входу. Перевірте ім’я та домен. Введіть пароль облікового запису замість PIN-коду.</string>
+    <string name="account_locked">Обліковий запис Windows заблоковано чи вимкнено. Перевірте його стан.</string>
+    <string name="folder_not_empty">У папці ще є елементи. Оновіть список.</string>
+    <string name="server_delete_denied">Сервер заборонив видалення. Перевірте дозволи й атрибут «Лише читання».</string>
+    <string name="share_permission_denied">У доступі відмовлено. Перевірте дозволи на ресурс і файл.</string>
+    <string name="path_gone">Файлу або шляху більше немає. Оновіть папку.</string>
+    <string name="server_full">Недостатньо місця на сервері</string>
+    <string name="sharing_violation">Можливо, триває запис. Дочекайтеся завершення й повторіть спробу.</string>
+    <string name="share_not_found">Ресурс не знайдено. Перевірте його назву.</string>
+    <string name="task_blocked">Неможливо продовжити завдання</string>
+    <string name="unknown_host">Не вдалося визначити адресу хоста. Перевірте адресу NAS.</string>
+    <string name="read_interrupted">Читання перервано або файл обірвано. Перевірте мережу й вихідний файл.</string>
+    <string name="network_error">Помилка підключення. Перевірте Wi-Fi, адресу NAS і порт.</string>
+    <string name="operation_failed">Помилка (%1$s). Перевірте налаштування підключення й ресурсу.</string>
+    <string name="smb_request_failed">Помилка запиту SMB (%1$s)</string>
+
+    <!-- SmbTree -->
+    <string name="smb_invalid_path">Неприпустимі символи в шляху SMB</string>
+    <string name="smb_link_changed">Не можна працювати з посиланнями чи зміненими файлами SMB</string>
+    <string name="write_limit_missing">Сервер не надав допустимого розміру запису</string>
+    <string name="smb_write_incomplete">Неповний запис SMB</string>
+    <string name="smb_write_length">Не збігається розмір запису SMB</string>
+
+    <!-- TextPreview -->
+    <string name="no_text">(Немає тексту для перегляду)</string>
+    <string name="binary_or_encoding">Можливо, файл двійковий чи має інше кодування. Змініть кодування або відкрийте в іншій програмі.</string>
+    <string name="text_truncated">Лише перші 256 КіБ</string>
+
+    <!-- TransferActivity -->
+    <string name="within_share">У межах ресурсу</string>
+    <string name="verify_each">Повторне читання й перевірка елементів</string>
+    <string name="copied_needs_review">Скопійовано · Перевірте оригінали</string>
+    <string name="local_route">Локально → Локально</string>
+    <string name="local_move">Локальне переміщення</string>
+    <string name="local_copy">Локальне копіювання</string>
+    <string name="discard_chunks">Буде видалено лише тимчасові блоки цього передавання. Файли на сервері й завершені файли збережуться.</string>
+    <string name="android_storage_required">У цій версії Android для збереження потрібен доступ до сховища</string>
+    <string name="hash_format">Для SHA-256 введіть 64 шістнадцяткові цифри або залиште поле порожнім</string>
+    <string name="foreground_failed">Не вдалося запустити завдання. Перевірте підключення й повторіть спробу.</string>
+    <string name="loading_task">Завантаження завдання…</string>
+
+    <!-- TransferEngine -->
+    <string name="source_length_error">Файл обірвано або довжина читання неправильна</string>
+    <string name="local_io_failed">Помилка читання чи запису. Перевірте вільне місце й папку завантажень.</string>
+    <string name="incomplete_chunk">Неповний блок завантаження</string>
+    <string name="resume_bad_length">Неправильний розмір тимчасового файлу. Безпечне відновлення неможливе.</string>
+    <string name="unfinished_chunks">Частину блоків не завершено</string>
+    <string name="read_chunk_failed">Не вдалося прочитати локальний блок</string>
+    <string name="verify_repair">Локальну перевірку не пройдено. Відновіть завантаження для виправлення блоків.</string>
+    <string name="hash_mismatch">SHA-256 не збігається. Файл не збережено. Отримано: %1$s</string>
+
+    <!-- TransferJob -->
+    <string name="hold_hint">Призупинено. Для продовження не розривайте з’єднання.</string>
+    <string name="read_remote_archive">Читання архіву із сервера</string>
+    <string name="extracting">Розпакування</string>
+    <string name="compressing">Стиснення</string>
+    <string name="extraction_done">Розпакування завершено</string>
+    <string name="compression_done">Стиснення завершено</string>
+    <string name="reconnect_delay">Підключення за %1$s с · Спроба %2$s з 3</string>
+    <string name="task_cancelled">Завдання скасовано</string>
+    <string name="cancel_cleanup_failed">Під час скасування не вдалося видалити тимчасові файли. Повторіть спробу.</string>
+    <string name="resume_unavailable">Відновлення неможливе. Перевірте сховище.</string>
+    <string name="resume_saved">Поступ збережено. Можна змінити кількість потоків і розмір блоку.</string>
+    <string name="restart_transfer">Запис ще не почався. Можна почати знову.</string>
+    <string name="resolve_other_transfer">Спершу завершіть інше передавання</string>
+    <string name="resume_original_folder">Відновіть передавання в початкову папку з розділу «Передавання»</string>
+    <string name="resume_hash_fixed">При відновленні не можна змінювати SHA-256. Залиште вихідний хеш або скиньте поступ.</string>
+
+    <!-- TransferPages -->
+    <string name="speed_unit">МБ/с</string>
+    <string name="speed_value">%1$s МБ/с</string>
+    <string name="active_transfer">%1$s %2$s · %3$s МБ/с · %4$s</string>
+    <string name="kib_count">%1$d КіБ</string>
+    <string name="menu_choice">%1$s ﹀</string>
+    <string name="progress_bytes">%1$s / %2$s</string>
+    <string name="from_path">Звідки: %1$s</string>
+    <string name="to_path">Куди: %1$s</string>
+    <string name="resume_bytes">Збережено %1$s. Перед відновленням буде перевірка.</string>
+    <string name="workers">Потоків: %1$s</string>
+    <string name="parallel_read_hint">Читання з різних позицій одного файлу. Розмір блоку обмежується сервером.</string>
+    <string name="request_limit">Для економії пам’яті один запит обмежено до %1$s КіБ.</string>
+    <string name="parallel_reads">Паралельне читання</string>
+    <string name="block_size">Розмір блоку</string>
+    <string name="auto_test">Автотест швидкості</string>
+    <string name="start_speed_test">Почати тест</string>
+    <string name="test_again">Повторити тест</string>
+    <string name="recommended_result">Рекомендовано: %1$s · %2$s МБ/с</string>
+    <string name="test_details">Результати тесту</string>
+    <string name="segment_test">Тест на одній ділянці</string>
+    <string name="auto_test_hint">Порівнюються 1, 2, 4, 6 і 8 потоків та різні блоки на одній ділянці. Параметри вибираються автоматично. Лише читання.</string>
+    <string name="single_range">Читання за зміщенням в один потік</string>
+    <string name="integrity">Перевірка цілісності</string>
+    <string name="integrity_hint">Кожен блок повторно читається й перевіряється. Можна вказати SHA-256 вихідного файлу.</string>
+    <string name="expected_hash">Очікуваний SHA-256</string>
+    <string name="hash_hint">Необов’язково, 64 знаки hex</string>
+    <string name="keep_hash">Використовується вихідний SHA-256</string>
+    <string name="verify_resume">Перевірити й продовжити</string>
+    <string name="copy_local">Копіювати на пристрій</string>
+    <string name="auto_rename">Однакові назви змінюються автоматично</string>
+    <string name="same_range_speed">Одна ділянка · МБ/с</string>
+    <string name="benchmark_summary">Зміщення %1$s · По %2$s · Без запису</string>
+    <string name="benchmark_tie" formatted="false">За різниці до 3 % перевага надається меншій кількості потоків і меншим блокам.</string>
+    <string name="live_speed">Поточна швидкість</string>
+    <string name="pause">Пауза</string>
+    <string name="return_to_browse">До файлів</string>
+    <string name="stop_speed_test">Зупинити тест</string>
+    <string name="cancel_transfer">Скасувати передавання</string>
+    <string name="cancel_transfer_question">Скасувати передавання?</string>
+    <string name="stop_batch_hint">Передавання зупиниться. Програма спробує прибрати тимчасові дані. Збережені елементи залишаться.</string>
+    <string name="cancel_chunk_hint">Тимчасові блоки буде видалено. Щоб продовжити пізніше, виберіть паузу.</string>
+    <string name="keep_task">Залишити завдання</string>
+    <string name="resume">Продовжити</string>
+    <string name="saving_resume">Збереження поступу…</string>
+    <string name="stopping">Зупинка…</string>
+    <string name="remote_read_speed">Швидкість читання мережею</string>
+    <string name="verification_speed">Швидкість перевірки</string>
+    <string name="test_group">Тест читання · Серія %1$s</string>
+    <string name="transfer_speed">Швидкість передавання</string>
+    <string name="processed">Оброблено</string>
+    <string name="remaining">Залишилося %1$s</string>
+    <string name="connection_count">З’єднань: %1$s</string>
+    <string name="checking_chunks">Перевірка збережених блоків. Пошкоджені буде прочитано знову.</string>
+    <string name="verifying_chunks">Повторне читання, перевірка хешів блоків і обчислення SHA-256</string>
+    <string name="benchmark_read_only">Один файл і зміщення. Читання без запису на диск.</string>
+    <string name="average_retries">Середня %1$s МБ/с · Повторів: %2$s</string>
+    <string name="preparing_transfer">Підготовка передавання…</string>
+    <string name="move_done">Переміщення завершено</string>
+    <string name="copy_done">Копіювання завершено</string>
+    <string name="restore_clipboard">Повернути до буфера обміну</string>
+    <string name="check_before_paste">Перевірте вихідну папку перед повторним вставленням</string>
+    <string name="saved_to">Збережено в</string>
+    <string name="file_size">Розмір файлу</string>
+    <string name="copy_average">Середня швидкість</string>
+    <string name="elapsed">Час: %1$s с</string>
+    <string name="hash_and_chunks_ok">Блоки й хеш джерела збігаються</string>
+    <string name="all_chunks_ok">Усі блоки перевірено</string>
+    <string name="local_hash">Локальний SHA-256</string>
+    <string name="copy_checksum">Скопіювати хеш</string>
+    <string name="checksum_copied">SHA-256 скопійовано</string>
+    <string name="recommendation">Рекомендовані параметри</string>
+    <string name="max_read">%1$s МБ/с · До %2$s за читання</string>
+    <string name="copy_recommended">Копіювати з цими параметрами</string>
+    <string name="back_to_settings">Змінити параметри</string>
+    <string name="resume_point">Збережено %1$s / %2$s</string>
+
+    <!-- TransferService -->
+    <string name="already_running">Уже виконується інше завдання</string>
+    <string name="transfer_progress">Перебіг передавання</string>
+
+    <!-- TransferTypes -->
+    <string name="smb_caption">Windows, Samba та NAS</string>
+    <string name="sftp_caption">Захищене передавання через SSH</string>
+    <string name="ftps_caption">Явне шифрування TLS</string>
+    <string name="plain_caption">Без шифрування · Лише довірені мережі</string>
+    <string name="davs_caption">Довірені сертифікати системи</string>
+    <string name="host_and_port">Введіть правильну назву хоста або IP та порт</string>
+    <string name="invalid_remote_path">Неправильна назва ресурсу чи шлях до файлу</string>
+    <string name="size_over_tib">Неправильний розмір або понад 1 ТіБ</string>
+    <string name="invalid_read_limit">Сервер не надав допустимого розміру читання</string>
+    <string name="resume_source_changed">Файл на сервері змінився. Відновлення заблоковано. Скиньте поступ і виберіть файл знову.</string>
+    <string name="stopped">Операцію зупинено</string>
+
+    <!-- TreeCopy -->
+    <string name="invalid_filename">Неправильна назва файлу</string>
+    <string name="no_valid_selection">Немає придатних елементів</string>
+    <string name="folder_changed">Вміст папки змінився. Оновіть і виберіть знову.</string>
+    <string name="selection_stale">Вибрані елементи змінилися. Оновіть і виберіть знову.</string>
+    <string name="select_parent_only">Вибрано також батьківську папку. Виберіть лише її.</string>
+    <string name="reconnect_changed">Джерело змінилося під час повторного підключення. Оригінал збережено.</string>
+    <string name="reconnect_interrupted">Повторна помилка читання після підключення. Оригінал збережено.</string>
+    <string name="replay_mismatch">Дані під час повторного читання не збіглися. Оригінал збережено.</string>
+    <string name="length_changed">Розмір файлу змінився. Оригінал збережено.</string>
+    <string name="transfer_eof">Читання перервано або файл обірвано. Оригінал збережено.</string>
+    <string name="transfer_changed">Файл змінився під час передавання. Оригінал збережено.</string>
+    <string name="source_kept">Змінений вихідний файл збережено</string>
+    <string name="transfer_special">Не можна передавати символьні посилання, точки повторного аналізу чи спеціальні файли</string>
+    <string name="move_pending">Не можна переміщувати файл незавершеного передавання</string>
+    <string name="selection_too_large">Забагато рівнів або елементів. Вибирайте частинами.</string>
+    <string name="unknown_or_large">Розмір невідомий або понад 1 ТіБ</string>
+    <string name="case_conflict">Назви відрізняються лише регістром. Копіюйте окремо.</string>
+    <string name="transfer_batches">Вибирайте елементи для передавання частинами</string>
+    <string name="paste_into_itself">Не можна вставити папку в неї саму чи в її підпапки</string>
+    <string name="too_many_conflicts">Забагато однойменних елементів</string>
+    <string name="read_back">Повторне читання · %1$s</string>
+    <string name="verify_target_failed">Помилка перевірки копії. Джерело збережено.</string>
+    <string name="verify_before_move">Перевірка перед переміщенням · %1$s</string>
+    <string name="destination_changed">Цільовий файл змінився. Джерело збережено.</string>
+    <string name="removing_checked">Перевірка й видалення оригіналу · %1$s</string>
+    <string name="checking_paths">Перевірка шляхів, розмірів і збігів назв</string>
+    <string name="moving_on_server">Переміщення в межах ресурсу</string>
+    <string name="moved_directly">Переміщено в межах одного ресурсу SMB</string>
+    <string name="verified_saving">Перевірено. Збереження…</string>
+    <string name="unconfirmed_removals">Скопійовано. Видалення оригіналів не підтверджено: %1$s. Перевірте дозволи й вміст.</string>
+    <string name="verified_move">Усі файли переміщено й перевірено</string>
+    <string name="verified_copy">Усі файли скопійовано й перевірено</string>
+    <string name="job_cancelled">Завдання скасовано</string>
+    <string name="originals_kept">Оригінали збережено</string>
+    <string name="saved_check_folders">Збережено: %1$s. Перевірте вихідну й цільову папки.</string>
+    <string name="temporary_left">Залишилося тимчасових елементів: %1$s</string>
+
+    <!-- TvFileActions -->
+    <string name="switch_panes">Змінити панель</string>
+    <string name="end_multi_select">Вийти з вибору</string>
+    <string name="more_actions">Інші дії</string>
+    <string name="extract_or_view">Розпакувати чи переглянути</string>
+    <string name="tv_action_hint">← Назад\u0020\u0020\u0020↑↓ Вибір\u0020\u0020\u0020ОК</string>
+
+    <!-- UpdateActivity -->
+    <string name="allow_updates">Дозволити оновлення</string>
+    <string name="install_permission">Дозвольте DuoShelf встановлювати програми в налаштуваннях системи. Поверніться й знову натисніть «Установити оновлення».</string>
+    <string name="go_settings">До налаштувань</string>
+    <string name="install_settings_missing">Налаштування недоступне. Завантажте з GitHub та встановіть вручну.</string>
+    <string name="checking_package">Перевірка пакета…</string>
+    <string name="package_changed">Пакет змінено або підпис не збігається. Завантажте знову.</string>
+    <string name="installer_missing">Немає інсталятора. Установіть вручну з GitHub.</string>
+    <string name="licenses">Відкриті ліцензії</string>
+    <string name="license_components">DuoShelf і сторонні компоненти</string>
+    <string name="open_github">Відкрийте github.com/%1$s у браузері</string>
+    <string name="app_brand">DuoShelf</string>
+    <string name="installed">Установлено</string>
+    <string name="version_available">Доступна версія %1$s</string>
+    <string name="never_checked">Оновлення ще не перевірялися</string>
+    <string name="last_check">Остання перевірка: %1$s</string>
+    <string name="install_update">Установити оновлення</string>
+    <string name="download_update">Завантажити оновлення</string>
+    <string name="processing">Обробка…</string>
+    <string name="check_updates">Перевірити оновлення</string>
+    <string name="auto_check">Автоперевірка оновлень</string>
+    <string name="auto_download">Автозавантаження оновлень</string>
+    <string name="update_privacy">Автоперевірка й завантаження відбуваються щодня в безлімітних мережах. Запитується лише сторінка випусків на GitHub. Дані облікових записів і файлів не надсилаються. Після перевірки підпису ви підтверджуєте встановлення.</string>
+    <string name="github_source">Вихідний код на GitHub</string>
+    <string name="releases">Історія випусків</string>
+    <string name="all_releases">Усі версії</string>
+    <string name="licenses_offline">Компоненти й ліцензії без підключення до мережі</string>
+
+    <!-- Updates -->
+    <string name="updates">Оновлення програми</string>
+    <string name="verified_install">Оновлення перевірено. Натисніть для підтвердження встановлення.</string>
+    <string name="tap_updates">Натисніть, щоб переглянути зміни</string>
+    <string name="app_version_available">Доступна DuoShelf %1$s</string>
+    <string name="checking_updates">Перевірка оновлень…</string>
+    <string name="preparing_update">Підготовка оновлення…</string>
+    <string name="up_to_date">Установлено останню версію</string>
+    <string name="update_downloading">Завантаження оновлення · %1$s%%</string>
+    <string name="checking_signature">Перевірка підпису оновлення…</string>
+    <string name="signature_verified">Підпис і SHA-256 перевірено</string>
+    <string name="update_check_failed">Не вдалося отримати версію. Перевірте доступ до GitHub і повторіть спробу.</string>
+    <string name="update_download_failed">Помилка або неповне завантаження оновлення. Повторіть спробу пізніше.</string>
+    <string name="update_rejected">Встановлення заблоковано. Неправильна версія, назва пакета чи підпис.</string>
+
+    <!-- ViewerFile -->
+    <string name="share_files">Поділитися файлом</string>
+    <string name="no_apps">Немає доступних програм</string>
+    <string name="choose_app">Виберіть програму для відкриття файлу</string>
+    <string name="no_app_type">Немає програми для цього типу файлів</string>
+    <string name="external_open_failed">Не вдалося відкрити в іншій програмі. Перевірте дозволи.</string>
+    <string name="preview_pdf">Переглянути PDF</string>
+    <string name="view_image">Переглянути зображення</string>
+    <string name="preview_document">Переглянути документ</string>
+    <string name="preview_text">Переглянути текст</string>
+    <string name="archive_open">Розпакувати чи переглянути вміст</string>
+
+    <!-- Workspace -->
+    <string name="modified">Змінено</string>
+    <string name="size">Розмір</string>
+    <string name="type">Тип</string>
+    <string name="item_changed_select">Елемент змінився. Оновіть та виберіть ще раз.</string>
+
+    <!-- ZipDirectory -->
+    <string name="invalid_zip_directory">Каталог ZIP пошкоджений, розділений на частини або завеликий</string>
+
+    <!-- Language -->
+    <string name="language">Мова</string>
+    <string name="follow_system">Мова системи</string>
+    <string name="app_language">Мова програми</string>
+    <string name="language_failed">Не вдалося змінити мову. Повторіть спробу пізніше.</string>
+    <string name="office_encrypted">Документ зашифровано. Відкрийте його в іншому застосунку.</string>
+    <string name="mobi_invalid">Не вдалося відкрити книжку. Дані неповні або пошкоджені.</string>
+    <string name="mobi_unsupported">Формат або макет книжки не підтримується. Спробуйте іншу програму для читання.</string>
+    <string name="read_book">Читати %1$s</string>
+    <string name="html_page">Сторінка</string>
+    <string name="html_source">Код</string>
+    <string name="markdown_layout">Перегляд</string>
+    <string name="preview_markdown">Перегляд Markdown</string>
+    <string name="preview_web">Перегляд вебсторінки</string>
+    <string name="html_offline">Офлайн · Без скриптів</string>
+    <string name="html_fallback">Не вдалося показати сторінку. Відкрито вихідний код.</string>
+    <string name="html_truncated">Лише перші 2 МіБ</string>
+    <string name="preview_code">Перегляд коду</string>
+    <string name="syntax_colors">Підсвічування синтаксису</string>
+    <string name="book_cover">Обкладинка</string>
+
+    <!-- Receiving from other apps -->
+    <string name="incoming_title">Отримання файлів</string>
+    <string name="incoming_source">З іншого застосунку</string>
+    <string name="incoming_access">Не вдалося прочитати файл. Поділіться ним ще раз і дозвольте читання.</string>
+    <string name="incoming_invalid">Не вдалося прийняти вибрані файли. Перевірте назви й надішліть до 256 файлів за раз.</string>
+    <string name="incoming_text">Отриманий текст</string>
+    <string name="incoming_file">Отриманий файл</string>
+    <string name="incoming_save">Зберегти до…</string>
+    <string name="incoming_destination">Папка призначення</string>
+    <string name="incoming_change">Вибрати іншу папку</string>
+    <string name="incoming_use">Вибрати цю папку</string>
+    <string name="incoming_save_now">Зберегти файли</string>
+    <string name="incoming_unknown">Розмір невідомий</string>
+    <string name="incoming_prompt">Виберіть локальну або віддалену папку</string>
+    <string name="incoming_more">Показати всі (%1$s)</string>
+    <string name="incoming_remote">Зберегти файли на цьому сервері?</string>
+</resources>

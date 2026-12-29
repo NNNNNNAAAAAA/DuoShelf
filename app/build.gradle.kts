@@ -9,8 +9,8 @@ android {
         applicationId = "cn.k90.smb"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10107
-        versionName = "1.1.7"
+        versionCode = 10111
+        versionName = "1.1.11"
         testInstrumentationRunner = "cn.k90.smb.DeviceChecks"
     }
     buildTypes {
@@ -29,7 +29,15 @@ android {
             isMinifyEnabled = false
         }
     }
+    // The in-app picker works offline, even if an app bundle is used instead of the release APK.
+    bundle {
+        language { enableSplit = false }
+    }
     testBuildType = "qa"
+    sourceSets {
+        getByName("test").kotlin.directories.add("src/sharedTest/kotlin")
+        getByName("androidTest").kotlin.directories.add("src/sharedTest/kotlin")
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -56,5 +64,10 @@ dependencies {
     implementation("org.tukaani:xz:1.13")
     implementation("io.github.realburst:unrar5j:v3.0.1")
     implementation("org.slf4j:slf4j-nop:2.0.18")
+    val commonmark = "0.33.0"
+    implementation("org.commonmark:commonmark:$commonmark")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:$commonmark")
+    implementation("org.commonmark:commonmark-ext-gfm-strikethrough:$commonmark")
+    implementation("org.commonmark:commonmark-ext-task-list-items:$commonmark")
     testImplementation("junit:junit:4.13.2")
 }

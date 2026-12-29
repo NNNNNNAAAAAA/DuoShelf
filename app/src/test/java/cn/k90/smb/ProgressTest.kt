@@ -4,7 +4,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.IOException
 
-class ProgressTest {
+class ProgressTest : LocalizedTest() {
     @Test fun stallSpeedAndResumedAverage() {
         var time = 0L
         val meter = Meter(Plan()) { time }

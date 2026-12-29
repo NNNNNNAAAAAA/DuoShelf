@@ -3,7 +3,7 @@ package cn.k90.smb
 import org.junit.Assert.*
 import org.junit.Test
 
-class PdfGeometryTest {
+class PdfGeometryTest : LocalizedTest() {
     @Test fun documentActionsAreCaseInsensitiveAndAvoidFalseMatches() {
         for ((file, text) in listOf("图册.PDf" to "预览 PDF", "书.ePUB" to "阅读 EPUB",
             "信件.DOCX" to "预览文档", "日志.TXT" to "预览文本")) {

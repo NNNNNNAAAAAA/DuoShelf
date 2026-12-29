@@ -29,7 +29,7 @@ internal fun MainActivity.pickArchiveFolder(initial: File, picked: (File) -> Uni
         val dir = folder ?: return
         load(if (fs.volumes.any { it.root == dir }) null else dir.parentFile)
     }
-    val parent = ui.iconButton(Glyph.UP, "上一级目录") { up() }
+    val parent = ui.iconButton(Glyph.UP, msg(R.string.parent_folder)) { up() }
     val root = ui.column().apply {
         pad(16, 8)
         put(ui.row().apply {
@@ -39,22 +39,22 @@ internal fun MainActivity.pickArchiveFolder(initial: File, picked: (File) -> Uni
         put(state)
         put(list, h = (resources.configuration.screenHeightDp / 2).coerceIn(128, 420), top = 6)
     }
-    val dialog = AlertDialog.Builder(this).setTitle("选择保存目录").setView(root)
-        .setNegativeButton("取消", null)
-        .setPositiveButton("保存到这里") { _, _ -> folder?.let(picked) }.create()
+    val dialog = AlertDialog.Builder(this).setTitle(msg(R.string.choose_save_folder)).setView(root)
+        .setNegativeButton(msg(R.string.cancel), null)
+        .setPositiveButton(msg(R.string.save_here)) { _, _ -> folder?.let(picked) }.create()
     dialog.setOnDismissListener { version++ }
     dialog.show()
     val commit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
     load = { dir ->
         val ticket = ++version
         folder = dir
-        label.text = if (dir == null) "本机存储" else folderLabel(dir)
+        label.text = if (dir == null) msg(R.string.device_storage) else folderLabel(dir)
         parent.isEnabled = dir != null
         parent.alpha = if (parent.isEnabled) 1f else 0.35f
         commit.isEnabled = false
         list.visibility = View.GONE
         state.visibility = View.VISIBLE
-        state.text = "正在读取目录…"
+        state.text = msg(R.string.loading_folder)
         async({
             if (dir == null) fs.volumes.map { it.root }
             else fs.list(dir, hidden).filter { it.isDirectory }.sortedBy { it.name.lowercase() }
@@ -65,7 +65,7 @@ internal fun MainActivity.pickArchiveFolder(initial: File, picked: (File) -> Uni
                 return@async
             }
             commit.isEnabled = dir != null
-            state.text = if (rows.isEmpty()) "此处没有子文件夹" else ""
+            state.text = if (rows.isEmpty()) msg(R.string.no_subfolders) else ""
             state.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
             list.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
             list.adapter = object : ArrayAdapter<File>(this, 0, rows) {

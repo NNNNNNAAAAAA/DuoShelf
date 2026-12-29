@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 
-class ProtocolTest {
+class ProtocolTest : LocalizedTest() {
     @Test(timeout = 120_000)
     fun loopback() {
         val python = File("../.local/protocol-test/Scripts/python.exe")

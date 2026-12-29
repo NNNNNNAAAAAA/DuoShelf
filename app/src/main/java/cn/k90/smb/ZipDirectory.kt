@@ -7,7 +7,7 @@ import java.nio.ByteOrder
 
 /** Bound metadata before a ZIP library allocates headers. Works with single-volume ZIP64 as well. */
 internal fun checkZipDirectory(file: File, maxEntries: Int = ArchiveNames.MAX_ENTRIES): Int {
-    val invalid = "ZIP 目录损坏、分卷或项目过多"
+    val invalid = msg(R.string.invalid_zip_directory)
     RandomAccessFile(file, "r").use { input ->
         fun read(at: Long, length: Int): ByteBuffer {
             require(at >= 0 && at <= input.length() - length) { invalid }

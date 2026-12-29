@@ -23,7 +23,7 @@ internal class SmbTree(login: Login, share: String) : DeleteTree {
     private fun smb(path: String): String {
         val parts = path.removePrefix("/").split('/')
         require(path.isEmpty() || parts.all { validName(it) && it.none { c -> c in "*?\"<>|" } &&
-            !it.endsWith(' ') && !it.endsWith('.') }) { "SMB 路径含有不支持的字符" }
+            !it.endsWith(' ') && !it.endsWith('.') }) { msg(R.string.smb_invalid_path) }
         return parts.joinToString("\\")
     }
 
@@ -44,7 +44,7 @@ internal class SmbTree(login: Login, share: String) : DeleteTree {
             val info = entry.fileInformation
             if (info.standardInformation.isDirectory != directory ||
                 info.basicInformation.fileAttributes and FileAttributes.FILE_ATTRIBUTE_REPARSE_POINT.value != 0L)
-                throw RemoteProblem("不能操作链接或已变化的 SMB 文件")
+                throw RemoteProblem(msg(R.string.smb_link_changed))
             // Compare the opened object itself, denying writes and replacement until close.
             if (reviewed != null) {
                 val basic = info.basicInformation
@@ -66,7 +66,7 @@ internal class SmbTree(login: Login, share: String) : DeleteTree {
     override fun mkdir(path: String) = disk.mkdir(smb(path))
 
     override fun write(path: String, length: Long, created: () -> Unit, content: (OutputStream) -> Unit) {
-        require(link.maxWrite > 0) { "服务器没有提供有效的写入上限" }
+        require(link.maxWrite > 0) { msg(R.string.write_limit_missing) }
         disk.openFile(smb(path), EnumSet.of(AccessMask.FILE_WRITE_DATA, AccessMask.FILE_READ_ATTRIBUTES),
             null, readOnly, SMB2CreateDisposition.FILE_CREATE, noLinks).use { file ->
             created()
@@ -78,14 +78,14 @@ internal class SmbTree(login: Login, share: String) : DeleteTree {
                     while (sent < len) {
                         val count = minOf(link.maxWrite, len - sent)
                         val n = file.write(b, offset, off + sent, count)
-                        if (n !in 1L..count.toLong()) throw RemoteProblem("SMB 写入未完成")
+                        if (n !in 1L..count.toLong()) throw RemoteProblem(msg(R.string.smb_write_incomplete))
                         offset += n
                         sent += n.toInt()
                     }
                 }
             }
             content(stream)
-            if (offset != length) throw RemoteProblem("SMB 写入长度不一致")
+            if (offset != length) throw RemoteProblem(msg(R.string.smb_write_length))
             file.flush()
         }
     }

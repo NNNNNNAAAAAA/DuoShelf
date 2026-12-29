@@ -16,7 +16,7 @@ import java.nio.charset.Charset
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-class ArchiveTest {
+class ArchiveTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
     private val root get() = folder.root
     private val files get() = LocalFiles(listOf(Volume("test", root)))

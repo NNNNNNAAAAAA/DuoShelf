@@ -122,11 +122,11 @@ internal fun LayoutChecks.exercisePhotos(profile: Profile, source: File) {
         waitFor("SMB image without local copy") { surface().photo?.dimensions == "1200 × 800" }
         ui {
             fun button(label: String) = activity.frame.all().single { it.contentDescription == label }
-            check(button("放大").performClick() && surface().zoom > 1f)
-            check(button("适应屏幕").performClick() && surface().zoom == 1f)
-            check(button("添加收藏").performClick())
+            check(button(msg(R.string.zoom_in)).performClick() && surface().zoom > 1f)
+            check(button(msg(R.string.fit_screen)).performClick() && surface().zoom == 1f)
+            check(button(msg(R.string.add_favorite)).performClick())
             check(picture.favorite() in FavoriteStore(screen).snapshot())
-            check(button("打开方式").isClickable)
+            check(button(msg(R.string.open_with)).isClickable)
         }
         frame("photo",activity)
         if (screen.tv) {
@@ -135,22 +135,22 @@ internal fun LayoutChecks.exercisePhotos(profile: Profile, source: File) {
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
                 press(KeyEvent.KEYCODE_DPAD_CENTER)
             }
-            fun toolsVisible() = activity.frame.all().single { it.contentDescription == "打开方式" }.isShown
+            fun toolsVisible() = activity.frame.all().single { it.contentDescription == msg(R.string.open_with) }.isShown
             waitFor("TV tools clear the image") { !toolsVisible() }
             ui { press(KeyEvent.KEYCODE_DPAD_UP) }
-            waitFor("TV viewer controls restore") { toolsVisible() && activity.frame.findFocus()?.contentDescription == "打开方式" }
+            waitFor("TV viewer controls restore") { toolsVisible() && activity.frame.findFocus()?.contentDescription == msg(R.string.open_with) }
             ui {
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
                 check(surface().hasFocus())
                 press(KeyEvent.KEYCODE_DPAD_DOWN)
-                check(activity.frame.findFocus()?.contentDescription == "适应屏幕")
+                check(activity.frame.findFocus()?.contentDescription == msg(R.string.fit_screen))
                 press(KeyEvent.KEYCODE_DPAD_UP)
                 check(surface().hasFocus())
             }
             note("TV photo tools hid and restored, both control rows and key releases passed")
         }
         ui {
-            check(activity.frame.all().single { it.contentDescription == "取消收藏" }.performClick())
+            check(activity.frame.all().single { it.contentDescription == msg(R.string.remove_favorite) }.performClick())
             check(picture.favorite() !in FavoriteStore(screen).snapshot())
         }
         note("Local EXIF orientation, next SMB picture, zoom, reset and image favorites passed")

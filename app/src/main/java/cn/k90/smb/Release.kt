@@ -77,14 +77,14 @@ internal object ReleaseClient {
                 .header("Accept-Encoding","identity").build()
             client.newCall(request).execute().use { response ->
                 if (response.isRedirect) {
-                    url = url.resolve(response.header("Location") ?: "") ?: throw IOException("更新地址无效")
+                    url = url.resolve(response.header("Location") ?: "") ?: throw IOException(msg(R.string.update_url_invalid))
                 } else {
                     if (response.code != 200) throw IOException("HTTP " + response.code)
                     return consume(response.body!!.byteStream())
                 }
             }
         }
-        throw IOException("更新地址重定向过多")
+        throw IOException(msg(R.string.update_redirects))
     }
 
     private fun metadata(link: String) = read(link) { input ->
@@ -93,7 +93,7 @@ internal object ReleaseClient {
         while (true) {
             val n = input.read(block)
             if (n <= 0) break
-            if (output.size() + n > 256 * KIB) throw IOException("更新信息长度超限")
+            if (output.size() + n > 256 * KIB) throw IOException(msg(R.string.update_data_limit))
             output.write(block,0,n)
         }
         output.toString("UTF-8")
@@ -120,7 +120,7 @@ internal object ReleaseClient {
             }
             output.fd.sync()
         }
-        require(received == release.size && hash.digest().hex() == release.digest) { "更新包校验失败" }
+        require(received == release.size && hash.digest().hex() == release.digest) { msg(R.string.update_invalid) }
     }
     fun matches(file: File, release: Release): Boolean {
         if (!file.isFile || file.length() != release.size) return false

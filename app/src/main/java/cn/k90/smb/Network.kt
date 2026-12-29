@@ -20,14 +20,14 @@ import javax.net.ssl.SSLContext
 
 class RemoteProblem(message: String) : IOException(message)
 class HostIdentity(val fingerprint: String, val changed: Boolean) :
-    IOException(if (changed) "SSH 主机密钥已变化，已拒绝连接。请先核对服务器。" else "请核对 SSH 主机指纹")
+    IOException(if (changed) msg(R.string.ssh_key_changed) else msg(R.string.check_fingerprint))
 
 internal fun List<Item>.sortedFiles() = filter { validName(it.name) }
     .sortedWith(compareByDescending<Item> { it.folder }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
 object Network {
     fun list(login: Login, share: String, path: String): Listing {
-        require(path.isEmpty() || path.split('\\').all(::validName)) { "目录路径无效" }
+        require(path.isEmpty() || path.split('\\').all(::validName)) { msg(R.string.invalid_directory_path) }
         val server = login.server
         val unix = "/" + path.replace('\\', '/')
         val items = when (server.protocol) {
@@ -121,7 +121,7 @@ internal class SftpSession(login: Login) : Closeable {
             session.disconnect()
             mismatch?.let { throw it }
             if (e is JSchException && e.message?.contains("Auth fail") == true)
-                throw RemoteProblem("SFTP 登录失败，请核对用户名、密码和登录方式")
+                throw RemoteProblem(msg(R.string.sftp_login_failed))
             throw e
         } finally { secret.fill('\u0000') }
     }
@@ -137,7 +137,7 @@ internal class SftpSession(login: Login) : Closeable {
         override fun stamp(): Stamp {
             resetStream()
             val attrs = channel.lstat(literal(path))
-            if (attrs.isDir || attrs.isLink) throw RemoteProblem("只能读取普通文件")
+            if (attrs.isDir || attrs.isLink) throw RemoteProblem(msg(R.string.read_regular_only))
             return Stamp(attrs.size, attrs.mTime.toLong() and 0xffffffffL, 0, 0, 0, pin)
         }
         override fun close() {
@@ -164,7 +164,7 @@ private class ProtectedFtp : FTPSClient(false, SSLContext.getDefault()) {
             val control = _socket_ as javax.net.ssl.SSLSocket
             if (socket !is javax.net.ssl.SSLSocket ||
                 socket.session.peerCertificates.first() != control.session.peerCertificates.first()) {
-                throw javax.net.ssl.SSLHandshakeException("FTPS 数据连接与登录连接的服务器证书不一致")
+                throw javax.net.ssl.SSLHandshakeException(msg(R.string.ftps_cert_mismatch))
             }
             if (command == "STOR") upload = socket
             return socket
@@ -184,7 +184,7 @@ private class ProtectedFtp : FTPSClient(false, SSLContext.getDefault()) {
         val timeout = socket.soTimeout
         try {
             socket.soTimeout = 60
-            if (socket.inputStream.read() != -1) throw RemoteProblem("FTPS 上传收到了意外的数据")
+            if (socket.inputStream.read() != -1) throw RemoteProblem(msg(R.string.ftps_unexpected_data))
         } catch (_: java.net.SocketTimeoutException) {
             // Expected on a healthy server, which is waiting for our end of stream.
         } finally {
@@ -208,14 +208,14 @@ internal class FtpSession(login: Login) : Closeable {
                 controlEncoding = "UTF-8"
                 setIpAddressFromPasvResponse(false)
                 connect(login.server.host, login.server.port)
-                if (!FTPReply.isPositiveCompletion(replyCode)) throw RemoteProblem("FTP 服务器拒绝连接")
-                if (!login(login.user, String(secret))) throw RemoteProblem("FTP 登录失败，请核对账户或加密方式")
+                if (!FTPReply.isPositiveCompletion(replyCode)) throw RemoteProblem(msg(R.string.ftp_refused))
+                if (!login(login.user, String(secret))) throw RemoteProblem(msg(R.string.ftp_login_failed))
                 if (this is FTPSClient) {
                     execPBSZ(0)
                     execPROT("P")
                 }
                 enterLocalPassiveMode()
-                if (!setFileType(FTP.BINARY_FILE_TYPE)) throw RemoteProblem("无法切换到二进制传输")
+                if (!setFileType(FTP.BINARY_FILE_TYPE)) throw RemoteProblem(msg(R.string.ftp_binary_mode))
             }
         } catch (e: Throwable) {
             close()
@@ -227,7 +227,7 @@ internal class FtpSession(login: Login) : Closeable {
 
     fun list(path: String): List<Item> {
         val files = if (client.hasFeature("MLST")) client.mlistDir(path) else client.listFiles(path)
-        if (!FTPReply.isPositiveCompletion(client.replyCode)) throw RemoteProblem("FTP 目录无法读取，请核对路径和权限")
+        if (!FTPReply.isPositiveCompletion(client.replyCode)) throw RemoteProblem(msg(R.string.ftp_directory))
         return files.filter { it.isDirectory || it.isFile }.map {
             Item(it.name, it.isDirectory, it.size, it.timestamp?.timeInMillis ?: 0L)
         }
@@ -244,8 +244,8 @@ private class FtpReader(private val login: Login, private val path: String) : St
         data = null
         return FtpSession(login).use {
             val file = it.client.mlistFile(path) ?: it.client.listFiles(path).singleOrNull()
-                ?: throw RemoteProblem("服务器无法返回文件信息")
-            if (!file.isFile) throw RemoteProblem("只能读取普通文件")
+                ?: throw RemoteProblem(msg(R.string.no_file_info))
+            if (!file.isFile) throw RemoteProblem(msg(R.string.read_regular_only))
             Stamp(file.size, file.timestamp?.timeInMillis ?: 0L, 0, 0, 0, login.server.protocol.name)
         }
     }
@@ -256,7 +256,7 @@ private class FtpReader(private val login: Login, private val path: String) : St
         val client = session.client
         if (position != 0L) client.restartOffset = position
         return client.retrieveFileStream(path)
-            ?: throw RemoteProblem("FTP 读取失败，请确认文件权限和 REST 断点支持")
+            ?: throw RemoteProblem(msg(R.string.ftp_read_failed))
     }
     override fun close() {
         super.close()

@@ -19,7 +19,7 @@ import android.widget.TextView
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
+import java.text.DateFormat
 
 internal fun MainActivity.parentsOf(at: Place) = when (at) {
     is Place.Device -> at.parents(runCatching { files.volume(at.folder) }.getOrNull())
@@ -33,13 +33,13 @@ internal fun MainActivity.ascend(tab: Tab, target: Place) {
     else go(tab, target)
 }
 
-private fun MainActivity.pathMenu(tab: Tab, parents: List<Place>) = actions("跳转到上级目录") {
+private fun MainActivity.pathMenu(tab: Tab, parents: List<Place>) = actions(msg(R.string.jump_parent)) {
     parents.forEachIndexed { index, place ->
         val host = place is Place.Share && place.share.isEmpty()
-        val name = title(place) + if (host) " · 全部共享" else ""
+        val name = title(place) + if (host) " · " + msg(R.string.all_shares) else ""
         val root = index == parents.lastIndex
         val icon = if (host) Glyph.SERVER else if (root) Glyph.DRIVE else Glyph.FOLDER
-        option(icon, name, if (index == 0) "上一级" else "") { ascend(tab, place) }
+        option(icon, name, if (index == 0) msg(R.string.up) else "") { ascend(tab, place) }
     }
 }
 
@@ -88,7 +88,7 @@ private fun MainActivity.favoriteButton(tab: Tab): View? = with(ui) {
     val items = if (current) listOfNotNull(tab.at.favorite())
         else tab.selected.mapNotNull { tab.at.favorite(it) }
     if (items.isEmpty()) return null
-    val star = iconButton(Glyph.STAR, "添加收藏") {
+    val star = iconButton(Glyph.STAR, msg(R.string.add_favorite)) {
         workspace.select(tab)
         val saved = favorites.snapshot()
         changeFavorites(tab, items, items.any { it !in saved })
@@ -98,8 +98,8 @@ private fun MainActivity.favoriteButton(tab: Tab): View? = with(ui) {
         val on = items.all { it in saved }
         star.starState(on, if (on) orange else ink)
         star.contentDescription = if (current) {
-            if (on) "取消收藏此目录" else "收藏此目录"
-        } else if (on) "取消收藏" else "添加收藏"
+            if (on) msg(R.string.unfavorite_folder) else msg(R.string.favorite_folder)
+        } else if (on) msg(R.string.remove_favorite) else msg(R.string.add_favorite)
     }
     update()
     favoriteObservers.add(::update)
@@ -119,11 +119,11 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     val preview = remoteImages || remote == null && at != Place.Bin && settings.getBoolean("thumbnails", true)
     val focused = workspace.current == tab
     fun focus() { workspace.select(tab) }
-    page.put(header(tab, if (tab.choosing) "已选 " + tab.selected.size + " 项" else title(at), true,
-        iconButton(Glyph.MORE, "目录操作") { focus(); folderOptions(tab) }, favoriteButton(tab)))
+    page.put(header(tab, if (tab.choosing) msg(R.string.selected_count, tab.selected.size) else title(at), true,
+        iconButton(Glyph.MORE, msg(R.string.folder_actions)) { focus(); folderOptions(tab) }, favoriteButton(tab)))
     val head = row()
     val parents = if (tab.choosing) emptyList() else parentsOf(at)
-    if (parents.isNotEmpty()) head.put(iconButton(Glyph.UP, "上一级") {
+    if (parents.isNotEmpty()) head.put(iconButton(Glyph.UP, msg(R.string.up)) {
         ascend(tab, parents.first())
     }, 40, 42)
     val breadcrumb = when {
@@ -136,15 +136,15 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             val v = files.volume(local.folder)
             v.name + local.folder.path.removePrefix(v.root.path).replace("/", "  /  ")
         }.getOrDefault(local.folder.path)
-        at == Place.Bin -> "长按可永久删除"
-        at == Place.Favorites -> "本机与远程收藏"
-        at is Place.Kind && at.type == Category.RECENT -> "最近修改的 100 个本机文件"
-        else -> "本机文件"
+        at == Place.Bin -> msg(R.string.trash_long_press)
+        at == Place.Favorites -> msg(R.string.favorite_sources)
+        at is Place.Kind && at.type == Category.RECENT -> msg(R.string.recent_hundred)
+        else -> msg(R.string.local_files)
     }
     val count = label("", 12, muted)
     fun showCount(warning: String = "") {
-        val message = if (warning.isNotEmpty()) warning else tab.rows.size.toString() + " 项" +
-            if (tv && (!tab.grid || tab.choosing)) "    → 文件操作" else ""
+        val message = if (warning.isNotEmpty()) warning else msg(R.string.entry_count, tab.rows.size) +
+            if (tv && (!tab.grid || tab.choosing)) "    → " + msg(R.string.file_actions) else ""
         if (count.text != message) {
             count.text = message
             count.setTextColor(if (warning.isEmpty()) muted else ui.error)
@@ -154,7 +154,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     showCount()
     head.flex(column().apply {
         if (parents.isNotEmpty()) {
-            contentDescription = "目录层级 · $breadcrumb"
+            contentDescription = msg(R.string.folder_path, breadcrumb)
             background = ripple(Color.TRANSPARENT, 10)
             minimumHeight = dp(42)
             gravity = Gravity.CENTER_VERTICAL
@@ -169,21 +169,21 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     })
     if (mountable && !tab.choosing && !tab.loading && tab.error.isBlank()) {
         val exists = book.mounts().any { it.profile == remote.id && it.share == remote.share && it.path == remote.path }
-        head.put(link(if (exists) "卸载" else "挂载") { focus(); mountFolder(tab, remote) }, WRAP)
+        head.put(link(if (exists) msg(R.string.unmount) else msg(R.string.mount)) { focus(); mountFolder(tab, remote) }, WRAP)
     }
     var selectButton: TextView? = null
     fun selectTitle(): String {
         val all = tab.rows.isNotEmpty() && tab.rows.all { !it.item.name.contains(tab.query.trim(), true) || it in tab.selected }
-        return if (all) "取消全选" else "全选"
+        return if (all) msg(R.string.deselect_all) else msg(R.string.select_all)
     }
     if (!tab.choosing) {
-        head.put(iconButton(Glyph.SEARCH, "搜索") {
+        head.put(iconButton(Glyph.SEARCH, msg(R.string.search)) {
             focus()
             tab.searching = !tab.searching
             tab.query = ""
             render()
         }, 42, 42, left = 5)
-        head.put(iconButton(if (tab.grid) Glyph.LIST else Glyph.GRID, if (tab.grid) "列表显示" else "网格显示") {
+        head.put(iconButton(if (tab.grid) Glyph.LIST else Glyph.GRID, if (tab.grid) msg(R.string.list_view) else msg(R.string.grid_view)) {
             focus()
             tab.grid = !tab.grid
             render()
@@ -191,7 +191,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     } else {
         selectButton = link(selectTitle()) { focus(); selectAll(tab) }
         head.put(selectButton, WRAP)
-        head.put(link("完成") { focus(); back() }, WRAP)
+        head.put(link(msg(R.string.done)) { focus(); back() }, WRAP)
     }
     page.put(head, top = 10)
     if (tab.loading || tab.error.isNotEmpty()) {
@@ -199,14 +199,14 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             gravity = Gravity.CENTER
             if (tab.loading) {
                 put(android.widget.ProgressBar(ctx), 34, 34)
-                put(label("正在打开…", 14, muted), WRAP, top = 13)
+                put(label(msg(R.string.opening), 14, muted), WRAP, top = 13)
             } else {
                 put(label(tab.error, 14, ui.error).apply { gravity = Gravity.CENTER }, top = 10)
                 if (remote != null && profile != null) {
-                    if (profile.isSmb) put(button("指定共享名", false) { manualShare(tab, profile) }, top = 10)
-                    put(button("重新登录") { connectionForm(tab, profile) }, top = 10)
-                } else if (!canManage()) put(button("管理本机权限") { requestStorage(at) }, top = 12)
-                put(link("重新加载") { refresh(tab) }, top = 8)
+                    if (profile.isSmb) put(button(msg(R.string.specify_share), false) { manualShare(tab, profile) }, top = 10)
+                    put(button(msg(R.string.sign_in_again)) { connectionForm(tab, profile) }, top = 10)
+                } else if (!canManage()) put(button(msg(R.string.manage_permissions)) { requestStorage(at) }, top = 12)
+                put(link(msg(R.string.reload)) { refresh(tab) }, top = 8)
             }
         }, MATCH, 0, 1f)
         return@with page
@@ -252,17 +252,18 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         }
         put(token(emptyIcon, muted), 52, 52)
         put(label(when (at) {
-            Place.Bin -> "回收站为空"
+            Place.Bin -> msg(R.string.trash_empty)
             Place.Favorites -> when {
-                tab.query.isNotBlank() -> "没有匹配的收藏"
-                tv -> "选中文件或文件夹，按右键选择「添加收藏」"
-                else -> "点星标或长按文件、文件夹即可收藏"
+                tab.query.isNotBlank() -> msg(R.string.no_favorites_match)
+                tv -> msg(R.string.tv_favorite_hint)
+                else -> msg(R.string.favorite_hint)
             }
-            else -> if (root) "没有列出可用共享" else "没有匹配的项目"
+            else -> if (root) msg(R.string.no_shares) else msg(R.string.no_items_match)
         }, 14, muted).apply { gravity = Gravity.CENTER }, WRAP, top = 12)
-        if (root) put(link("手动填写共享名") { manualShare(tab, profile) }, WRAP)
+        if (root) put(link(msg(R.string.enter_share)) { manualShare(tab, profile) }, WRAP)
     }
-    val date = SimpleDateFormat("yyyy-MM-dd  HH:mm", Locale.ROOT)
+    val date = if (AppText.locale.language == "zh") SimpleDateFormat("yyyy-MM-dd  HH:mm", AppText.locale)
+        else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, AppText.locale)
     val staged = workspace.clip?.takeIf { it.from(at) }
     val marked = staged?.items?.mapTo(hashSetOf()) { it.item.name }.orEmpty()
     var shown = tab.rows.arranged(tab.order, tab.reverse, tab.query)
@@ -352,7 +353,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
             if (star.visibility == View.VISIBLE && favorite != null) {
                 star.starState(saved, if (saved) orange else muted)
                 if (touchStars) {
-                    star.contentDescription = (if (saved) "取消收藏 · " else "添加收藏 · ") + item.name
+                    star.contentDescription = (if (saved) msg(R.string.remove_favorite) + " · " else msg(R.string.add_favorite) + " · ") + item.name
                     star.setOnClickListener {
                         if (tab.at != at || tab.choosing) return@setOnClickListener
                         focus()
@@ -361,20 +362,24 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                         changeFavorites(tab, listOf(favorite), add)
                         val activeNow = favorite in favorites.snapshot()
                         star.starState(activeNow, if (activeNow) orange else muted)
-                        star.contentDescription = (if (activeNow) "取消收藏 · " else "添加收藏 · ") + item.name
+                        star.contentDescription = (if (activeNow) msg(R.string.remove_favorite) + " · " else msg(R.string.add_favorite) + " · ") + item.name
                     }
-                } else star.contentDescription = "已收藏"
+                } else star.contentDescription = msg(R.string.favorited)
             }
             (texts.getChildAt(0) as TextView).text = item.name
             val pending = item.name in marked && !tab.choosing
             tile.alpha = if (pending && staged?.move == true) 0.62f else 1f
-            val note = if (!pending) "" else if (staged?.move == true) "待移动   ·   " else "待复制   ·   "
-            (texts.getChildAt(1) as TextView).text = note + when {
+            val note = if (!pending) null else if (staged?.move == true) msg(R.string.pending_move)
+                else msg(R.string.pending_copy)
+            val summary = when {
                 data.origin.isNotEmpty() -> data.origin
-                root -> "共享文件夹"
-                item.folder -> "文件夹"
+                root -> msg(R.string.shared_folder)
+                item.folder -> msg(R.string.folder)
                 else -> formatSize(item.size)
-            } + if (item.modified > 0 && !tab.grid && data.origin.isEmpty()) "   ·   " + date.format(Date(item.modified)) else ""
+            }
+            val modified = if (item.modified > 0 && !tab.grid && data.origin.isEmpty())
+                date.format(Date(item.modified)) else null
+            (texts.getChildAt(1) as TextView).text = listOfNotNull(note, summary, modified).joinToString("   ·   ")
             return tile
         }
     }
@@ -500,7 +505,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         true
     }
     if (tab.searching) {
-        val search = input("筛选当前目录", tab.query, "搜索当前目录",
+        val search = input(msg(R.string.filter_folder), tab.query, msg(R.string.search_folder),
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
         search.watch {
             tab.query = it
@@ -517,22 +522,23 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
     page.put(grid, MATCH, 0, 1f, 10)
     page.put(empty, MATCH, 0, 1f, 10)
     if (tab.choosing) {
-        page.put(row().apply {
+        val commands = buildList {
             if (tab.selected.any { it.shortcut != null }) {
-                flex(button("取消收藏", false) {
+                add(button(msg(R.string.remove_favorite), false) {
                     changeFavorites(tab, tab.selected.mapNotNull { at.favorite(it) }, false)
                 })
             } else {
-                flex(button("复制", false) { copySelection(tab, false) })
-                flex(button("剪切", false) { copySelection(tab, true) }, 7)
-                flex(button("压缩", false) { focus(); pack(tab, tab.selected.toList()) }, 7)
-                if (remote == null) flex(button("移走", false, true) { trashSelected(tab) }, 7)
-                else if (remote.share.isNotEmpty()) flex(button("删除", false, true) {
+                add(button(msg(R.string.copy), false) { copySelection(tab, false) })
+                add(button(msg(R.string.cut), false) { copySelection(tab, true) })
+                add(button(msg(R.string.compress), false) { focus(); pack(tab, tab.selected.toList()) })
+                if (remote == null) add(button(msg(R.string.trash_action), false, true) { trashSelected(tab) })
+                else if (remote.share.isNotEmpty()) add(button(msg(R.string.delete), false, true) {
                     focus()
                     confirmRemoteDelete(tab, remote, tab.selected.toList())
-                }, 7)
+                })
             }
-        }, top = 9)
+        }
+        page.put(SelectionButtons(ctx, commands), top = 9)
     } else if (at.canPaste()) {
         workspace.pasteBar(tab)?.let { clip ->
             val same = clip.from(at)
@@ -541,10 +547,10 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 pad(10, 7)
                 flex(column().apply {
                     put(label(clip.verb + " · " + clip.name, 14, accent, true).apply { singleLineEnd() })
-                    put(label(if (same) "请选择目标目录" else "来自 " + clip.source.label, 12, muted).apply { singleLineEnd() }, top = 2)
+                    put(label(if (same) msg(R.string.select_destination) else msg(R.string.from_storage, clip.source.label), 12, muted).apply { singleLineEnd() }, top = 2)
                 })
-                val target = if (same) button("选位置", false) { focus(); chooseDestination(tab) }
-                    else button("粘贴 " + clip.items.size + " 项") { focus(); paste(tab) }
+                val target = if (same) button(msg(R.string.pick_location), false) { focus(); chooseDestination(tab) }
+                    else button(msg(R.string.paste_count, clip.items.size)) { focus(); paste(tab) }
                 put(target, WRAP, left = 6)
                 if (tv && shown.isEmpty() && !tab.searching && !tab.loading) {
                     bindRemoteKeys(grid, tab, target)
@@ -553,7 +559,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                             target.requestFocus()
                     }
                 }
-                put(iconButton(Glyph.CLOSE, "取消粘贴") { workspace.clip = null; render() }, 40, 42, left = 4)
+                put(iconButton(Glyph.CLOSE, msg(R.string.cancel_paste)) { workspace.clip = null; render() }, 40, 42, left = 4)
             }, top = 9)
         }
     }

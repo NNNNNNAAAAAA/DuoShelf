@@ -25,7 +25,7 @@ internal class ArchiveWriter(private val control: Control, private val meter: Me
     private fun scan(tree: TransferTree, pick: Picked, path: String) {
         control.check()
         val item = pick.item
-        require(!item.unsafe) { "不能压缩符号链接、重解析点或特殊文件" }
+        require(!item.unsafe) { msg(R.string.cannot_compress_links) }
         val safe = index.add(path, item.folder, if (item.folder) 0 else item.size)
         members.add(Member(pick, safe))
         if (item.folder) {
@@ -36,11 +36,11 @@ internal class ArchiveWriter(private val control: Control, private val meter: Me
     }
 
     fun write(tree: TransferTree, items: List<Picked>, file: File, format: ArchiveFormat, password: CharArray) {
-        require(items.isNotEmpty() && (format.password || password.isEmpty())) { "当前格式不支持密码" }
+        require(items.isNotEmpty() && (format.password || password.isEmpty())) { msg(R.string.password_unsupported) }
         items.forEach { scan(tree, it, it.item.name) }
         val plan = Plan(1)
         meter.begin(Progress(Phase.COPYING, index.total, plan = plan,
-            info = format.label + " · 共 " + index.count + " 个项目"))
+            info = format.label + " · " + msg(R.string.item_count, index.count)))
         fun content(member: Member, stream: OutputStream) {
             control.check()
             val (path, item) = member.pick
@@ -48,7 +48,7 @@ internal class ArchiveWriter(private val control: Control, private val meter: Me
             tree.reader(path).use { it.digest(item.size, control, stream, meter::add) }
         }
         when (format) {
-            ArchiveFormat.RAR -> throw LocalFailure("RAR 仅支持解压")
+            ArchiveFormat.RAR -> throw LocalFailure(msg(R.string.rar_read_only))
             ArchiveFormat.ZIP -> file.outputStream().buffered(128 * KIB).use { sink ->
                 ZipOutputStream(sink, password, Charsets.UTF_8).use { zip ->
                     for (member in members) {
@@ -110,7 +110,7 @@ internal class ArchiveWriter(private val control: Control, private val meter: Me
         control.check()
         // Another device can add or replace a file after its directory has been scanned.
         // Re-list metadata only, without transferring the file contents a second time.
-        meter.begin(meter.view().copy(phase = Phase.SCANNING, rate = 0.0, info = "正在核对源目录"))
+        meter.begin(meter.view().copy(phase = Phase.SCANNING, rate = 0.0, info = msg(R.string.checking_source)))
         tree.validatePicks(members.map { it.pick }, emptySet(), control, completeSnapshot = true)
     }
 }

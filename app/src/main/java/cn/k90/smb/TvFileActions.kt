@@ -91,7 +91,10 @@ internal class TvFileActions(
             minimumHeight = screen.dp(44)
             contentDescription = name
             pad(12, 6)
-            val text = ui.label(name, 15, if (danger) color else ui.ink, true).apply { singleLineEnd() }
+            val text = ui.label(name, 15, if (danger) color else ui.ink, true).apply {
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
             put(ui.icon(glyph, color), 21, 21)
             flex(text, 12)
             val hint = ui.icon(Glyph.NEXT, color).apply { visibility = View.INVISIBLE }
@@ -119,22 +122,22 @@ internal class TvFileActions(
         val other = workspace.visible().firstOrNull { it != tab }
         val fromHere = !tab.choosing && clip != null && clip.from(at)
         fun switchPane() {
-            if (other != null) option(Glyph.SPLIT, "切换到另一栏") { workspace.select(other); render() }
+            if (other != null) option(Glyph.SPLIT, msg(R.string.switch_panes)) { workspace.select(other); render() }
         }
-        fun pickTarget() = option(Glyph.TABS, "选择目标位置") { chooseDestination(tab) }
+        fun pickTarget() = option(Glyph.TABS, msg(R.string.choose_target)) { chooseDestination(tab) }
         if (fromHere) {
             switchPane()
             pickTarget()
         } else if (!tab.choosing && clip != null && at.canPaste()) {
-            option(Glyph.PASTE, "粘贴 " + clip.items.size + " 项") { paste(tab) }
+            option(Glyph.PASTE, msg(R.string.paste_count, clip.items.size)) { paste(tab) }
         }
         if (at.canSelect()) {
             if (selected.isNotEmpty() && selected.none { it.shortcut != null }) {
-                option(Glyph.COPY, "复制") { copySelection(tab, false, selected) }
-                option(Glyph.MOVE, "剪切") { copySelection(tab, true, selected) }
+                option(Glyph.COPY, msg(R.string.copy)) { copySelection(tab, false, selected) }
+                option(Glyph.MOVE, msg(R.string.cut)) { copySelection(tab, true, selected) }
             }
             if (!tab.choosing && entry != null) {
-                option(Glyph.MULTI, "多选") {
+                option(Glyph.MULTI, msg(R.string.multi_select)) {
                     tab.selected.clear()
                     tab.selected += entry
                     tab.choosing = true
@@ -142,54 +145,56 @@ internal class TvFileActions(
                 }
             }
             if (tab.choosing) {
-                option(Glyph.MULTI, if (tab.rows.all { !it.item.name.contains(tab.query.trim(), true) || it in tab.selected }) "取消全选" else "全选") { selectAll(tab) }
-                option(Glyph.CLOSE, "退出多选") { tab.choosing = false; tab.selected.clear(); render() }
+                option(Glyph.MULTI, if (tab.rows.all { !it.item.name.contains(tab.query.trim(), true) || it in tab.selected }) msg(R.string.deselect_all) else msg(R.string.select_all)) { selectAll(tab) }
+                option(Glyph.CLOSE, msg(R.string.end_multi_select)) { tab.choosing = false; tab.selected.clear(); render() }
             }
         }
         if (!tab.choosing && entry != null && at.canSelect() && entry.trash == null && entry.shortcut == null) {
-            option(Glyph.EDIT, "重命名") { renameEntry(at, entry) }
+            option(Glyph.EDIT, msg(R.string.rename)) { renameEntry(at, entry) }
         }
         favoriteAction(tab, selected.mapNotNull { at.favorite(it) }) { label, action ->
             option(Glyph.STAR, label, action = action)
         }
         if (!tab.choosing && entry != null && !entry.item.folder && entry.trash == null && entry.shortcut !is Favorite.Local) {
-            option(Glyph.APPS, "打开方式") { launchFile(tab, entry, choose = true) }
+            if (CodeSyntax.ambiguous(entry.item.name) || TextPreview.hasLayout(entry.item.name))
+                option(Glyph.FILE, msg(R.string.preview_code)) { launchFile(tab, entry, asText = true) }
+            option(Glyph.APPS, msg(R.string.open_with)) { launchFile(tab, entry, choose = true) }
         }
         if (!tab.choosing && entry != null && at == Place.Favorites) {
             favoriteParent(entry)?.let { parent ->
-                option(Glyph.UP, "打开所在目录") { go(tab, parent) }
+                option(Glyph.UP, msg(R.string.open_containing)) { go(tab, parent) }
             }
         }
         if (!fromHere) switchPane()
         if (clip != null && !tab.choosing) {
             if (!fromHere) pickTarget()
-            option(Glyph.CANCEL, "取消粘贴") { workspace.clip = null; render() }
+            option(Glyph.CANCEL, msg(R.string.cancel_paste)) { workspace.clip = null; render() }
         }
         if (!tab.choosing && entry != null) {
             val trashed = entry.trash
             if (trashed != null) {
-                option(Glyph.REFRESH, "恢复到原目录") { restoreTrashed(trashed) }
-                option(Glyph.TRASH, "永久删除", true) { eraseTrashed(trashed) }
+                option(Glyph.REFRESH, msg(R.string.restore_original)) { restoreTrashed(trashed) }
+                option(Glyph.TRASH, msg(R.string.delete_forever), true) { eraseTrashed(trashed) }
             } else {
-                if (entry.item.folder) option(Glyph.FOLDER, "在新标签打开") {
+                if (entry.item.folder) option(Glyph.FOLDER, msg(R.string.new_tab_open)) {
                     if (entry.shortcut != null) openShortcut(tab, entry.shortcut, true) else openFolder(tab, entry, true)
                 }
-                option(Glyph.MORE, "更多文件操作") { entryOptions(tab, entry) }
+                option(Glyph.MORE, msg(R.string.more_actions)) { entryOptions(tab, entry) }
             }
         }
         if (at.canSelect() && selected.isNotEmpty() && selected.none { it.shortcut != null || it.trash != null }) {
             val one = selected.singleOrNull()
             if (one != null && !one.item.folder && ArchiveFormat.detect(one.item.name) != null) {
-                option(Glyph.ARCHIVE, "解压或查看") { launchFile(tab, one) }
+                option(Glyph.ARCHIVE, msg(R.string.extract_or_view)) { launchFile(tab, one) }
             }
-            option(Glyph.ARCHIVE, "压缩") { pack(tab, selected) }
+            option(Glyph.ARCHIVE, msg(R.string.compress)) { pack(tab, selected) }
         }
-        if (!tab.choosing) option(Glyph.TUNE, "目录操作") { folderOptions(tab) }
+        if (!tab.choosing) option(Glyph.TUNE, msg(R.string.folder_actions)) { folderOptions(tab) }
         if (selected.isNotEmpty() && selected.all { it.file != null && it.trash == null }) {
-            option(Glyph.TRASH, "移入回收站", true) { confirmTrash(selected) }
+            option(Glyph.TRASH, msg(R.string.move_to_trash), true) { confirmTrash(selected) }
         } else if (at is Place.Share && canDeleteRemote(at, selected)) {
             // Keep last so a single UP from the first action reaches Delete.
-            option(Glyph.TRASH, "删除", true) { confirmRemoteDelete(tab, at, selected) }
+            option(Glyph.TRASH, msg(R.string.delete), true) { confirmRemoteDelete(tab, at, selected) }
         }
     }
 
@@ -199,7 +204,7 @@ internal class TvFileActions(
         tab.focusIndex = position.coerceAtLeast(0)
         addActions()
         if (buttons.isEmpty()) return@with
-        val heading = if (tab.choosing) "已选 " + tab.selected.size + " 项" else "文件操作"
+        val heading = if (tab.choosing) msg(R.string.selected_count, tab.selected.size) else msg(R.string.file_actions)
         val panel = ui.column().apply {
             background = ui.shape(ui.card, 22)
             elevation = dp(12).toFloat()
@@ -211,7 +216,7 @@ internal class TvFileActions(
             }, top = 5)
             put(View(this@with).apply { setBackgroundColor(ui.line) }, h = 1, top = 12)
             put(scroll(menu).apply { isFocusable = false }, MATCH, 0, 1f, 5)
-            put(ui.label("← 返回列表      ↑↓ 选择      确认", 12, ui.muted, true).apply {
+            put(ui.label(msg(R.string.tv_action_hint), 12, ui.muted, true).apply {
                 gravity = Gravity.CENTER
             }, top = 8)
             setOnClickListener { }
@@ -220,7 +225,7 @@ internal class TvFileActions(
         overlay.setBackgroundColor(0x55000000)
         overlay.setOnClickListener { close() }
         overlay.isFocusable = false
-        val width = minOf(dp(276), frame.width - dp(36)).coerceAtLeast(dp(200))
+        val width = minOf(dp(308), frame.width - dp(36)).coerceAtLeast(dp(200))
         overlay.addView(panel, FrameLayout.LayoutParams(width,MATCH,Gravity.END).apply {
             setMargins(dp(10),dp(10),dp(10),dp(10))
         })

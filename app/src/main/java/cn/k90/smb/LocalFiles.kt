@@ -18,7 +18,7 @@ class LocalFiles(volumes: List<Volume>) {
         val temporary = Regex("(?:duoshelf|k90)-[a-f0-9-]{36}\\.part")
         fun name(value: String): String {
             require(validName(value) && value.isNotBlank() && value != TRASH &&
-                value.toByteArray().size <= 255 && value.none { it in "*?\"<>|" }) { "名称无效或过长" }
+                value.toByteArray().size <= 255 && value.none { it in "*?\"<>|" }) { msg(R.string.invalid_name) }
             return value
         }
         fun unique(directory: File, name: String): File {
@@ -28,7 +28,7 @@ class LocalFiles(volumes: List<Volume>) {
             var candidate = File(directory, value)
             var counter = 1
             while (Files.exists(candidate.toPath(), LinkOption.NOFOLLOW_LINKS)) {
-                if (counter > 10_000) throw LocalFailure("同名文件过多")
+                if (counter > 10_000) throw LocalFailure(msg(R.string.many_duplicates))
                 candidate = File(directory, value.take(split) + " (" + (counter++) + ")" + value.drop(split))
             }
             return candidate
@@ -37,21 +37,21 @@ class LocalFiles(volumes: List<Volume>) {
 
     private fun within(file: File, directory: File) = file.toPath().startsWith(directory.toPath())
     fun volume(file: File): Volume = volumes.firstOrNull { within(file, it.root) }
-        ?: throw LocalFailure("路径不在可管理的存储空间内")
+        ?: throw LocalFailure(msg(R.string.path_not_managed))
 
     fun checked(file: File, allowRoot: Boolean = true, trash: Boolean = false): File {
         val normalized = file.absoluteFile.toPath().normalize().toFile()
         val root = volume(normalized).root
         if ((!allowRoot && normalized == root) || file.absoluteFile != normalized || normalized.canonicalFile != normalized ||
-            Files.isSymbolicLink(normalized.toPath())) throw LocalFailure("不可操作存储根目录、越界路径或符号链接")
+            Files.isSymbolicLink(normalized.toPath())) throw LocalFailure(msg(R.string.unsafe_storage_path))
         if (within(normalized, File(root, "Android/data")) || within(normalized, File(root, "Android/obb")) ||
-            (!trash && within(normalized, File(root, TRASH)))) throw LocalFailure("该目录受保护")
+            (!trash && within(normalized, File(root, TRASH)))) throw LocalFailure(msg(R.string.protected_folder))
         return normalized
     }
 
     fun list(directory: File, hidden: Boolean): List<File> {
         val dir = checked(directory)
-        val items = dir.listFiles() ?: throw LocalFailure("无法读取此文件夹，请确认访问权限")
+        val items = dir.listFiles() ?: throw LocalFailure(msg(R.string.folder_read_denied))
         val root = volume(dir).root
         return items.filter { f ->
             (hidden || !f.name.startsWith('.')) && f.name != TRASH &&
@@ -63,7 +63,7 @@ class LocalFiles(volumes: List<Volume>) {
 
     fun mkdir(directory: File, input: String): File {
         val f = File(checked(directory), name(input))
-        if (!f.mkdir()) throw LocalFailure("无法新建文件夹，可能存在同名项目")
+        if (!f.mkdir()) throw LocalFailure(msg(R.string.new_folder_conflict))
         return f
     }
 
@@ -75,10 +75,10 @@ class LocalFiles(volumes: List<Volume>) {
     }
 
     private fun moveExact(source: File, dest: File) {
-        if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS)) throw LocalFailure("目标已存在，未覆盖")
+        if (Files.exists(dest.toPath(), LinkOption.NOFOLLOW_LINKS)) throw LocalFailure(msg(R.string.no_overwrite))
         try {
             Files.move(source.toPath(), dest.toPath())
-        } catch (e: IOException) { throw LocalFailure("无法移动或重命名，请检查访问权限", e) }
+        } catch (e: IOException) { throw LocalFailure(msg(R.string.move_denied), e) }
     }
 
     fun paste(sources: List<File>, folder: File, move: Boolean,
@@ -87,9 +87,9 @@ class LocalFiles(volumes: List<Volume>) {
         val validated = sources.distinct().map { checked(it, false) }
         require(validated.isNotEmpty() && dir.isDirectory)
         for (src in validated) {
-            if (within(dir, src)) throw LocalFailure("无法把文件夹放到它自己或子目录中")
-            if (!src.exists()) throw LocalFailure("源文件已不存在")
-            if (move && volume(src) != volume(dir)) throw LocalFailure("跨存储空间请使用复制，核对结果后再移走原件")
+            if (within(dir, src)) throw LocalFailure(msg(R.string.folder_inside_itself))
+            if (!src.exists()) throw LocalFailure(msg(R.string.source_gone))
+            if (move && volume(src) != volume(dir)) throw LocalFailure(msg(R.string.move_across_volumes))
         }
         return validated.map { src ->
             if (move && src.parentFile == dir) return@map src
@@ -103,14 +103,14 @@ class LocalFiles(volumes: List<Volume>) {
         checked(src, false)
         checked(dest, false)
         if (src.isDirectory) {
-            if (!dest.mkdir()) throw LocalFailure("无法创建目标文件夹")
-            val entries = src.listFiles() ?: throw LocalFailure("部分子目录无法读取，原件保留")
+            if (!dest.mkdir()) throw LocalFailure(msg(R.string.create_destination_failed))
+            val entries = src.listFiles() ?: throw LocalFailure(msg(R.string.unreadable_subfolders))
             for (file in entries) {
                 if (file.name == TRASH || temporary.matches(file.name)) continue
                 copyOne(file, File(dest, file.name), progress)
             }
         } else {
-            if (!src.isFile) throw LocalFailure("仅支持普通文件")
+            if (!src.isFile) throw LocalFailure(msg(R.string.regular_files_only))
             val tmp = File(dest.parentFile, "duoshelf-" + UUID.randomUUID() + ".part")
             val length = src.length()
             val modified = src.lastModified()
@@ -128,7 +128,7 @@ class LocalFiles(volumes: List<Volume>) {
                     }
                 }
                 if (length != tmp.length() || src.length() != length || src.lastModified() != modified)
-                    throw LocalFailure("复制中源文件发生变化，原文件已保留")
+                    throw LocalFailure(msg(R.string.source_changed_kept))
                 moveExact(tmp, dest)
             } finally { Files.deleteIfExists(tmp.toPath()) }
         }
@@ -139,9 +139,9 @@ class LocalFiles(volumes: List<Volume>) {
         val src = checked(file, false)
         val root = volume(src).root
         val bin = checked(File(root, TRASH), trash = true)
-        if (!bin.isDirectory && !bin.mkdir()) throw LocalFailure("无法建立回收站")
+        if (!bin.isDirectory && !bin.mkdir()) throw LocalFailure(msg(R.string.create_trash_failed))
         val ticket = File(bin, UUID.randomUUID().toString())
-        if (!ticket.mkdir()) throw LocalFailure("无法创建回收记录")
+        if (!ticket.mkdir()) throw LocalFailure(msg(R.string.trash_record_failed))
         val info = File(ticket, "original")
         try {
             info.writeText(src.relativeTo(root).path)
@@ -171,7 +171,7 @@ class LocalFiles(volumes: List<Volume>) {
     fun restore(item: Trashed): File {
         val original = checked(item.original, false)
         val parent = original.parentFile!!
-        if (!parent.isDirectory && !parent.mkdirs()) throw LocalFailure("无法恢复原目录")
+        if (!parent.isDirectory && !parent.mkdirs()) throw LocalFailure(msg(R.string.restore_folder_failed))
         val dest = unique(parent, original.name)
         moveExact(trashItem(item), dest)
         clearTicket(item)
@@ -187,7 +187,7 @@ class LocalFiles(volumes: List<Volume>) {
         fun remove(f: File) {
             checked(f, false, true)
             if (f.isDirectory) {
-                val entries = f.listFiles() ?: throw LocalFailure("无法清空此目录")
+                val entries = f.listFiles() ?: throw LocalFailure(msg(R.string.empty_folder_failed))
                 entries.forEach(::remove)
             }
             Files.delete(f.toPath())

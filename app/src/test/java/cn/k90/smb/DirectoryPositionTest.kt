@@ -3,7 +3,7 @@ package cn.k90.smb
 import org.junit.Assert.*
 import org.junit.Test
 
-class DirectoryPositionTest {
+class DirectoryPositionTest : LocalizedTest() {
     private fun row(name: String, id: Long = 0, size: Long = 8, dir: Boolean = false) =
         Entry(Item(name, dir, size, 123, fileId = id))
     private val a = row("A", 43)

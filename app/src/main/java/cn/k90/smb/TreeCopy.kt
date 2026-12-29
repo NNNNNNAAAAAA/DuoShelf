@@ -18,14 +18,14 @@ internal interface TransferTree : Closeable {
 }
 
 internal fun joinPath(parent: String, name: String): String {
-    require(validName(name)) { "文件名无效" }
+    require(validName(name)) { msg(R.string.invalid_filename) }
     return parent.trimEnd('/') + "/" + name
 }
 internal fun String.parentPath() = substringBeforeLast('/', "")
 internal fun String.leaf() = substringAfterLast('/')
 
 internal data class Picked(val path: String, val item: Item) {
-    init { require(item.name == path.leaf() && validName(item.name)) { "未选中有效项目" } }
+    init { require(item.name == path.leaf() && validName(item.name)) { msg(R.string.no_valid_selection) } }
 }
 
 /** In a complete snapshot every descendant is expected, including empty directories.
@@ -39,7 +39,7 @@ internal fun TransferTree.validatePicks(items: List<Picked>, selected: Set<Strin
         val entries = byParent[parent].orEmpty()
         val listing = children(parent)
         if (parent in complete && listing.size != entries.size)
-            throw RemoteProblem("文件夹内容已变化，请刷新后重新选择")
+            throw RemoteProblem(msg(R.string.folder_changed))
         val actual = listing.associateBy { it.name }
         for (entry in entries) {
             val now = actual[entry.item.name]
@@ -47,11 +47,11 @@ internal fun TransferTree.validatePicks(items: List<Picked>, selected: Set<Strin
             if (now == null || now.unsafe || item.replacedBy(now) ||
                 now.folder != item.folder || !item.folder && (now.size != item.size ||
                     item.modified > 0 && now.modified > 0 && now.modified / 1000 != item.modified / 1000)) {
-                throw RemoteProblem("所选项目已变化，请刷新后重新选择")
+                throw RemoteProblem(msg(R.string.selection_stale))
             }
             var above = parent
             while (selected.isNotEmpty() && above.isNotEmpty()) {
-                require(above.lowercase() !in selected) { "所选项目包含父目录，请只选父目录" }
+                require(above.lowercase() !in selected) { msg(R.string.select_parent_only) }
                 above = above.parentPath()
             }
         }
@@ -66,7 +66,7 @@ internal data class Proof(val stamp: Stamp, val sha: String)
 private fun Reader.replayPrefix(before: Stamp, length: Long, buffer: ByteArray,
                                 digest: java.security.MessageDigest, control: Control) {
     control.check()
-    if (stamp() != before) throw RemoteProblem("重新连接时源文件已变化，原件保留")
+    if (stamp() != before) throw RemoteProblem(msg(R.string.reconnect_changed))
     val expected = digest.digest() // Resets the running hash for the fresh stream.
     val check = sha256()
     var offset = 0L
@@ -74,18 +74,18 @@ private fun Reader.replayPrefix(before: Stamp, length: Long, buffer: ByteArray,
         control.check()
         val want = minOf(buffer.size.toLong(), length - offset).toInt()
         val n = read(offset, buffer, 0, want)
-        if (n !in 1..want) throw RemoteProblem("重新连接后读取仍然中断，原件保留")
+        if (n !in 1..want) throw RemoteProblem(msg(R.string.reconnect_interrupted))
         check.update(buffer, 0, n)
         digest.update(buffer, 0, n)
         offset += n
     }
-    if (!expected.contentEquals(check.digest())) throw RemoteProblem("重读内容不一致，原件保留")
+    if (!expected.contentEquals(check.digest())) throw RemoteProblem(msg(R.string.replay_mismatch))
 }
 
 internal fun Reader.digest(length: Long, control: Control, output: OutputStream? = null,
                            progress: (Int) -> Unit = {}): Proof {
     val before = stamp()
-    if (before.size != length) throw RemoteProblem("文件长度已变化，原件保留")
+    if (before.size != length) throw RemoteProblem(msg(R.string.length_changed))
     val buffer = ByteArray(minOf(maxRead, 512 * KIB).coerceAtLeast(1))
     val digest = sha256()
     var replayed = false
@@ -99,20 +99,20 @@ internal fun Reader.digest(length: Long, control: Control, output: OutputStream?
             replayPrefix(before, offset, buffer, digest, control)
             continue
         }
-        if (n !in 1..want) throw RemoteProblem("读取中断或文件提前结束，原件保留")
+        if (n !in 1..want) throw RemoteProblem(msg(R.string.transfer_eof))
         output?.write(buffer, 0, n)
         digest.update(buffer, 0, n)
         offset += n
         progress(n)
     }
     control.check()
-    if (before != stamp()) throw RemoteProblem("传输时文件发生变化，原件保留")
+    if (before != stamp()) throw RemoteProblem(msg(R.string.transfer_changed))
     return Proof(before, digest.digest().hex())
 }
 
 internal fun Reader.confirmOriginal(expected: Proof, control: Control) {
     if (stamp() != expected.stamp || digest(expected.stamp.size, control) != expected)
-        throw RemoteProblem("源文件有变化，已保留")
+        throw RemoteProblem(msg(R.string.source_kept))
     control.check()
 }
 
@@ -135,42 +135,42 @@ internal class TreeCopy(
     internal var failure: Exception? = null
         private set
     private val created = ArrayList<Node>()
-    private val rootInfo get() = roots.singleOrNull()?.destination?.leaf() ?: (roots.size.toString() + " 个项目")
+    private val rootInfo get() = roots.singleOrNull()?.destination?.leaf() ?: msg(R.string.item_count, roots.size)
 
     private fun scan(pick: Picked, root: Int, suffix: String, depth: Int) {
         control.check()
         val item = pick.item
-        require(!item.unsafe) { "不能传输符号链接、重解析点或特殊文件" }
+        require(!item.unsafe) { msg(R.string.transfer_special) }
         LocalFiles.name(item.name)
         require(!LocalFiles.temporary.matches(item.name) && !item.name.startsWith(".duoshelf-stage-")) {
-            "不能移动未完成的传输文件"
+            msg(R.string.move_pending)
         }
         pathBytes += pick.path.length + suffix.length
-        require(depth <= 64 && nodes.size < 50_000 && pathBytes < 8_000_000) { "目录过深或项目过多，请分批选择" }
+        require(depth <= 64 && nodes.size < 50_000 && pathBytes < 8_000_000) { msg(R.string.selection_too_large) }
         nodes += Node(pick, root, suffix)
         if (!item.folder) {
-            require(item.size in 0..MAX_PARTS.toLong() * PART) { "无法确定文件长度，或单个文件超过 1 TiB" }
+            require(item.size in 0..MAX_PARTS.toLong() * PART) { msg(R.string.unknown_or_large) }
             total += item.size
             return
         }
         val names = HashSet<String>()
         for (child in source.children(pick.path)) {
-            require(names.add(child.name.lowercase())) { "源目录包含仅大小写不同的同名项目，请分开复制" }
+            require(names.add(child.name.lowercase())) { msg(R.string.case_conflict) }
             scan(Picked(joinPath(pick.path, child.name), child), root, joinPath(suffix, child.name), depth + 1)
         }
     }
 
     private fun prepare(items: List<Picked>, folder: String, move: Boolean, direct: Boolean) {
-        require(items.isNotEmpty() && items.size <= 50_000) { "请分批选择要传输的项目" }
+        require(items.isNotEmpty() && items.size <= 50_000) { msg(R.string.transfer_batches) }
         val same = source.scope == target.scope
         val selected = items.map { it.path.lowercase() }.toSet()
-        require(selected.size == items.size) { "不能重复选择同一项目" }
+        require(selected.size == items.size) { msg(R.string.duplicate_selection) }
         val existing = target.children(folder).mapTo(HashSet()) { it.name.lowercase() }
         source.validatePicks(items, selected, control)
         if (same) for (entry in items) {
-            require(!move || !entry.path.parentPath().equals(folder, true)) { "所选项目已在此目录" }
+            require(!move || !entry.path.parentPath().equals(folder, true)) { msg(R.string.already_here) }
             require(!entry.item.folder || !(folder + "/").startsWith(entry.path + "/", true)) {
-                "不能将文件夹粘贴到自身或子目录"
+                msg(R.string.paste_into_itself)
             }
         }
         for ((i, pick) in items.withIndex()) {
@@ -179,7 +179,7 @@ internal class TreeCopy(
             var name = item.name
             var count = 0
             while (!existing.add(name.lowercase())) {
-                require(++count <= 10_000) { "同名项目过多" }
+                require(++count <= 10_000) { msg(R.string.too_many_conflicts) }
                 name = item.name.take(split) + " (" + count + ")" + item.name.drop(split)
             }
             val temp = joinPath(folder, ".duoshelf-stage-" + UUID.randomUUID())
@@ -205,9 +205,9 @@ internal class TreeCopy(
         }
         val proof = requireNotNull(node.proof)
         control.check()
-        meter.begin(Progress(Phase.VERIFYING, item.size, plan = plan, info = "回读目标   ·   $name"))
+        meter.begin(Progress(Phase.VERIFYING, item.size, plan = plan, info = msg(R.string.read_back, name)))
         val saved = target.reader(temp).use { it.digest(item.size, control, progress = meter::add) }
-        if (saved.sha != proof.sha) throw RemoteProblem("目标校验失败，源文件保留")
+        if (saved.sha != proof.sha) throw RemoteProblem(msg(R.string.verify_target_failed))
         transferred += item.size
     }
 
@@ -221,15 +221,15 @@ internal class TreeCopy(
             if (item.folder) {
                 target.children(dst)
             } else {
-                meter.begin(Progress(Phase.VERIFYING, item.size, plan = plan, info = "移动前确认目标   ·   " + item.name))
+                meter.begin(Progress(Phase.VERIFYING, item.size, plan = plan, info = msg(R.string.verify_before_move, item.name)))
                 val final = target.reader(dst).use { it.digest(item.size, control, progress = meter::add) }
-                if (final.sha != node.proof?.sha) throw RemoteProblem("目标文件已变化，源文件保留")
+                if (final.sha != node.proof?.sha) throw RemoteProblem(msg(R.string.destination_changed))
             }
         }
         for (node in nodes.asReversed()) {
             control.check()
             val item = node.pick.item
-            meter.begin(Progress(Phase.REMOVING, total, total, plan = plan, info = "核对并移走原件   ·   " + item.name))
+            meter.begin(Progress(Phase.REMOVING, total, total, plan = plan, info = msg(R.string.removing_checked, item.name)))
             try {
                 if (item.folder && source.children(node.pick.path).isNotEmpty()) {
                     kept++
@@ -245,7 +245,7 @@ internal class TreeCopy(
     }
 
     fun run(items: List<Picked>, folder: String, move: Boolean) {
-        meter.begin(Progress(Phase.SCANNING, plan = plan, info = "检查路径、文件大小和同名项目"))
+        meter.begin(Progress(Phase.SCANNING, plan = plan, info = msg(R.string.checking_paths)))
         try {
             control.check()
             val direct = move && items.size == 1 && source === target && source is SmbTree
@@ -254,12 +254,12 @@ internal class TreeCopy(
                 val item = items.single()
                 val dst = roots.single()
                 control.check()
-                meter.begin(Progress(Phase.PUBLISHING, plan = plan, info = "在共享内移动"))
+                meter.begin(Progress(Phase.PUBLISHING, plan = plan, info = msg(R.string.moving_on_server)))
                 source.rename(item.path, dst.destination, item.item.folder)
                 published++
                 val bytes = if (item.item.folder) 0L else item.item.size
                 meter.begin(Progress(Phase.COMPLETE, bytes, bytes, plan = plan, filename = dst.destination.leaf(),
-                    info = "已在同一 SMB 共享内直接移动"))
+                    info = msg(R.string.moved_directly)))
                 return
             }
             val started = System.nanoTime()
@@ -268,7 +268,7 @@ internal class TreeCopy(
                 copy(node, i)
             }
             control.check()
-            meter.begin(Progress(Phase.PUBLISHING, total, total, plan = plan, info = "校验通过，正在保存"))
+            meter.begin(Progress(Phase.PUBLISHING, total, total, plan = plan, info = msg(R.string.verified_saving)))
             for (root in roots) {
                 control.check()
                 target.rename(root.temp, root.destination, root.folder)
@@ -277,13 +277,13 @@ internal class TreeCopy(
             val kept = if (move) removeOriginals() else 0
             val elapsed = (System.nanoTime() - started).coerceAtLeast(1) / 1e9
             val message = when {
-                kept > 0 -> "目标已复制，$kept 个原项目未能确认移除，请核对权限和内容"
-                move -> "移动完成，已核验全部目标文件"
-                else -> "复制完成，已核验全部目标文件"
+                kept > 0 -> msg(R.string.unconfirmed_removals, kept)
+                move -> msg(R.string.verified_move)
+                else -> msg(R.string.verified_copy)
             }
             meter.begin(Progress(if (kept == 0) Phase.COMPLETE else Phase.RETAINED, total, total,
                 average = total / elapsed / 1e6, duration = elapsed, plan = plan, filename = rootInfo,
-                info = message, hash = nodes.singleOrNull()?.proof?.sha.orEmpty()))
+                info = message, detailCount = kept, hash = nodes.singleOrNull()?.proof?.sha.orEmpty()))
         } catch (e: Exception) {
             failure = e
             var left = 0
@@ -294,10 +294,10 @@ internal class TreeCopy(
                 catch (_: Exception) { left++ }
             }
             val cancelled = control.reason != null
-            val result = if (cancelled) "任务已取消" else e.explain()
-            val note = if (published == 0) "未移除原件" else "已保存 $published 项，请核对源目录和目标目录"
+            val result = if (cancelled) msg(R.string.job_cancelled) else e.explain()
+            val note = if (published == 0) msg(R.string.originals_kept) else msg(R.string.saved_check_folders, published)
             meter.begin(Progress(if (cancelled) Phase.CANCELLED else Phase.FAILED, total, transferred,
-                plan = plan, info = result + "。 " + note + if (left > 0) "，有 $left 个临时项目未清理" else ""))
+                plan = plan, info = result + "\n" + note + if (left > 0) "\n" + msg(R.string.temporary_left, left) else ""))
         }
     }
 }

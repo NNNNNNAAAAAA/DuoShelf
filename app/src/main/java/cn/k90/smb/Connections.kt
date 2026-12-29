@@ -33,7 +33,7 @@ data class Profile(
         .joinToString("\u0000").toByteArray()
     init {
         require(name.isNotBlank() && user.isNotBlank())
-        require(root.isEmpty() || root.split('\\').all(::validName)) { "起始目录无效" }
+        require(root.isEmpty() || root.split('\\').all(::validName)) { msg(R.string.invalid_start_folder) }
     }
 }
 
@@ -107,11 +107,11 @@ class Connections(context: Context) {
     fun ready(id: String) = sessions.containsKey(id) || profile(id)?.saved == true
     fun login(id: String): Login {
         sessions[id]?.let { return it.duplicate() }
-        val p = profile(id) ?: throw RemoteProblem("未找到此连接")
+        val p = profile(id) ?: throw RemoteProblem(msg(R.string.connection_missing))
         val box = saved("profile.$id")?.optString("box").orEmpty()
-        if (box.isEmpty()) throw RemoteProblem("请先在文件管理器中登录")
+        if (box.isEmpty()) throw RemoteProblem(msg(R.string.sign_in_manager))
         val secret = try { PhoneKey.open(p, box) }
-            catch (_: Exception) { throw RemoteProblem("无法解锁保存的密码，请重新登录") }
+            catch (_: Exception) { throw RemoteProblem(msg(R.string.password_unlock_failed)) }
         return Login(p.server, p.user, p.domain, secret, p.pin)
     }
 
@@ -132,6 +132,7 @@ class Connections(context: Context) {
         if (old != null && !old.aad.contentEquals(p.aad)) {
             unmountAll(p.id)
             OpenFiles.revoke(p.id)
+            forgetSort(p.id)
         }
         check(prefs.edit().putString("profile." + p.id, objectValue.toString()).commit())
         if (old != null && (!old.aad.contentEquals(p.aad) || old.root != p.root)) {
@@ -139,6 +140,10 @@ class Connections(context: Context) {
         }
         sessions.put(p.id, login.duplicate())?.close()
         rootsChanged()
+    }
+
+    private fun forgetSort(id: String) {
+        SortPreferences(app.getSharedPreferences("manager", Context.MODE_PRIVATE)).forgetProfile(id)
     }
 
     internal fun releaseSession(id: String) { sessions.remove(id)?.close() }
@@ -153,6 +158,7 @@ class Connections(context: Context) {
         if (remove) {
             prefs.edit().remove(key).apply()
             FavoriteStore(app).prune(id)
+            forgetSort(id)
         } else prefs.edit().putString(key, obj.toString()).apply()
         rootsChanged()
     }

@@ -53,6 +53,7 @@ class PdfActivity : Screen() {
     private lateinit var more: View
     private var channel: PdfChannel? = null
     private var initialFocus = true
+    private val provider = PreviewRead()
     @Volatile private var generation = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,7 +61,7 @@ class PdfActivity : Screen() {
         val token = intent.getStringExtra("pdf")
         val request = lastNonConfigurationInstance as? Session ?: synchronized(waiting) { waiting.remove(token) }
         if (request == null || !request.valid) {
-            toast("请从目录重新打开 PDF")
+            toast(msg(R.string.reopen_pdf))
             finish()
             return
         }
@@ -78,6 +79,7 @@ class PdfActivity : Screen() {
 
     override fun onDestroy() {
         generation++
+        provider.cancel()
         channel?.close()
         if (::pageView.isInitialized) {
             detail.clear()
@@ -93,10 +95,12 @@ class PdfActivity : Screen() {
 
     private fun build() = with(ui) {
         val page = column().apply { pad(10, 7) }
-        status = label("正在读取…", 12, muted).apply { singleLineEnd() }
-        more = iconButton(Glyph.OPEN, "打开方式") { external() }
+        status = label(msg(R.string.reading), 12, muted).apply { singleLineEnd() }
+        val incoming = session.file.incoming != null
+        more = iconButton(if (incoming) Glyph.DOWNLOAD else Glyph.OPEN,
+            msg(if (incoming) R.string.incoming_save else R.string.open_with)) { external() }
         page.put(row().apply {
-            put(iconButton(Glyph.BACK, "返回文件列表") { finish() }, 44, 44)
+            put(iconButton(Glyph.BACK, msg(if (incoming) R.string.back else R.string.back_to_files)) { finish() }, 44, 44)
             flex(column().apply {
                 put(label(session.file.item.name, 16, ink, true).apply { singleLineEnd() })
                 put(status, top = 3)
@@ -123,20 +127,20 @@ class PdfActivity : Screen() {
                 visibility = View.GONE
             }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
         }, MATCH, 0, 1f, 8)
-        previous = iconButton(Glyph.BACK, "上一页") { step(-1) }
-        next = iconButton(Glyph.NEXT, "下一页") { step(1) }
-        position = link("跳页") { jump() }.apply {
+        previous = iconButton(Glyph.BACK, msg(R.string.previous_page)) { step(-1) }
+        next = iconButton(Glyph.NEXT, msg(R.string.next_page)) { step(1) }
+        position = link(msg(R.string.go_to_page)) { jump() }.apply {
             singleLineEnd()
-            contentDescription = "跳页"
+            contentDescription = msg(R.string.go_to_page)
         }
-        fit = link("适宽") { toggleZoom() }.apply { contentDescription = "适合宽度" }
+        fit = link(msg(R.string.fit_width_short)) { toggleZoom() }.apply { contentDescription = msg(R.string.fit_width) }
         page.put(row().apply {
             put(previous, 42, 42)
             flex(position)
             put(next, 42, 42)
-            put(iconButton(Glyph.MINUS, "缩小") { pageView.zoomAt(pageView.zoom / 1.5f) }, 42, 42, left = 5)
+            put(iconButton(Glyph.MINUS, msg(R.string.zoom_out)) { pageView.zoomAt(pageView.zoom / 1.5f) }, 42, 42, left = 5)
             put(fit, 58, 44)
-            put(iconButton(Glyph.PLUS, "放大") { pageView.zoomAt(pageView.zoom * 1.5f) }, 42, 42)
+            put(iconButton(Glyph.PLUS, msg(R.string.zoom_in)) { pageView.zoomAt(pageView.zoom * 1.5f) }, 42, 42)
         }, top = 7)
         display(page)
     }
@@ -157,9 +161,10 @@ class PdfActivity : Screen() {
         val copy = s.prepared
         if (copy != null) { start(copy); return }
         status.text = s.file.readStatus("PDF")
+        val signal = provider.begin(s.file)
         background.execute {
             val result = runCatching {
-                s.file.prepareDocument(app, "PDF", 256, ::valid) { done ->
+                s.file.prepareDocument(app, "PDF", 256, ::valid, signal) { done ->
                     handler.post { if (valid()) status.text = s.file.readStatus("PDF", done) }
                 }
             }
@@ -209,7 +214,7 @@ class PdfActivity : Screen() {
 
     private fun updatePosition() {
         val s = session
-        position.text = if (s.count == 0) "跳页" else getString(R.string.document_pages, s.index + 1, s.count)
+        position.text = if (s.count == 0) msg(R.string.go_to_page) else getString(R.string.document_pages, s.index + 1, s.count)
         position.isEnabled = s.count > 1
         for ((control, enabled) in listOf(previous to (s.index > 0), next to (s.index + 1 < s.count))) {
             if (!enabled && control.hasFocus()) pageView.requestFocus()
@@ -221,13 +226,13 @@ class PdfActivity : Screen() {
     private fun zoomChanged(value: Float) {
         if (!::fit.isInitialized || pageView.photo == null) return
         val fillsWidth = widthZoom() <= 1.05f
-        fit.text = if (value > 1f) "整页" else if (fillsWidth) "2×" else "适宽"
-        fit.contentDescription = if (value > 1f) "适合整页" else if (fillsWidth) "放大两倍" else "适合宽度"
+        fit.text = if (value > 1f) msg(R.string.full_page) else if (fillsWidth) "2×" else msg(R.string.fit_width_short)
+        fit.contentDescription = if (value > 1f) msg(R.string.fit_page) else if (fillsWidth) msg(R.string.zoom_double) else msg(R.string.fit_width)
         val help = when {
-            tv && wide && value > 1f -> "方向键平移 · 确认还原"
-            tv && wide -> "左右翻页 · 确认放大 · 下键跳页"
-            value > 1f -> "拖动查看"
-            else -> "滑动翻页 · 点页码跳转"
+            tv && wide && value > 1f -> msg(R.string.pdf_tv_pan)
+            tv && wide -> msg(R.string.pdf_tv_hint)
+            value > 1f -> msg(R.string.drag_to_pan)
+            else -> msg(R.string.swipe_hint)
         }
         status.text = getString(R.string.pdf_zoom, (value * 100).roundToInt(), help)
     }
@@ -254,8 +259,8 @@ class PdfActivity : Screen() {
 
     private fun jump() {
         if (session.count < 2) return
-        val dialog = Actions(this, "跳至指定页")
-        val field = ui.input("页码", (session.index + 1).toString(), type = InputType.TYPE_CLASS_NUMBER)
+        val dialog = Actions(this, msg(R.string.jump_to_page))
+        val field = ui.input(msg(R.string.page_number), (session.index + 1).toString(), type = InputType.TYPE_CLASS_NUMBER)
         field.imeOptions = EditorInfo.IME_ACTION_GO
         field.filters = arrayOf(InputFilter.LengthFilter(9))
         fun go() {
@@ -271,7 +276,7 @@ class PdfActivity : Screen() {
         field.setOnEditorActionListener { _, _, _ -> go(); true }
         dialog.root.put(ui.label(getString(R.string.pdf_range, session.count), 14, ui.muted))
         dialog.root.put(field, top = 8)
-        dialog.root.put(ui.button("跳转") { go() }, top = 12)
+        dialog.root.put(ui.button(msg(R.string.go)) { go() }, top = 12)
         dialog.show()
         field.requestFocus()
     }
@@ -292,8 +297,8 @@ class PdfActivity : Screen() {
             session.password?.fill('\u0000')
             session.password = null
             if (Build.VERSION.SDK_INT >= 35) {
-                failure(if (wrong) "密码不正确，或此 PDF 的加密方式暂不支持" else "这份 PDF 需要密码", locked = true)
-            } else failure("PDF 需要密码或当前系统不支持此加密方式，请用其他应用打开")
+                failure(if (wrong) msg(R.string.pdf_password_wrong) else msg(R.string.pdf_needs_password), locked = true)
+            } else failure(msg(R.string.pdf_locked))
         } else failure(error.explain())
     }
 
@@ -301,19 +306,19 @@ class PdfActivity : Screen() {
         channel?.close()
         channel = null
         spinner.visibility = View.GONE
-        status.text = if (locked) "PDF · 密码保护" else "暂时无法预览"
+        status.text = if (locked) msg(R.string.pdf_protected) else msg(R.string.preview_unavailable)
         pageView.visibility = View.INVISIBLE
         fallback.removeAllViews()
         fallback.visibility = View.VISIBLE
         (fallback.parent as View).visibility = View.VISIBLE
         fallback.put(ui.label(reason, 15, ui.ink))
         if (locked) {
-            val key = ui.input("PDF 密码", placeholder = "输入打开密码",
+            val key = ui.input(msg(R.string.pdf_password), placeholder = msg(R.string.pdf_enter_password),
                 type = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
             key.filters = arrayOf(InputFilter.LengthFilter(256))
             key.imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
             fun unlock() {
-                if (key.text.isEmpty()) { key.error = "请填写密码"; return }
+                if (key.text.isEmpty()) { key.error = msg(R.string.password_required); return }
                 session.password = CharArray(key.length()).also { key.text.getChars(0, key.length(), it, 0) }
                 key.text.clear()
                 initialFocus = true
@@ -321,10 +326,10 @@ class PdfActivity : Screen() {
             }
             key.setOnEditorActionListener { _, _, _ -> unlock(); true }
             fallback.put(key, top = 12)
-            fallback.put(ui.button("打开 PDF") { unlock() }, top = 10)
+            fallback.put(ui.button(msg(R.string.open_pdf)) { unlock() }, top = 10)
             key.requestFocus()
         } else {
-            val retry = ui.button("重试", false) {
+            val retry = ui.button(msg(R.string.retry), false) {
                 session.prepared?.close()
                 session.prepared = null
                 initialFocus = true
@@ -333,11 +338,12 @@ class PdfActivity : Screen() {
             fallback.put(retry, top = 12)
             if (tv) retry.requestFocusFromTouch()
         }
-        fallback.put(ui.button("用其他应用打开", false) { external() }, top = 8)
+        val other = if (session.file.incoming != null) R.string.incoming_save else R.string.open_in_app
+        fallback.put(ui.button(msg(other), false) { external() }, top = 8)
     }
 
     private fun external() {
-        if (session.valid) openElsewhere(session.file, choose = true) else finish()
+        if (session.valid) previewAction(session.file) else finish()
     }
 
     private fun focusPage() {

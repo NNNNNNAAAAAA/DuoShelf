@@ -48,7 +48,7 @@ private fun Reader.record(setting: Plan = plan) =
 private fun Record.encode() = ByteArrayOutputStream().also { Checkpoint.encode(this, it) }.toByteArray()
 private fun ByteArray.restore() = Checkpoint.decode(ByteArrayInputStream(this))
 
-class TransferTest {
+class TransferTest : LocalizedTest() {
     @Test fun outOfOrderAndOddTail() {
         val input = Random(6).nextBytes(PART * 3 + 107)
         val ready = CountDownLatch(1)

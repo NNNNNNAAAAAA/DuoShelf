@@ -82,35 +82,36 @@ class UpdateActivity : Screen() {
     private fun install(target: Release) {
         if (checking || Updates.busy) return
         if (!packageManager.canRequestPackageInstalls()) {
-            confirm("允许安装更新", "请在系统设置中允许双栖文件安装应用。返回这里后，再点一次「安装更新」确认。", "去设置") {
+            confirm(msg(R.string.allow_updates), msg(R.string.install_permission), msg(R.string.go_settings)) {
                 val settings = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:$packageName"))
-                runCatching { startActivity(settings) }.onFailure { toast("系统未提供此设置，请通过 GitHub 下载并手动安装") }
+                runCatching { startActivity(settings) }.onFailure { toast(msg(R.string.install_settings_missing)) }
             }
             return
         }
         checking = true
-        statusLine?.text = "正在验证安装包…"
+        statusLine?.text = msg(R.string.checking_package)
         async({ ApkTrust.verify(this, Updates.apk(this,target),target) }) { result ->
             checking = false
             if (!active) return@async
             if (result.isFailure) {
                 Updates.apk(this,target).delete()
                 render()
-                toast("更新包已变化或签名不匹配，请重新下载")
+                toast(msg(R.string.package_changed))
                 return@async
             }
             val uri = UpdateFile.uri(this,target)
             val action = Intent(Intent.ACTION_VIEW).setDataAndType(uri,UpdateFile.MIME)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             runCatching { startActivity(action) }
-                .onFailure { toast("设备没有可用的安装程序，请从 GitHub 手动安装") }
+                .onFailure { toast(msg(R.string.installer_missing)) }
         }
     }
 
-    private fun licenses() = actions("开源许可") {
+    private fun licenses() = actions(msg(R.string.licenses)) {
         val titles = linkedMapOf(
-            "Components" to "双栖文件与第三方组件",
+            "Components" to msg(R.string.license_components),
             "Apache-2.0" to "Apache License 2.0",
+            "commonmark" to "CommonMark · GFM",
             "smbj-rpc" to "Rapid7 SMBJ-RPC",
             "jsch" to "JSch · JZlib · jBCrypt",
             "bcprov-jdk18on" to "Bouncy Castle",
@@ -134,7 +135,7 @@ class UpdateActivity : Screen() {
 
     private fun browser(path: String) {
         runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(Release.SITE + path))) }
-            .onFailure { toast("请在浏览器打开 github.com/" + Release.REPO) }
+            .onFailure { toast(msg(R.string.open_github, Release.REPO)) }
     }
 
     @Suppress("DEPRECATION")
@@ -158,41 +159,41 @@ class UpdateActivity : Screen() {
         val last = prefs.getLong("success",0)
         val enabled = Updates.enabled(ctx)
         val page = page()
-        page.put(heading("版本与更新","双栖文件  ·  DuoShelf"))
+        page.put(heading(msg(R.string.version_updates),msg(R.string.app_brand)))
         page.put(panel(hero).apply {
-            put(label("已安装",13,pale))
+            put(label(msg(R.string.installed),13,pale))
             put(label(current.versionName.orEmpty(),26,android.graphics.Color.WHITE,true),top=7)
             statusLine = label(Updates.status.ifEmpty {
-                if (target != null) "新版本 " + target.name + " 可用"
-                else if (last == 0L) "还没有检查过更新" else "最近检查  " + DateFormat.getDateTimeInstance().format(Date(last))
+                if (target != null) msg(R.string.version_available, target.name)
+                else if (last == 0L) msg(R.string.never_checked) else msg(R.string.last_check, DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.SHORT, AppText.locale).format(Date(last)))
             },13,bright,true)
             put(statusLine!!,top=10)
         },top=13)
         if (target != null) page.put(panel().apply {
-            put(label("双栖文件 " + target.name,18,ink,true))
+            put(label(msg(R.string.app_name) + " " + target.name,18,ink,true))
             put(label("GitHub Releases   ·   " + formatSize(target.size),13,muted),top=6)
             if (target.notes.isNotBlank()) put(label(target.notes,14,ink),top=12)
             val ready = Updates.ready(ctx,target)
-            put(button(if (ready) "安装更新" else "下载更新包") {
+            put(button(if (ready) msg(R.string.install_update) else msg(R.string.download_update)) {
                 if (ready) install(target) else begin(target)
             }.apply { isEnabled = !Updates.busy && !checking },top=15)
         },top=12)
-        page.put(button(if (Updates.busy) "正在处理…" else "检查更新",target == null) { begin() }
+        page.put(button(if (Updates.busy) msg(R.string.processing) else msg(R.string.check_updates),target == null) { begin() }
             .apply { isEnabled = !Updates.busy && !checking },top=14)
         page.put(panel().apply {
-            put(toggle("自动检查更新", enabled) {
+            put(toggle(msg(R.string.auto_check), enabled) {
                 prefs.edit().putBoolean("enabled",it).apply()
                 Updates.schedule(ctx)
                 render()
             })
-            put(toggle("自动下载更新包", Updates.prefetch(ctx)) {
+            put(toggle(msg(R.string.auto_download), Updates.prefetch(ctx)) {
                 prefs.edit().putBoolean("prefetch",it).apply()
             }.apply { isEnabled = enabled; alpha = if (enabled) 1f else .45f })
-            put(label("自动检查和下载每天在非计费网络进行。只访问本项目的 GitHub 发布页，不发送账号和文件信息。验证签名后由你确认安装。",13,muted),top=9)
+            put(label(msg(R.string.update_privacy),13,muted),top=9)
         },top=13)
-        page.put(actionRow(Glyph.WEB,"GitHub 源码",Release.REPO) { browser("") },top=8)
-        page.put(actionRow(Glyph.OPEN,"发行记录","查看所有版本") { browser("/releases") })
-        page.put(actionRow(Glyph.INFO,"开源许可","离线查看第三方组件和许可声明") { licenses() })
+        page.put(actionRow(Glyph.WEB,msg(R.string.github_source),Release.REPO) { browser("") },top=8)
+        page.put(actionRow(Glyph.OPEN,msg(R.string.releases),msg(R.string.all_releases)) { browser("/releases") })
+        page.put(actionRow(Glyph.INFO,msg(R.string.licenses),msg(R.string.licenses_offline)) { licenses() })
         page.gap(12)
         display(scroll(page),compact=true)
     }

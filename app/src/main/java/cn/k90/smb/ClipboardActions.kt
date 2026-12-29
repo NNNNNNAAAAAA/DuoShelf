@@ -13,8 +13,8 @@ internal fun Place.canSelect() = this is Place.Device || this is Place.Kind || t
     this is Place.Share && share.isNotEmpty()
 internal fun Place.canPaste() = this is Place.Device || this is Place.Share && share.isNotEmpty()
 
-private fun MainActivity.storage(at: Place) = if (at is Place.Share)
-    Storage(book.profile(at.id) ?: throw RemoteProblem("连接已移除"), at.share) else Storage()
+internal fun MainActivity.storage(at: Place) = if (at is Place.Share)
+    Storage(book.profile(at.id) ?: throw RemoteProblem(msg(R.string.connection_removed)), at.share) else Storage()
 internal fun Place.folderPath(): String = when (this) {
     is Place.Device -> folder.portablePath
     is Place.Share -> if (path.isEmpty()) "" else "/" + path.replace('\\', '/')
@@ -70,32 +70,32 @@ internal fun MainActivity.selection(at: Place, entries: List<Entry>, move: Boole
     val storage = storage(at)
     val parent = at.folderPath()
     val picked = entries.map {
-        require(it.shortcut == null && it.trash == null && (it.file != null) == storage.local) { "请刷新后重新选择" }
+        require(it.shortcut == null && it.trash == null && (it.file != null) == storage.local) { msg(R.string.refresh_select) }
         Picked(it.file?.portablePath ?: joinPath(parent, it.item.name), it.item)
     }
     return FileClip(storage, picked, move)
 }
 
 internal fun MainActivity.copySelection(tab: Tab, move: Boolean, entries: List<Entry> = tab.selected.toList()) {
-    if (!tab.at.canSelect() || entries.isEmpty()) { toast("请先选择项目"); return }
-    if (entries.any { it.shortcut != null }) { toast("请先从收藏打开所在目录再操作"); return }
+    if (!tab.at.canSelect() || entries.isEmpty()) { toast(msg(R.string.select_first)); return }
+    if (entries.any { it.shortcut != null }) { toast(msg(R.string.open_parent_first)); return }
     val clip = try {
         selection(tab.at, entries, move)
     } catch (e: Exception) { toast(e.explain()); return }
     workspace.clip = clip
     tab.choosing = false
     tab.selected.clear()
-    toast(if (move) "已剪切，进入目标目录后粘贴" else "已复制，可切换目录或窗口粘贴")
+    toast(if (move) msg(R.string.cut_hint) else msg(R.string.copy_hint))
     render()
 }
 
 internal fun MainActivity.paste(tab: Tab) {
-    val clip = workspace.clip ?: run { toast("请先复制或剪切"); return }
+    val clip = workspace.clip ?: run { toast(msg(R.string.copy_first)); return }
     val at = tab.at
-    if (!at.canPaste() || tab.loading || tab.error.isNotBlank()) { toast("请先进入目标文件夹"); return }
+    if (!at.canPaste() || tab.loading || tab.error.isNotBlank()) { toast(msg(R.string.open_destination)); return }
     val dest = try { storage(at) } catch (e: Exception) { toast(e.explain()); return }
     val folder = at.folderPath()
-    if (clip.move && clip.from(at)) { toast("所选项目已在此目录"); return }
+    if (clip.move && clip.from(at)) { toast(msg(R.string.already_here)); return }
     if (clip.source.local && at is Place.Device) {
         val paths = clip.items.map { File(it.path) }
         val fs = files
@@ -115,22 +115,26 @@ internal fun MainActivity.paste(tab: Tab) {
         }
     }
     fun begin() {
-        if (workspace.clip !== clip || tab.at != at) { toast("选择或位置已变化，请重新粘贴"); return }
+        if (workspace.clip !== clip || tab.at != at) { toast(msg(R.string.paste_again)); return }
         startPaste(clip, dest, folder)
     }
     if (clip.move || !dest.local) {
         val action = when {
-            !clip.move -> "在目标创建副本，原件保留。同名项目自动改名。"
-            clip.directMove(dest) -> "将在同一 SMB 共享内直接移动。遇到同名项目会自动改名。"
-            clip.source.local -> "目标校验通过后，本机原文件移入回收站，空目录会移除。"
-            else -> "全部复制并校验后，将从源设备删除已核对的原文件。远端删除无法通过本机回收站恢复。"
+            !clip.move -> msg(R.string.copy_details)
+            clip.directMove(dest) -> msg(R.string.direct_move_details)
+            clip.source.local -> msg(R.string.local_move_details)
+            else -> msg(R.string.remote_move_details)
         }
         fun endpoint(storage: Storage, label: String) = storage.profile?.let {
             label + "\n" + it.protocol.title + " · " + it.server
         } ?: label
-        confirm(clip.verb + "「" + clip.name + "」？",
-            "从  " + endpoint(clip.source, clip.origin) + "\n\n到  " + endpoint(dest, dest.display(folder)) +
-                "\n\n" + action, "确认" + clip.verb) { begin() }
+        val question = if (clip.items.size > 1) {
+            msg(if (clip.move) R.string.move_many_question else R.string.copy_many_question, clip.items.size)
+        } else msg(if (clip.move) R.string.move_question else R.string.copy_question, clip.name)
+        val paths = msg(R.string.source_target, endpoint(clip.source, clip.origin), endpoint(dest, dest.display(folder)))
+        confirm(question, paths + "\n\n" + action, msg(if (clip.move) R.string.confirm_move else R.string.confirm_copy)) {
+            begin()
+        }
     } else begin()
 }
 
@@ -141,7 +145,7 @@ internal fun MainActivity.copyToDownloads(p: Profile, at: Place.Share, item: Ite
 
 private fun MainActivity.startPaste(clip: FileClip, dest: Storage, folder: String) {
     if (TransferService.current?.running == true) {
-        toast("当前有任务运行，剪贴板已保留")
+        toast(msg(R.string.clipboard_retained))
         TransferActivity.launch(this)
         return
     }
@@ -158,11 +162,11 @@ private fun MainActivity.startPaste(clip: FileClip, dest: Storage, folder: Strin
         return
     }
     if (fast && (workspace.broken || workspace.pending != null)) {
-        toast("请先处理已保存的传输断点")
+        toast(msg(R.string.resolve_resume))
         go(workspace.current, Place.Transfers)
         return
     }
-    if (fast && one!!.item.size < 0) { toast("服务器没有返回文件长度"); return }
+    if (fast && one!!.item.size < 0) { toast(msg(R.string.no_remote_size)); return }
     val plan = clip.source.profile?.let { History(this).plan(it) }
     Screen.background.execute {
         val job = runCatching {
@@ -189,7 +193,7 @@ private fun MainActivity.startPaste(clip: FileClip, dest: Storage, folder: Strin
                 TransferService.start(this, request)
             } catch (_: Exception) {
                 request.close()
-                toast("无法启动传输，请检查当前任务和系统限制")
+                toast(msg(R.string.transfer_start_failed))
                 return@post
             }
             if (workspace.clip === clip) workspace.clip = null
@@ -236,8 +240,8 @@ internal fun MainActivity.remoteRename(at: Place.Share, item: Item, name: String
                 val entries = tree.children(parent)
                 val now = entries.singleOrNull { it.name == item.name }
                 if (now == null || now.unsafe || item.replacedBy(now) || now.folder != item.folder || !item.folder &&
-                    (now.size != item.size || now.modified != item.modified)) throw RemoteProblem("项目已变化，请刷新后重试")
-                if (entries.any { it.name.equals(name, true) }) throw RemoteProblem("目标名称已被占用")
+                    (now.size != item.size || now.modified != item.modified)) throw RemoteProblem(msg(R.string.item_changed_retry))
+                if (entries.any { it.name.equals(name, true) }) throw RemoteProblem(msg(R.string.destination_taken))
                 tree.rename(path,target,item.folder)
                 favorites.rename(Favorite.Network(at.copy(path = child(at.path, item.name)), item.folder), name)
             }
