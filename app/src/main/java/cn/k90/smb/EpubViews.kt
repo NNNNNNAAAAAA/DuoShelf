@@ -121,8 +121,9 @@ internal fun ReadingBook.illustrations(page: PreviewPage, width: Int, valid: () 
     return images
 }
 
-internal fun TextView.applyPictures(images: List<Pair<BookPicture, Bitmap>>, width: Int, height: Int) {
-    if (images.isEmpty()) return
+internal fun TextView.withPictures(text: CharSequence, images: List<Pair<BookPicture, Bitmap>>,
+                                   width: Int, height: Int): CharSequence {
+    if (images.isEmpty()) return text
     val value = SpannableString(text)
     for ((part, bitmap) in images) {
         val scale = minOf(width.toFloat() / bitmap.width, height.toFloat() / bitmap.height, 2f)
@@ -134,5 +135,5 @@ internal fun TextView.applyPictures(images: List<Pair<BookPicture, Bitmap>>, wid
         value.setSpan(AlignmentSpan.Standard(Layout.Alignment.ALIGN_CENTER), part.start, part.end,
             Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
-    text = value
+    return value
 }

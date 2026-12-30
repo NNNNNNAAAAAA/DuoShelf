@@ -4,6 +4,26 @@
     <!-- Archive and reader controls -->
     <string name="archive_gbk_names">Dateinamen als Chinesisch (GBK) lesen</string>
     <string name="document_pages">%1$d / %2$d</string>
+    <string name="reader_system">System</string>
+    <string name="reader_settings">Leseeinstellungen</string>
+    <string name="reader_size">Schriftgröße</string>
+    <string name="reader_paper">Seitenfarbe</string>
+    <string name="reader_day">Hell</string>
+    <string name="reader_sepia">Sepia</string>
+    <string name="reader_night">Nacht</string>
+    <string name="reader_spacing">Zeilenabstand</string>
+    <string name="reader_compact">Eng</string>
+    <string name="reader_normal">Normal</string>
+    <string name="reader_relaxed">Weit</string>
+    <string name="reader_font">Schriftart</string>
+    <string name="reader_sans">Ohne Serifen</string>
+    <string name="reader_serif">Mit Serifen</string>
+    <string name="reader_motion">Navigation</string>
+    <string name="reader_paged">Blättern</string>
+    <string name="reader_scroll">Vertikal scrollen</string>
+    <string name="reader_reset">Zurücksetzen</string>
+    <string name="reader_section">Abschnitt %1$d</string>
+    <string name="reader_page">Seite %1$d von %2$d im Abschnitt</string>
     <string name="document_tv_turn_pages">%1$d / %2$d\u2003← → Blättern · OK Werkzeuge</string>
     <string name="document_tv_tools">%1$d / %2$d\u2003OK für Werkzeuge</string>
     <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>

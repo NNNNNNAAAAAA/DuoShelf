@@ -143,6 +143,19 @@ private fun ContentChecks.readPdf(name: String, local: Boolean, broken: Boolean 
                 page(1)
                 note("SMB PDF kept page 2 after recreation, rapid 3-2-1 sequence returned page 1")
             }
+            // A navigation request alone is not a successful render. Close after the second sheet is visible.
+            if (!local) {
+                tap(pdf, msg(R.string.next_page))
+                page(2)
+            }
+            ui { pdf.finish() }
+            waitFor("closed PDF") { screen.active && pdf.isDestroyed && !tab.loading }
+            // Instrumentation consumes the initial monitor when waiting. Use a fresh monitor on reopen.
+            val reopen = runner.addMonitor(PdfActivity::class.java.name, null, false)
+            open(name)
+            pdf = runner.waitForMonitorWithTimeout(reopen, 12_000) as PdfActivity
+            page(2)
+            note((if (local) "Local" else "SMB") + " PDF resumed page 2 after closing and reopening")
             note((if (local) "Local" else "SMB") + " isolated PDF renderer: portrait and landscape, displayed pixels, page navigation verified")
         } finally {
             ui { pdf.finish() }
@@ -160,18 +173,32 @@ private fun ContentChecks.readBook(name: String, local: Boolean) {
         try {
             fun chapterTwo() = has("阵雨停了") && has(doc.getString(
                 if (doc.tv && doc.wide) R.string.chapter_tv else R.string.document_pages, 2, 2))
-            fun chapterOne() = waitFor("$kind content, metadata, inline art") {
+            fun chapterOne() = waitFor("$kind first screen, metadata, inline art") {
                 if (has(msg(R.string.preview_unavailable))) error("$kind: " + doc.frame.all().filterIsInstance<TextView>()
                     .filter { it.isShown }.joinToString("/") { it.text })
-                doc.active && doc.hasWindowFocus() && has("湖边散记") && has("只白鹭") &&
+                doc.active && doc.hasWindowFocus() && has("湖边散记") && has("湖岸晨光") &&
                     doc.frame.all().filterIsInstance<TextView>().any {
                         val span = it.text as? Spanned
                         span?.getSpans(0,span.length,ImageSpan::class.java)?.size == 1
                     }
             }
+            // A TV or larger font may put the last paragraph on a different screen from the illustration.
+            fun endOfChapter() {
+                repeat(6) {
+                    var end = false
+                    ui {
+                        check(!has("阵雨停了")) { "$kind skipped the last paragraph" }
+                        end = has("只白鹭")
+                    }
+                    if (end) return
+                    if (screen.tv) key(doc, KeyEvent.KEYCODE_DPAD_RIGHT) else swipe(doc)
+                }
+                error("$kind first chapter did not reach its last paragraph")
+            }
             chapterOne()
             if (screen.tv) waitFor("$kind TV body") { doc.frame.findFocus() is ScrollView }
             if (local) capture(kind.lowercase())
+            endOfChapter()
             if (screen.tv) key(doc, KeyEvent.KEYCODE_DPAD_RIGHT) else swipe(doc)
             waitFor("next chapter") { chapterTwo() }
             if (local) {
@@ -204,9 +231,20 @@ private fun ContentChecks.readBook(name: String, local: Boolean) {
                 doc = recreateReader(doc)
                 waitFor("$kind chapter retained") { chapterTwo() }
                 tap(doc, msg(R.string.previous_page))
-                chapterOne()
-                note("SMB $kind kept chapter 2 after recreation and returned to illustrated chapter 1")
+                waitFor("$kind previous chapter ends on its last screen") { has("只白鹭") }
+                note("SMB $kind kept chapter 2 after recreation and returned to the end of chapter 1")
             }
+            endOfChapter()
+            tap(doc, msg(R.string.next_page))
+            waitFor("second chapter again") { chapterTwo() }
+            ui { doc.finish() }
+            waitFor("closed book") { screen.active && doc.isDestroyed && !tab.loading }
+            val reopen = runner.addMonitor(DocumentActivity::class.java.name, null, false)
+            open(name)
+            doc = runner.waitForMonitorWithTimeout(reopen, 12_000) as DocumentActivity
+            waitFor("reopen $kind on chapter 2") { doc.hasWindowFocus() && chapterTwo() }
+            ReadingHistory(context).style = ReaderStyle()
+            note((if (local) "Local" else "SMB") + " $kind resumed after close")
             note((if (local) "Local" else "SMB") + " $kind: reading order, metadata, paragraphs, inline art and chapters passed")
         } finally {
             ui { doc.finish() }
@@ -225,6 +263,110 @@ private fun ContentChecks.checkDocument(name: String, inspect: (DocumentActivity
             waitFor("back from $name") { screen.active && doc.isDestroyed && !tab.loading }
         }
     } finally { runner.removeMonitor(monitor) }
+}
+
+/** A chapter starts past the old 256 KiB preview limit. Check real text, not just a page counter. */
+private fun ContentChecks.readNovel(name: String, local: Boolean) {
+    var sample = ""
+    val history = ReadingHistory(context)
+    history.style = ReaderStyle()
+    fun body(doc: DocumentActivity) = doc.frame.all().filterIsInstance<ScrollView>().single()
+        .all().filterIsInstance<TextView>().single().text.toString()
+    fun next(doc: DocumentActivity) {
+        if (screen.tv) key(doc, KeyEvent.KEYCODE_DPAD_RIGHT) else swipe(doc)
+    }
+    checkDocument(name) { doc ->
+        waitFor("novel opens independently") { doc.hasWindowFocus() && has("从山脚出发") && !has("回程终点") }
+        if (screen.tv) waitFor("TV novel focus") { doc.frame.findFocus() is ScrollView }
+        next(doc)
+        waitFor("turn one measured screen") { !has("从山脚出发") && has("石阶") }
+        ui { sample = body(doc).lineSequence().first { "石阶" in it && it.length > 10 }.trim().take(9) }
+        tap(doc, msg(R.string.font_larger))
+        waitFor("same passage after resizing") { has(sample) }
+        if (screen.tv) {
+            key(doc, KeyEvent.KEYCODE_DPAD_UP)
+            waitFor("TV reading settings shortcut") {
+                doc.frame.findFocus()?.contentDescription == msg(R.string.reader_settings)
+            }
+            key(doc, KeyEvent.KEYCODE_DPAD_DOWN)
+            waitFor("TV reading settings return") { doc.frame.findFocus() is ScrollView }
+            key(doc, KeyEvent.KEYCODE_DPAD_UP)
+            key(doc, KeyEvent.KEYCODE_DPAD_CENTER)
+        } else tap(doc, msg(R.string.reader_settings))
+        waitFor("reading styles") { has(msg(R.string.reader_night)) }
+        click(msg(R.string.reader_sepia))
+        click(msg(R.string.reader_serif))
+        click(msg(R.string.reader_relaxed))
+        if (local) capture("reader-settings")
+        click(msg(R.string.close))
+        waitFor("position after reflow") { doc.hasWindowFocus() && has(sample) }
+        check(history.style == ReaderStyle(20, 2, Paper.SEPIA, true))
+        val panel = doc.frame.getChildAt(0)
+        val width = panel.width
+        ui { panel.layoutParams = panel.layoutParams.apply { this.width = width * 4 / 5 } }
+        runner.waitForIdleSync()
+        waitFor("same passage in a narrower window") { panel.width < width && has(sample) }
+        ui { panel.layoutParams = panel.layoutParams.apply { this.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT } }
+        runner.waitForIdleSync()
+        waitFor("same passage after expanding the window") { panel.width == width && has(sample) }
+        waitFor("all lines fit after reflow") {
+            val view = doc.frame.all().filterIsInstance<ScrollView>().single()
+            val label = view.all().filterIsInstance<TextView>().single()
+            !view.isLayoutRequested && label.layout != null && label.height > 0 &&
+                !view.canScrollVertically(1) && !view.canScrollVertically(-1)
+        }
+        if (local) capture("reader-paper")
+    }
+    checkDocument(name) { doc ->
+        waitFor("resume exact passage") { doc.hasWindowFocus() && has(sample) }
+        tap(doc, msg(R.string.reader_settings))
+        click(msg(R.string.reader_night))
+        click(msg(R.string.reader_scroll))
+        click(msg(R.string.close))
+        waitFor("scrolling settings") { doc.hasWindowFocus() && has(sample) &&
+            doc.frame.all().filterIsInstance<ScrollView>().single().scrollY > 0 }
+        if (local) capture("reader-night")
+        sample = "第125级石阶"
+        ui {
+            val view = doc.frame.all().filterIsInstance<ScrollView>().single()
+            val label = view.all().filterIsInstance<TextView>().single()
+            val index = label.text.indexOf(sample)
+            check(index > 0)
+            view.scrollTo(0, label.layout.getLineTop(label.layout.getLineForOffset(index)))
+        }
+        runner.waitForIdleSync()
+    }
+    checkDocument(name) { doc ->
+        waitFor("manual scroll survives close at the same line") {
+            val view = doc.frame.all().filterIsInstance<ScrollView>().singleOrNull() ?: return@waitFor false
+            val label = view.all().filterIsInstance<TextView>().singleOrNull() ?: return@waitFor false
+            val layout = label.layout ?: return@waitFor false
+            val start = layout.getLineStart(layout.getLineForVertical(view.scrollY))
+            doc.hasWindowFocus() && label.text.toString().startsWith(sample, start)
+        }
+        tap(doc, msg(R.string.reader_settings))
+        click(msg(R.string.reader_reset))
+        click(msg(R.string.close))
+        waitFor("default paging restored") { doc.hasWindowFocus() && has(sample) }
+        click(msg(R.string.contents))
+        edit(msg(R.string.filter_chapters), "海边")
+        waitFor("novel chapter beyond first 256 KiB") {
+            windows().filterIsInstance<ListView>().any { it.isShown && it.count == 1 && it.childCount > 0 }
+        }
+        ui {
+            val list = windows().filterIsInstance<ListView>().first { it.isShown && it.count == 1 }
+            check(list.performItemClick(list.getChildAt(0), 0, 0))
+        }
+        waitFor("final chapter") { doc.hasWindowFocus() && has("回程终点") }
+    }
+    checkDocument(name) { doc ->
+        waitFor("restored last chapter") { doc.hasWindowFocus() && has("回程终点") && !has("从山脚出发") }
+        tap(doc, msg(R.string.previous_page))
+        waitFor("reverse across chapters") { has("最后一级石阶") }
+        tap(doc, msg(R.string.next_page))
+        waitFor("return to final chapter") { has("回程终点") }
+    }
+    note((if (local) "Local" else "SMB") + " TXT: >256 KiB, reflow, settings, close/reopen, final and previous chapter passed")
 }
 
 private fun ContentChecks.protectedBook(name: String) = checkDocument(name) {
@@ -491,7 +633,34 @@ private fun ContentChecks.readLegacy(files: List<File>, local: Boolean) {
 
 internal fun ContentChecks.readers(profile: Profile, login: Login, source: File) {
     require(context.packageName == "cn.k90.smb.qa" && login.server.host in setOf("10.0.2.2", "127.0.0.1"))
+    // Android and the desktop JVM use different decoders. Exercise real platform boundaries.
+    for ((encoding, glyph) in listOf("UTF-8" to "🌱", "UTF-16LE" to "🌱", "UTF-16BE" to "🌱",
+        "GB18030" to "𠀀", "Big5" to "漢")) {
+        val utf16 = encoding.startsWith("UTF-16")
+        val expected = "A".repeat(if (utf16) 32766 else 65535) + glyph + "\n" + "山河".repeat(9000)
+        val input = (if (utf16) "\uFEFF" else "") + expected
+        val path = File.createTempFile("decoder-", ".txt", source)
+        path.writeBytes(input.toByteArray(java.nio.charset.Charset.forName(encoding)))
+        TextBook.open(PreparedDocument(path, null), if (encoding == "Big5") encoding else "") { true }.use { book ->
+            val decoded = book.chapters.indices.joinToString("") {
+                book.chapter(it) { true }.pages.joinToString("") { page -> page.text }
+            }
+            check(decoded == expected) { "Android block boundary mismatch: " + encoding }
+        }
+        check(!path.exists())
+    }
+    note("Android seekable TXT decoding passed for UTF-8, UTF-16LE/BE, GB18030 and Big5")
     val docs = File(source, "图书").apply { check(mkdir()) }
+    val history = ReadingHistory(context)
+    history.style = ReaderStyle()
+    val novel = File(docs, "漫步山海.TXT").apply {
+        bufferedWriter().use { out ->
+            out.write("第一章 山路\n从山脚出发，沿着清晨的小路慢慢走。\n")
+            for (i in 1..6200) out.write("第" + i + "级石阶，树影落在路边的小溪里。\n")
+            out.write("最后一级石阶。\n第二章 海边\n回程终点在灯塔旁。")
+        }
+        check(length() > TextPreview.BYTES)
+    }
     val pdf = File(docs, "湖岸手册.PDF").apply { writeBytes(ReaderFixtures.pdf()) }
     val epub = File(docs, "湖边散记.ePub").apply { writeBytes(ReaderFixtures.epub()) }
     val mobi = File(docs, "湖边散记.MOBI").apply { writeBytes(ReaderFixtures.kindle(false)) }
@@ -510,6 +679,7 @@ internal fun ContentChecks.readers(profile: Profile, login: Login, source: File)
     val original = epub.readBytes()
     go(Place.Device(docs))
     readPdf(pdf.name, true)
+    readNovel(novel.name, true)
     for (book in listOf(epub, mobi, azw3)) readBook(book.name, true)
     readCode(code.name, true)
     openMarkupSource(page.name)
@@ -521,14 +691,31 @@ internal fun ContentChecks.readers(profile: Profile, login: Login, source: File)
     readPdf(broken.name, true, broken = true)
     check(epub.readBytes().contentEquals(original))
     remoteTree(login, "scratch").use { tree ->
-        for (file in listOf(pdf, epub, mobi, azw3, locked, code, page, markdown) + office) tree.write("/" + file.name, file.length(), {}) { it.write(file.readBytes()) }
+        for (file in listOf(pdf, epub, mobi, azw3, locked, code, page, markdown, novel) + office) tree.write("/" + file.name, file.length(), {}) { it.write(file.readBytes()) }
     }
     val share = Place.Share(profile.id, "scratch", "")
     val sibling = File(source, "排序对照").apply { check(mkdir()) }
     folderSort(Place.Device(docs), Place.Device(sibling), share)
     go(share)
     readPdf(pdf.name, false)
+    readNovel(novel.name, false)
     for (book in listOf(epub, mobi, azw3)) readBook(book.name, false)
+    val bookmark = Favorite.Network(share.copy(path = epub.name), false)
+    val favorites = FavoriteStore(context)
+    favorites.set(listOf(bookmark), true)
+    try {
+        go(Place.Favorites)
+        checkDocument(epub.name) { doc ->
+            waitFor("SMB favorite shares the last chapter") { doc.hasWindowFocus() && has("阵雨停了") }
+            tap(doc, msg(R.string.previous_page))
+            waitFor("previous chapter from favorite") { has("只白鹭") }
+        }
+        go(share)
+        checkDocument(epub.name) { doc ->
+            waitFor("SMB listing shares the favorite bookmark") { doc.hasWindowFocus() && has("只白鹭") }
+        }
+        note("SMB reader shared chapter position in both directions between directory and favorite")
+    } finally { favorites.set(listOf(bookmark), false) }
     readCode(code.name, false)
     readHtml(page, false)
     readMarkdown(markdown.name, false)

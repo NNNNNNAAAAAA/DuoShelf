@@ -87,11 +87,11 @@ internal class Ui(val ctx: Context) {
         if (stroke != null) setStroke(ctx.dp(1), stroke)
     }
 
-    fun ripple(color: Int, radius: Int) = RippleDrawable(
+    fun ripple(color: Int, radius: Int, focus: Int = accent) = RippleDrawable(
         ColorStateList.valueOf(0x3008B598),
         android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), shape(color, radius).apply {
-                setStroke(ctx.dp(3), if (color == primary || color == hero) Color.rgb(254,202,99) else accent)
+                setStroke(ctx.dp(3), if (color == primary || color == hero) Color.rgb(254,202,99) else focus)
             })
             addState(intArrayOf(), shape(color, radius))
         }, shape(Color.WHITE, radius)
@@ -186,6 +186,11 @@ internal class Symbol(ctx: Context, private val kind: Glyph, symbolColor: Int) :
         strokeJoin = Paint.Join.ROUND
         style = Paint.Style.STROKE
         strokeWidth = 1.8f
+    }
+
+    fun setGlyphColor(color: Int) {
+        pen.color = color
+        invalidate()
     }
 
     fun starState(saved: Boolean, color: Int) {

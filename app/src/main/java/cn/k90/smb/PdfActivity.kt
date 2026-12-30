@@ -23,6 +23,7 @@ class PdfActivity : Screen() {
         val valid get() = file.remote == null || revision == Connections.revision
         var prepared: PreparedDocument? = null
         var password: CharArray? = null
+        var key: ReadingKey? = null
         var index = 0
         var count = 0
     }
@@ -40,6 +41,7 @@ class PdfActivity : Screen() {
     }
 
     private lateinit var session: Session
+    private val history by lazy { ReadingHistory(applicationContext) }
     private lateinit var status: TextView
     private lateinit var pageView: PhotoSurface
     private lateinit var detail: PdfDetail
@@ -164,15 +166,26 @@ class PdfActivity : Screen() {
         val signal = provider.begin(s.file)
         background.execute {
             val result = runCatching {
-                s.file.prepareDocument(app, "PDF", 256, ::valid, signal) { done ->
+                val prepared = s.file.prepareDocument(app, "PDF", 256, ::valid, signal) { done ->
                     handler.post { if (valid()) status.text = s.file.readStatus("PDF", done) }
+                }
+                try {
+                    prepared to ReadingKey.of(s.file, prepared)
+                } catch (error: Throwable) {
+                    prepared.close()
+                    throw error
                 }
             }
             handler.post {
                 if (!valid() || isDestroyed || isFinishing) {
-                    result.getOrNull()?.close()
+                    result.getOrNull()?.first?.close()
                     if (!s.valid) finish()
-                } else result.onSuccess(::start).onFailure { failure(it.explain()) }
+                } else result.onSuccess { (prepared, key) ->
+                    s.key = key
+                    s.index = history.read(key)?.part ?: 0
+                    loading()
+                    start(prepared)
+                }.onFailure { failure(it.explain()) }
             }
         }
     }
@@ -205,6 +218,7 @@ class PdfActivity : Screen() {
             return
         }
         session.count = count
+        history.save(session.key, ReadingMark(part = request.page))
         spinner.visibility = View.GONE
         pageView.contentDescription = getString(R.string.pdf_description, session.index + 1, count)
         pageView.photo = Photo(bitmap, bitmap.width, bitmap.height, 0, false)
@@ -290,6 +304,12 @@ class PdfActivity : Screen() {
             val v = generation
             channel = PdfChannel(applicationContext, requireNotNull(session.prepared),
                 { generation == v && session.valid }, { session.password }, ::show, ::failed)
+            return
+        }
+        // A stale sheet number or an unreadable saved page must not lock the entire PDF.
+        if (error !is PdfPassword && session.count == 0 && request.page > 0) {
+            session.index = 0
+            prepare()
             return
         }
         if (error is PdfPassword) {

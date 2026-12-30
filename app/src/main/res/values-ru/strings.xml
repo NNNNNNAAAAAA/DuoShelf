@@ -4,6 +4,26 @@
     <!-- Archive and reader controls -->
     <string name="archive_gbk_names">Читать имена файлов в китайской кодировке GBK</string>
     <string name="document_pages">%1$d / %2$d</string>
+    <string name="reader_system">Система</string>
+    <string name="reader_settings">Настройки чтения</string>
+    <string name="reader_size">Размер шрифта</string>
+    <string name="reader_paper">Тема страницы</string>
+    <string name="reader_day">Светлая</string>
+    <string name="reader_sepia">Сепия</string>
+    <string name="reader_night">Ночная</string>
+    <string name="reader_spacing">Межстрочный интервал</string>
+    <string name="reader_compact">Малый</string>
+    <string name="reader_normal">Обычный</string>
+    <string name="reader_relaxed">Большой</string>
+    <string name="reader_font">Гарнитура</string>
+    <string name="reader_sans">Без засечек</string>
+    <string name="reader_serif">С засечками</string>
+    <string name="reader_motion">Навигация</string>
+    <string name="reader_paged">По страницам</string>
+    <string name="reader_scroll">Прокрутка</string>
+    <string name="reader_reset">Сбросить</string>
+    <string name="reader_section">Раздел %1$d</string>
+    <string name="reader_page">Страница %1$d из %2$d в разделе</string>
     <string name="document_tv_turn_pages">%1$d / %2$d\u2003← → Страницы · OK Инструменты</string>
     <string name="document_tv_tools">%1$d / %2$d\u2003OK для вызова инструментов</string>
     <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>

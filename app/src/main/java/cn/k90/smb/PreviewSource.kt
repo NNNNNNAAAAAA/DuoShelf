@@ -85,8 +85,10 @@ internal fun ViewerFile.prefix(app: Context, limit: Int, valid: () -> Boolean, s
 }
 
 /** A random-access snapshot for readers. Remote and incoming data stay in the private cache only. */
-internal class PreparedDocument(val path: File, private val original: Item?,
-                                private val temporary: Boolean = original == null) : java.io.Closeable {
+internal class PreparedDocument @JvmOverloads constructor(
+    val path: File, private val original: Item?, private val temporary: Boolean = original == null,
+    val remoteDigest: String? = null
+) : java.io.Closeable {
     fun check() { original?.checkLocal(path) }
     override fun close() { if (temporary) path.delete() }
 }
@@ -155,7 +157,7 @@ internal fun ViewerFile.prepareDocument(
             return PreparedDocument(file, null, temporary = capture == null)
         }
         val target = requireNotNull(remote)
-        Connections(app).login(requireNotNull(profile)).use { login ->
+        val proof = Connections(app).login(requireNotNull(profile)).use { login ->
             if (!valid() || login.server != target.server) throw Stopped()
             Network.open(login, target).use { reader ->
                 file.outputStream().use { output ->
@@ -173,7 +175,7 @@ internal fun ViewerFile.prepareDocument(
             }
         }
         if (!valid()) throw Stopped()
-        return PreparedDocument(file, null)
+        return PreparedDocument(file, null, remoteDigest = proof.sha)
     } catch (error: Throwable) {
         file.delete()
         throw error

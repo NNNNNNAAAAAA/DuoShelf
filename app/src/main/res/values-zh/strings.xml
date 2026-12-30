@@ -4,6 +4,26 @@
     <!-- Archive and reader controls -->
     <string name="archive_gbk_names">强制按旧版中文编码读取文件名（GBK）</string>
     <string name="document_pages">%1$d / %2$d</string>
+    <string name="reader_system">跟随系统</string>
+    <string name="reader_settings">阅读设置</string>
+    <string name="reader_size">字号</string>
+    <string name="reader_paper">纸张主题</string>
+    <string name="reader_day">明亮</string>
+    <string name="reader_sepia">暖纸</string>
+    <string name="reader_night">夜间</string>
+    <string name="reader_spacing">行距</string>
+    <string name="reader_compact">紧凑</string>
+    <string name="reader_normal">标准</string>
+    <string name="reader_relaxed">宽松</string>
+    <string name="reader_font">字体</string>
+    <string name="reader_sans">无衬线</string>
+    <string name="reader_serif">衬线</string>
+    <string name="reader_motion">阅读方式</string>
+    <string name="reader_paged">左右翻页</string>
+    <string name="reader_scroll">上下滚动</string>
+    <string name="reader_reset">恢复默认</string>
+    <string name="reader_section">第 %1$d 节</string>
+    <string name="reader_page">本节第 %1$d 页，共 %2$d 页</string>
     <string name="document_tv_turn_pages">%1$d / %2$d\u2003左右翻页 · 确定调出工具</string>
     <string name="document_tv_tools">%1$d / %2$d\u2003确定调出工具</string>
     <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>

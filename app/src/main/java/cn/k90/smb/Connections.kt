@@ -132,7 +132,7 @@ class Connections(context: Context) {
         if (old != null && !old.aad.contentEquals(p.aad)) {
             unmountAll(p.id)
             OpenFiles.revoke(p.id)
-            forgetSort(p.id)
+            forgetFilePreferences(p.id)
         }
         check(prefs.edit().putString("profile." + p.id, objectValue.toString()).commit())
         if (old != null && (!old.aad.contentEquals(p.aad) || old.root != p.root)) {
@@ -142,8 +142,9 @@ class Connections(context: Context) {
         rootsChanged()
     }
 
-    private fun forgetSort(id: String) {
+    private fun forgetFilePreferences(id: String) {
         SortPreferences(app.getSharedPreferences("manager", Context.MODE_PRIVATE)).forgetProfile(id)
+        ReadingHistory(app).forgetProfile(id)
     }
 
     internal fun releaseSession(id: String) { sessions.remove(id)?.close() }
@@ -158,7 +159,7 @@ class Connections(context: Context) {
         if (remove) {
             prefs.edit().remove(key).apply()
             FavoriteStore(app).prune(id)
-            forgetSort(id)
+            forgetFilePreferences(id)
         } else prefs.edit().putString(key, obj.toString()).apply()
         rootsChanged()
     }

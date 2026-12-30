@@ -9,8 +9,8 @@ android {
         applicationId = "cn.k90.smb"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10112
-        versionName = "1.1.12"
+        versionCode = 10113
+        versionName = "1.1.13"
         testInstrumentationRunner = "cn.k90.smb.DeviceChecks"
     }
     buildTypes {
@@ -27,6 +27,8 @@ android {
             // The public APK is signed with apksigner after Gradle completes.
             isDebuggable = false
             isMinifyEnabled = false
+            // Staging trees can have different HEADs. Compare the entire unsigned APK before signing.
+            vcsInfo.include = false
         }
     }
     // The in-app picker works offline, even if an app bundle is used instead of the release APK.

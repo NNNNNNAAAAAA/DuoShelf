@@ -266,29 +266,33 @@ internal class ContentChecks(
                     doc.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
                     doc.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
                 }
-                waitFor("document page one") { has("1 / 2") }
+                waitFor("first screen of text") { has("周末出行记录") && !has("第二页结束") }
                 if (screen.tv) {
                     ui { check(readingFocus()) }
                     key(KeyEvent.KEYCODE_DPAD_RIGHT)
                 } else ui { check(doc.frame.all().first { it.contentDescription == msg(R.string.next_page) }.performClick()) }
-                waitFor("document page two") { has("2 / 2") && has("第二页结束") }
+                waitFor("next screen within the same part") { !has("周末出行记录") && has("沿湖边步行") }
                 if (screen.tv) {
                     key(KeyEvent.KEYCODE_DPAD_LEFT)
-                    waitFor("document previous") { has("1 / 2") }
+                    waitFor("document previous") { has("周末出行记录") }
                     key(KeyEvent.KEYCODE_DPAD_CENTER)
-                    waitFor("TV reader shortcuts") { (doc.frame.findFocus() as? TextView)?.text == msg(R.string.encoding) }
+                    waitFor("TV reader shortcuts") { (doc.frame.findFocus() as? TextView)?.text == msg(R.string.contents) }
                     key(KeyEvent.KEYCODE_DPAD_UP)
                     waitFor("TV return to reading") { readingFocus() }
                     key(KeyEvent.KEYCODE_DPAD_RIGHT)
-                    waitFor("TV reader after returning from tools") { readingFocus() && has("2 / 2") }
+                    waitFor("TV reader after returning from tools") { readingFocus() && !has("周末出行记录") }
                     note("TV document focus, previous/next and quick tools passed")
                 }
+                ui { check(doc.frame.all().first { it.contentDescription == msg(R.string.find_text) }.performClick()) }
+                edit(msg(R.string.find_text), "第二页结束")
+                click(msg(R.string.find_next))
+                waitFor("text search reaches final part") { has("第二页结束") && doc.hasWindowFocus() }
             }
             ui {
                 check(doc.frame.all().first { it.contentDescription == msg(R.string.font_larger) }.performClick())
                 doc.finish()
             }
-            waitFor("return to list") { screen.active && !tab.loading }
+            waitFor("return to list") { screen.active && doc.isDestroyed && !tab.loading }
         } finally { runner.removeMonitor(monitor) }
     }
 
@@ -369,7 +373,9 @@ internal class ContentChecks(
             check(File(target, "展开远程/图片/图.txt").readText() == "双栖文件")
             check(File(target, "展开远程/相册/图.txt").readText() == "另一张")
             note("SMB: mixed ZIP with two directories, same child names, a file and encrypted remote extraction passed")
-            check(context.cacheDir.list().orEmpty().none { it.startsWith("document-") || it.startsWith("archive-") })
+            waitFor("temporary previews and archives released") {
+                context.cacheDir.list().orEmpty().none { it.startsWith("document-") || it.startsWith("archive-") }
+            }
             note("Android XLSX/PPTX, SMB image thumbnail, GBK text, DOCX, encrypted ZIP listing and SMB packing passed")
         } finally {
             settings.edit().putString("remoteImages", before).apply()

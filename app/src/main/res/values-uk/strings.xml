@@ -4,6 +4,26 @@
     <!-- Archive and reader controls -->
     <string name="archive_gbk_names">Читати назви файлів у китайському кодуванні GBK</string>
     <string name="document_pages">%1$d / %2$d</string>
+    <string name="reader_system">Система</string>
+    <string name="reader_settings">Налаштування читання</string>
+    <string name="reader_size">Розмір шрифту</string>
+    <string name="reader_paper">Тема сторінки</string>
+    <string name="reader_day">Світла</string>
+    <string name="reader_sepia">Сепія</string>
+    <string name="reader_night">Нічна</string>
+    <string name="reader_spacing">Міжрядковий інтервал</string>
+    <string name="reader_compact">Малий</string>
+    <string name="reader_normal">Звичайний</string>
+    <string name="reader_relaxed">Великий</string>
+    <string name="reader_font">Гарнітура</string>
+    <string name="reader_sans">Без зарубок</string>
+    <string name="reader_serif">Із зарубками</string>
+    <string name="reader_motion">Навігація</string>
+    <string name="reader_paged">Посторінково</string>
+    <string name="reader_scroll">Прокручування</string>
+    <string name="reader_reset">Скинути</string>
+    <string name="reader_section">Розділ %1$d</string>
+    <string name="reader_page">Сторінка %1$d з %2$d у розділі</string>
     <string name="document_tv_turn_pages">%1$d / %2$d\u2003← → Сторінки · OK Інструменти</string>
     <string name="document_tv_tools">%1$d / %2$d\u2003OK для виклику інструментів</string>
     <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>

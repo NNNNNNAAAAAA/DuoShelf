@@ -4,6 +4,26 @@
     <!-- Archive and reader controls -->
     <string name="archive_gbk_names">Read file names as legacy Chinese (GBK)</string>
     <string name="document_pages">%1$d / %2$d</string>
+    <string name="reader_system">System</string>
+    <string name="reader_settings">Reading settings</string>
+    <string name="reader_size">Text size</string>
+    <string name="reader_paper">Page theme</string>
+    <string name="reader_day">Light</string>
+    <string name="reader_sepia">Sepia</string>
+    <string name="reader_night">Night</string>
+    <string name="reader_spacing">Line spacing</string>
+    <string name="reader_compact">Tight</string>
+    <string name="reader_normal">Normal</string>
+    <string name="reader_relaxed">Wide</string>
+    <string name="reader_font">Typeface</string>
+    <string name="reader_sans">Sans serif</string>
+    <string name="reader_serif">Serif</string>
+    <string name="reader_motion">Navigation</string>
+    <string name="reader_paged">Turn pages</string>
+    <string name="reader_scroll">Scroll vertically</string>
+    <string name="reader_reset">Reset settings</string>
+    <string name="reader_section">Section %1$d</string>
+    <string name="reader_page">Page %1$d of %2$d in this section</string>
     <string name="document_tv_turn_pages">%1$d / %2$d\u2003← → Turn pages · OK Tools</string>
     <string name="document_tv_tools">%1$d / %2$d\u2003OK for tools</string>
     <string name="pdf_zoom">PDF · %1$d%% · %2$s</string>
