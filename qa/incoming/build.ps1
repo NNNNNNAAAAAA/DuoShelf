@@ -2,6 +2,13 @@
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $here = $PSScriptRoot
+[xml]$manifest = Get-Content -LiteralPath (Join-Path $here 'AndroidManifest.xml') -Raw -Encoding UTF8
+$authority = $manifest.manifest.application.provider.authorities
+foreach ($receiver in $manifest.manifest.queries.package) {
+    if ($authority -eq $receiver.name -or $authority -like "$($receiver.name).*") {
+        throw "The sender authority would be rejected as a self-reference by $($receiver.name)"
+    }
+}
 $root = (Resolve-Path -LiteralPath (Join-Path $here '..\..')).Path
 $local = Join-Path $root '.local'
 if (Test-Path -LiteralPath "$local\tools.ps1") { . "$local\tools.ps1" }
