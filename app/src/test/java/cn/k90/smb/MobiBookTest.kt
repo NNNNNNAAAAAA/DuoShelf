@@ -1,5 +1,8 @@
 package cn.k90.smb
 
+import cn.k90.smb.KindleFixtures.data
+import cn.k90.smb.KindleFixtures.index
+import cn.k90.smb.KindleFixtures.variable
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -9,40 +12,6 @@ import java.nio.ByteBuffer
 
 class MobiBookTest : LocalizedTest() {
     @get:Rule val folder = TemporaryFolder()
-
-    private fun data(vararg n: Int) = ByteArray(n.size) { n[it].toByte() }
-    private fun variable(value: Int): ByteArray = when {
-        value < 128 -> data(value or 128)
-        else -> data(value ushr 7, (value and 127) or 128)
-    }
-
-    private fun index(tags: ByteArray, vararg entries: Pair<String, ByteArray>, names: Boolean = false): List<ByteArray> {
-        val meta = ByteBuffer.allocate(80 + tags.size).apply {
-            put("INDX".toByteArray())
-            putInt(4, 64)
-            putInt(24, 1)
-            putInt(52, if (names) 1 else 0)
-            position(64)
-            put("TAGX".toByteArray())
-            putInt(tags.size + 16)
-            putInt(1)
-            put(tags)
-            put(data(0,0,0,1))
-        }
-        val table = ByteBuffer.allocate(1024)
-        table.put("INDX".toByteArray())
-        table.putInt(24, entries.size)
-        table.position(64)
-        val points = entries.map { (key, bytes) ->
-            val start = table.position()
-            table.put(key.length.toByte()).put(key.toByteArray()).put(bytes)
-            start
-        }
-        table.putInt(20, table.position())
-        table.put("IDXT".toByteArray())
-        points.forEach { table.putShort(it.toShort()) }
-        return listOf(meta.array(), table.array().copyOf(table.position()))
-    }
 
     /** Include multibyte text on both sides of two inserts. One label uses a CNCX pool. */
     private fun sample(bad: Boolean = false, corruptToc: Boolean = false): File {
@@ -76,17 +45,7 @@ class MobiBookTest : LocalizedTest() {
             putInt(252, 4)
         }
         val rows = listOf(head.array(), content) + fragments + skeletons + titles + listOf(variable(label.size) + label)
-        val start = 80 + rows.size * 8
-        val db = ByteBuffer.allocate(start + rows.sumOf { it.size })
-        db.position(60)
-        db.put("BOOKMOBI".toByteArray())
-        db.putShort(76, rows.size.toShort())
-        db.position(start)
-        rows.forEachIndexed { index, bytes ->
-            db.putInt(78 + index * 8, db.position())
-            db.put(bytes)
-        }
-        return folder.newFile().also { it.writeBytes(db.array()) }
+        return folder.newFile().also { it.writeBytes(KindleFixtures.database(rows)) }
     }
 
     @Test fun recognizedNamesTypesAndActions() {
@@ -125,6 +84,61 @@ class MobiBookTest : LocalizedTest() {
             assertEquals("甲先乙后丙", it.chapter(0) { true }.pages.single().text)
         }
         assertFalse(noToc.exists())
+    }
+
+    @Test fun damagedHuffBoundaryKeepsWholeParagraphsAndTheFollowingChapter() {
+        val original = KindleFixtures.database(KindleFixtures.damagedRecords())
+        val file = folder.newFile().also { it.writeBytes(original) }
+        for (language in listOf("zh", "en", "de", "es", "ru", "uk")) {
+            useLanguage(language)
+            MobiBook.open(PreparedDocument(file, null, false)) { true }.use { book ->
+                assertEquals(listOf("清晨", "傍晚"), book.chapters.map { it.label })
+                val first = book.chapter(0) { true }
+                assertTrue(first.note.startsWith(msg(R.string.mobi_partial)))
+                assertEquals(listOf("清晨", "雾散了。", msg(R.string.mobi_gap), "湖面清澈。"),
+                    first.pages.single().text.lines().filter { it.isNotBlank() })
+                val last = book.chapter(1) { true }
+                assertTrue(last.note.startsWith(msg(R.string.mobi_partial)))
+                assertEquals(listOf("傍晚", "落日映在水面。"), last.pages.single().text.lines().filter { it.isNotBlank() })
+                assertThrows(Stopped::class.java) { book.chapter(1) { false } }
+            }
+        }
+        assertArrayEquals(original, file.readBytes())
+    }
+
+    @Test fun recoveryNeedsOneBoundedGapAndIntactIndexesAndSuffix() {
+        fun refused(rows: List<ByteArray>) {
+            val file = folder.newFile().also { it.writeBytes(KindleFixtures.database(rows)) }
+            assertThrows(LocalFailure::class.java) { MobiBook.open(PreparedDocument(file, null)) { true } }
+            assertFalse(file.exists())
+        }
+        refused(KindleFixtures.damagedRecords(missing = 0))
+        refused(KindleFixtures.damagedRecords(missing = 8193))
+        refused(KindleFixtures.damagedRecords(splitGap = true))
+        refused(KindleFixtures.damagedRecords().apply { this[0][13] = 2 }) // Protected.
+        refused(KindleFixtures.damagedRecords().apply { ByteBuffer.wrap(this[0]).putInt(248, -1) })
+        refused(KindleFixtures.damagedRecords().apply { this[2][0] = 200.toByte() }) // Unknown HUFF code.
+        refused(KindleFixtures.damagedRecords().apply { this[2][0] = 255.toByte() }) // No clean left boundary.
+        refused(KindleFixtures.damagedRecords().apply { this[3][0] = 252.toByte() }) // No clean right boundary.
+        refused(KindleFixtures.damagedRecords().apply { this[4][2] = 127 }) // Second broken trailer.
+        refused(KindleFixtures.damagedRecords().apply { this[6][26] = -1 }) // Invalid UTF-8 before the gap.
+        refused(KindleFixtures.damagedRecords().apply { this[7][27]++ }) // FDST disagrees with the layout.
+        refused(KindleFixtures.damagedRecords().apply { this[7][27]-- })
+    }
+
+    @Test fun hiddenOrAmbiguousGapsCannotDisappearDuringRendering() {
+        fun markup(prefix: String, suffix: String): MobiMarkup {
+            val bytes = (prefix + "     " + suffix).toByteArray()
+            return MobiMarkup(MobiText(bytes, Charsets.UTF_8, 8, "", "", -1, -1, -1, -1,
+                missing = prefix.length until prefix.length + 5))
+        }
+        for (bad in listOf(markup("<p>before</p><script>", "</script><p>after</p>"),
+            markup("<p>before", "after</p>"))) {
+            assertThrows(LocalFailure::class.java) { bad.chapters(emptyMap()) { true } }
+        }
+        val longBook = markup("<p>before</p>", "<p>" + "x".repeat(9000) + "</p>")
+        var calls = 0
+        assertThrows(Stopped::class.java) { longBook.chapters(emptyMap()) { ++calls < 2 } }
     }
 
     @Test fun longUnmarkedBooksKeepTheEndingAndShortVerseLines() {

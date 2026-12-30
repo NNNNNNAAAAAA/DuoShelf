@@ -11,7 +11,9 @@ internal data class MobiText(
     val bytes: ByteArray, val charset: Charset, val version: Int,
     val title: String, val author: String, val firstImage: Int,
     val fragmentIndex: Int, val skeletonIndex: Int, val tocIndex: Int,
-    val flowImages: Map<Int, Int> = emptyMap()
+    val flowImages: Map<Int, Int> = emptyMap(),
+    // Kept in the same byte coordinates as bytes, including after KF8 assembly.
+    var missing: IntRange? = null
 )
 
 internal fun mobiCheck(ok: Boolean) {
@@ -86,6 +88,7 @@ internal class MobiRecords(file: File) : Closeable {
         val compression: Int
         val length: Int
         val textCount: Int
+        val recordSize: Int
         val flags: Int
         var boundary = -1
         var title = ""
@@ -109,6 +112,7 @@ internal class MobiRecords(file: File) : Closeable {
             compression = data.mobiShort(0)
             length = data.mobiInt(4)
             textCount = data.mobiShort(8)
+            recordSize = data.mobiShort(10)
             mobiCheck(textCount in 1 until offsets.lastIndex - base && length != 0)
             flags = if (end >= 244 && version >= 5) data.mobiShort(242) else 0
             if (end >= 92) title = metadata(data.mobiInt(84), data.mobiInt(88))
@@ -221,6 +225,38 @@ internal class MobiRecords(file: File) : Closeable {
         val imageHref = Regex("""[\s:]href\s*=\s*['"]kindle:embed:([0-9a-v]{1,6})[?'"]""", RegexOption.IGNORE_CASE)
     }
 
+    private fun padding(h: Header, i: Int, data: ByteArray): Boolean {
+        val stored = offsets[h.base + i + 1] - offsets[h.base + 1]
+        return i == h.textCount && data.size in 1..3 && stored % 4L == 0L && data.all { it == 0.toByte() }
+    }
+
+    /**
+     * A broken trailing index can straddle two HUFF records. Record sizes vary, so neither
+     * rounding to 4 KiB nor dropping the bad records preserves KF8 byte offsets. Measure the
+     * intact suffix against FDST once, only on this error path. Any second bad trailer fails.
+     */
+    private fun recover(h: Header, huff: MobiHuff, i: Int, damaged: ByteArray, flows: Flows,
+                        total: Int, block: ByteArray, valid: () -> Boolean): IntRange {
+        mobiCheck(h.recordSize in 1..4096 && i > 1 && i + 2 <= h.textCount)
+        mobiCheck(h.index(248) >= 0 && h.index(252) >= 0 && flows.written < flows.primary.size)
+        var after = total
+        for (j in i + 2..h.textCount) {
+            if (!valid()) throw Stopped()
+            val data = record(h.base + j, 128 * KIB)
+            if (padding(h, j, data)) continue
+            val size = huff.decode(data, mobiPayloadEnd(data, h.flags), block)
+            mobiCheck(size in 1..h.recordSize && size < after - flows.written)
+            after -= size
+        }
+        val size = after - flows.written
+        mobiCheck(after < flows.primary.size && size in 1..2 * h.recordSize)
+        val next = record(h.base + i + 1, 128 * KIB)
+        val gap = huff.recoverParagraphs(damaged, next, h.flags, block, size, h.recordSize)
+        val first = flows.written
+        flows.append(block, size)
+        return first + gap.first..first + gap.last
+    }
+
     fun read(valid: () -> Boolean): MobiText {
         if (!valid()) throw Stopped()
         val first = Header(0)
@@ -242,20 +278,28 @@ internal class MobiRecords(file: File) : Closeable {
         val firstImage = first.index(108).takeIf { it >= 0 } ?: h.index(108)
         val flows = Flows(ends, firstImage)
         val block = ByteArray(64 * KIB)
-        var budget = 32 * MIB
-        for (i in 1..h.textCount) {
+        mobiLimit(offsets[h.base + h.textCount + 1] - offsets[h.base + 1] <= 32L * MIB)
+        var missing: IntRange? = null
+        var i = 0
+        while (i < h.textCount) {
+            i++
             if (!valid()) throw Stopped()
-            val data = record(h.base + i, minOf(budget, 128 * KIB))
-            budget -= data.size
+            val data = record(h.base + i, 128 * KIB)
             // Some writers count a separate zero-filled record that aligns the stored
             // text region to four bytes. It has no overlap marker or compressed payload.
             if (flows.written == total) {
-                val stored = offsets[h.base + i + 1] - offsets[h.base + 1]
-                mobiCheck(i == h.textCount && data.size in 1..3 && stored % 4L == 0L &&
-                    data.all { it == 0.toByte() })
+                mobiCheck(padding(h, i, data))
                 break
             }
-            val end = mobiPayloadEnd(data, h.flags)
+            val end = try {
+                mobiPayloadEnd(data, h.flags)
+            } catch (bad: LocalFailure) {
+                if (missing != null || huff == null || h.version != 8 || h.charset != Charsets.UTF_8 ||
+                    ends.size < 2 || h.flags ushr 1 == 0) throw bad
+                missing = recover(h, huff, i, data, flows, total, block, valid)
+                i++ // The adjoining record's intact suffix was also consumed.
+                continue
+            }
             val size = when {
                 huff != null -> huff.decode(data, end, block)
                 h.compression == 2 -> mobiPalm(data, end, block)
@@ -269,6 +313,6 @@ internal class MobiRecords(file: File) : Closeable {
         return MobiText(flows.primary, h.charset, h.version, h.title.ifEmpty { first.title },
             h.author.ifEmpty { first.author }, firstImage,
             if (h.version == 8) h.index(248) else -1, if (h.version == 8) h.index(252) else -1,
-            h.index(244), flows.images)
+            h.index(244), flows.images, missing)
     }
 }

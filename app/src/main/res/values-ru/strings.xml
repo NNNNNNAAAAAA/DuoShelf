@@ -1125,6 +1125,8 @@
     <string name="language_failed">Не удалось изменить язык. Повторите попытку позже.</string>
     <string name="office_encrypted">Документ зашифрован. Откройте его в другом приложении.</string>
     <string name="mobi_invalid">Не удалось открыть книгу. Данные неполны или повреждены.</string>
+    <string name="mobi_partial">Часть текста отсутствует</string>
+    <string name="mobi_gap">[Повреждённый фрагмент текста пропущен.]</string>
     <string name="mobi_unsupported">Формат или вёрстка книги не поддерживается. Попробуйте другое приложение для чтения.</string>
     <string name="read_book">Читать %1$s</string>
     <string name="html_page">Страница</string>

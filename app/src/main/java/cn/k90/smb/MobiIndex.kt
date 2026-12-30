@@ -124,10 +124,26 @@ internal class MobiIndex(private val records: MobiRecords, private val valid: ()
         return if (withNames) List(strings) { read(index + 1 + pages + it) } else emptyList()
     }
 
+    // On recovery the suffix is positioned from FDST, independently of SKEL/FRAG.
+    // Only trust layouts whose downstream spans still land on complete markup.
+    private fun checkMarkup(data: ByteArray, start: Int, end: Int) {
+        fun space(i: Int) = when (data[i].toInt()) {
+            9, 10, 13, 32 -> true
+            else -> false
+        }
+        var a = start
+        var b = end
+        while (a < b && space(a)) a++
+        while (b > a && space(b - 1)) b--
+        mobiCheck(b - a >= 3 && data[a].toInt() == '<'.code && data[b - 1].toInt() == '>'.code)
+    }
+
     /** Rebuild each KF8 file in one forward pass. Overlapping ranges cannot multiply output. */
     fun assemble(book: MobiText): Map<Int, String> {
         val fragments = ArrayList<Fragment>()
         val bytes = book.bytes
+        val missing = book.missing
+        var moved: IntRange? = null
         if (book.version >= 8 && book.fragmentIndex >= 0) {
             require(book.skeletonIndex >= 0)
             rows(book.fragmentIndex, 32_768) { key, tags ->
@@ -141,7 +157,9 @@ internal class MobiIndex(private val records: MobiRecords, private val valid: ()
                 val count = tags.getValue(1).first()
                 val (first, length) = tags.getValue(6)
                 require(first >= previousEnd && length in 1..bytes.size - first && count <= fragments.size - part)
+                if (missing != null) mobiCheck(first == previousEnd)
                 val after = first + length
+                if (missing != null && after > missing.last) checkMarkup(bytes, first, after)
                 var used = 0
                 for (n in part until part + count) {
                     val frag = fragments[n]
@@ -160,7 +178,16 @@ internal class MobiIndex(private val records: MobiRecords, private val valid: ()
                     cursor += gap
                     out += gap
                     val start = after + frag.offset
+                    if (missing != null && start + frag.length > missing.last) {
+                        checkMarkup(bytes, start, start + frag.length)
+                    }
                     bytes.copyInto(rebuilt, out, start, start + frag.length)
+                    // A hole must be wholly inside one fragment. Never guess across a
+                    // skeleton, a second insertion point or a document boundary.
+                    if (missing != null && missing.first >= start && missing.last < start + frag.length) {
+                        val shift = first + out - start
+                        moved = missing.first + shift..missing.last + shift
+                    }
                     out += frag.length
                 }
                 bytes.copyInto(rebuilt, out, cursor, after)
@@ -169,6 +196,11 @@ internal class MobiIndex(private val records: MobiRecords, private val valid: ()
                 file++
             }
             require(part == fragments.size)
+            if (missing != null) mobiCheck(previousEnd == bytes.size)
+        }
+        if (missing != null) {
+            mobiCheck(moved != null)
+            book.missing = moved
         }
 
         // A missing or unreadable optional NCX must not prevent reading intact HTML.

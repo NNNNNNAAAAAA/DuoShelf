@@ -369,6 +369,36 @@ private fun ContentChecks.readNovel(name: String, local: Boolean) {
     note((if (local) "Local" else "SMB") + " TXT: >256 KiB, reflow, settings, close/reopen, final and previous chapter passed")
 }
 
+private fun ContentChecks.partialBook(name: String, local: Boolean) {
+    checkDocument(name) { doc ->
+        fun text() = doc.frame.all().filterIsInstance<ScrollView>().single()
+            .all().filterIsInstance<TextView>().singleOrNull()?.text?.toString().orEmpty()
+        waitFor("partial book warning") {
+            doc.hasWindowFocus() && has(msg(R.string.mobi_partial)) && text().isNotBlank()
+        }
+        val seen = StringBuilder()
+        repeat(5) {
+            var before = ""
+            ui { before = text() }
+            seen.append(before)
+            if ("落日映在水面" in seen) {
+                check("雾散了" in seen && msg(R.string.mobi_gap) in seen && "湖面清澈" in seen)
+                check("不应显示" !in seen && "残片" !in seen)
+                return@checkDocument
+            }
+            tap(doc, msg(R.string.next_page))
+            waitFor("next page or next chapter") { text().let { it.isNotBlank() && it != before } }
+        }
+        error("Unable to read past the damaged section")
+    }
+    checkDocument(name) { doc ->
+        waitFor("resume beyond damaged section") {
+            doc.hasWindowFocus() && has("落日映在水面") && has(msg(R.string.mobi_partial)) && !has(msg(R.string.mobi_gap))
+        }
+    }
+    note((if (local) "Local" else "SMB") + " AZW3: visible gap, following chapter and resume passed")
+}
+
 private fun ContentChecks.protectedBook(name: String) = checkDocument(name) {
     waitFor("protected book refused") {
         has(msg(R.string.ebook_encrypted)) && has(msg(R.string.open_in_app)) && !has("白鹭")
@@ -665,6 +695,9 @@ internal fun ContentChecks.readers(profile: Profile, login: Login, source: File)
     val epub = File(docs, "湖边散记.ePub").apply { writeBytes(ReaderFixtures.epub()) }
     val mobi = File(docs, "湖边散记.MOBI").apply { writeBytes(ReaderFixtures.kindle(false)) }
     val azw3 = File(docs, "湖边散记.azw3").apply { writeBytes(ReaderFixtures.kindle(true)) }
+    val partial = File(docs, "缺页示例.azw3").apply {
+        writeBytes(KindleFixtures.database(KindleFixtures.damagedRecords()))
+    }
     val locked = File(docs, "受保护.mobi").apply { writeBytes(ReaderFixtures.kindle(false, locked = true)) }
     val code = File(docs, "Lakes.kt").apply { writeText(ReaderFixtures.code) }
     val markdown = File(docs, "骑行笔记.MD").apply { writeText(ReaderFixtures.markdown) }
@@ -681,6 +714,7 @@ internal fun ContentChecks.readers(profile: Profile, login: Login, source: File)
     readPdf(pdf.name, true)
     readNovel(novel.name, true)
     for (book in listOf(epub, mobi, azw3)) readBook(book.name, true)
+    partialBook(partial.name, true)
     readCode(code.name, true)
     openMarkupSource(page.name)
     openMarkupSource(markdown.name)
@@ -691,7 +725,7 @@ internal fun ContentChecks.readers(profile: Profile, login: Login, source: File)
     readPdf(broken.name, true, broken = true)
     check(epub.readBytes().contentEquals(original))
     remoteTree(login, "scratch").use { tree ->
-        for (file in listOf(pdf, epub, mobi, azw3, locked, code, page, markdown, novel) + office) tree.write("/" + file.name, file.length(), {}) { it.write(file.readBytes()) }
+        for (file in listOf(pdf, epub, mobi, azw3, partial, locked, code, page, markdown, novel) + office) tree.write("/" + file.name, file.length(), {}) { it.write(file.readBytes()) }
     }
     val share = Place.Share(profile.id, "scratch", "")
     val sibling = File(source, "排序对照").apply { check(mkdir()) }
@@ -700,6 +734,7 @@ internal fun ContentChecks.readers(profile: Profile, login: Login, source: File)
     readPdf(pdf.name, false)
     readNovel(novel.name, false)
     for (book in listOf(epub, mobi, azw3)) readBook(book.name, false)
+    partialBook(partial.name, false)
     val bookmark = Favorite.Network(share.copy(path = epub.name), false)
     val favorites = FavoriteStore(context)
     favorites.set(listOf(bookmark), true)

@@ -160,3 +160,31 @@ internal class MobiHuff(records: MobiRecords, offset: Int, count: Int, private v
         return used
     }
 }
+
+/** Keep only complete paragraphs on the clean sides of a single damaged boundary.
+ * The first record has no trustworthy end marker. Never publish its speculative tail.
+ * The second record has a valid trailer, so its retained bytes are anchored at the end. */
+internal fun MobiHuff.recoverParagraphs(left: ByteArray, right: ByteArray, flags: Int,
+                                       block: ByteArray, size: Int, recordSize: Int): IntRange {
+    val boundary = Regex("""</p>\s*(?=<p[\s>])""", RegexOption.IGNORE_CASE)
+    val leftSize = decode(left, left.size, block)
+    mobiCheck(leftSize in 1..2 * recordSize)
+    val start = String(block, 0, leftSize, Charsets.UTF_8)
+    val bad = start.indexOf('\uFFFD')
+    mobiCheck(bad > 0)
+    val before = boundary.findAll(start.substring(0, bad)).lastOrNull()?.range?.last ?: -1
+    mobiCheck(before >= 0)
+    val head = start.substring(0, before + 1).toByteArray()
+
+    val rightSize = decode(right, mobiPayloadEnd(right, flags), block)
+    mobiCheck(rightSize in 1..2 * recordSize)
+    val end = String(block, 0, rightSize, Charsets.UTF_8)
+    val after = boundary.find(end, end.lastIndexOf('\uFFFD') + 1)?.range?.last ?: -1
+    mobiCheck(after >= 0)
+    val tail = end.substring(after + 1).toByteArray()
+    mobiCheck(head.size <= recordSize && tail.size <= recordSize && head.size + tail.size < size)
+    head.copyInto(block)
+    block.fill(32, head.size, size - tail.size)
+    tail.copyInto(block, size - tail.size)
+    return head.size until size - tail.size
+}

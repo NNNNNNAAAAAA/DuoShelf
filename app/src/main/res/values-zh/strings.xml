@@ -1125,6 +1125,8 @@
     <string name="language_failed">无法更改语言，请稍后重试</string>
     <string name="office_encrypted">文档已加密，请用其他应用打开</string>
     <string name="mobi_invalid">无法打开此电子书，数据不完整或已损坏</string>
+    <string name="mobi_partial">部分正文缺失</string>
+    <string name="mobi_gap">〔此处数据损坏，已跳过部分正文〕</string>
     <string name="mobi_unsupported">暂不支持这本书的格式或排版，请用其他阅读器打开</string>
     <string name="read_book">阅读 %1$s</string>
     <string name="html_page">网页</string>

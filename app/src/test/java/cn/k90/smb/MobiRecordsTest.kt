@@ -1,5 +1,6 @@
 package cn.k90.smb
 
+import cn.k90.smb.KindleFixtures.huffTable
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -43,17 +44,8 @@ class MobiRecordsTest : LocalizedTest() {
         }.array()
     }
 
-    private fun database(vararg records: ByteArray): File {
-        val out = ByteBuffer.allocate(80 + 8 * records.size + records.sumOf { it.size })
-        out.position(60)
-        out.put("BOOKMOBI".toByteArray())
-        out.putShort(76, records.size.toShort())
-        out.position(80 + 8 * records.size)
-        records.forEachIndexed { index, data ->
-            out.putInt(78 + 8 * index, out.position())
-            out.put(data)
-        }
-        return folder.newFile().also { it.writeBytes(out.array()) }
+    private fun database(vararg records: ByteArray): File = folder.newFile().also {
+        it.writeBytes(KindleFixtures.database(records.asList()))
     }
 
     private fun File.book() = MobiRecords(this).use { it.read { true } }
@@ -141,15 +133,6 @@ class MobiRecordsTest : LocalizedTest() {
             assertEquals("作者", book.author)
         }
     }
-
-    private fun huffTable() = ByteBuffer.allocate(1304).apply {
-        put("HUFF".toByteArray())
-        putInt(24)
-        putInt(24)
-        putInt(1048)
-        position(24)
-        repeat(256) { putInt(0xff88) } // Eight-bit code. FF denotes entry 0, FE denotes entry 1, etc.
-    }.array()
 
     private fun dictionary(first: ByteArray, second: ByteArray, literal: Boolean) =
         ByteBuffer.allocate(24 + first.size + second.size).apply {

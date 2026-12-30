@@ -1,5 +1,7 @@
 package cn.k90.smb
 
+import java.nio.ByteBuffer
+import java.nio.CharBuffer
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.AttributesImpl
 
@@ -59,6 +61,20 @@ internal class MobiMarkup(private val book: MobiText) {
 
     private fun at(p: Int) = raw[p].toInt().toChar()
 
+    // Validate the entire reconstructed stream with bounded memory only on recovery.
+    // A second damaged region must not show up as replacement characters in later chapters.
+    private fun validateRecovered(valid: () -> Boolean) {
+        val input = ByteBuffer.wrap(raw)
+        val chars = CharBuffer.allocate(4096)
+        val decoder = Charsets.UTF_8.newDecoder()
+        do {
+            if (!valid()) throw Stopped()
+            chars.clear()
+            val result = decoder.decode(input, chars, true)
+            mobiCheck(!result.isError)
+        } while (result.isOverflow)
+    }
+
     private fun walk(first: Int, end: Int, valid: () -> Boolean,
                      tag: (Int, String, Boolean, Attributes) -> Unit, text: (Int, Int) -> Unit) {
         var i = first
@@ -103,6 +119,7 @@ internal class MobiMarkup(private val book: MobiText) {
             }
             require(i - attr <= 64 * KIB)
             val until = i
+            if (book.missing != null) mobiCheck(i < end && at(i) == '>')
             if (i < end && at(i) == '>') i++
             if (skip != null) {
                 if (close && name == skip) skip = null
@@ -121,6 +138,9 @@ internal class MobiMarkup(private val book: MobiText) {
     /** Keep offsets only. A second walk decodes the chosen chapter and fetches no other pictures. */
     fun chapters(toc: Map<Int, String>, valid: () -> Boolean): List<MobiChapter> {
         val result = mutableListOf<MobiChapter>()
+        val gap = book.missing
+        if (gap != null) validateRecovered(valid)
+        var gapVisible = gap == null
         val links = toc.entries.iterator()
         var link = if (links.hasNext()) links.next() else null
         var first = 0
@@ -166,6 +186,12 @@ internal class MobiMarkup(private val book: MobiText) {
             }
         }, text = { a, b ->
             anchor(a)
+            if (gap != null && gap.first in a until b) {
+                // A fragment insertion may move the gap, never let it hide adjacent text.
+                mobiCheck((a until b).all { at(it).isWhitespace() })
+                gapVisible = true
+                content = true
+            }
             if (excerpt.isEmpty() || heading || !content) {
                 val line = unescape(String(raw, a, b - a, book.charset)).trim { it.isWhitespace() || it == '\uFEFF' || it < ' ' }
                 if (line.isNotEmpty()) {
@@ -176,6 +202,7 @@ internal class MobiMarkup(private val book: MobiText) {
             }
         })
         split(raw.size)
+        mobiCheck(gapVisible)
         if (result.isEmpty()) throw LocalFailure(msg(R.string.mobi_unsupported))
         return result
     }
@@ -191,7 +218,9 @@ internal class MobiMarkup(private val book: MobiText) {
             }
         }, text = { a, b ->
             if (!body.truncated) {
-                val value = unescape(String(raw, a, b - a, book.charset)).replace("\u0000", "")
+                val gap = book.missing
+                val value = if (gap != null && gap.first in a until b) msg(R.string.mobi_gap)
+                    else unescape(String(raw, a, b - a, book.charset)).replace("\u0000", "")
                 // Preserve preformatted text and runs of short verse lines. Ignore HTML indentation.
                 val verse = '\n' in value && value.lineSequence().take(10).count { it.trim().length in 1..32 } >= 4
                 if (pre || verse) value.lineSequence().forEachIndexed { index, line ->
@@ -201,7 +230,8 @@ internal class MobiMarkup(private val book: MobiText) {
             }
         })
         body.end("body")
-        val note = listOf(if (book.version >= 8) "AZW3 / KF8" else "MOBI", book.title, book.author,
+        val note = listOf(if (book.missing != null) msg(R.string.mobi_partial) else "",
+            if (book.version >= 8) "AZW3 / KF8" else "MOBI", book.title, book.author,
             if (body.truncated) msg(R.string.chapter_truncated) else "").filter { it.isNotBlank() }.joinToString(" · ")
         val pages = body.pages(part.label)
         val first = pages.first()

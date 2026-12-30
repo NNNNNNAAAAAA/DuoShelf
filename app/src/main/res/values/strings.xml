@@ -1125,6 +1125,8 @@
     <string name="language_failed">Cannot change language. Try again later.</string>
     <string name="office_encrypted">Encrypted document. Use another app.</string>
     <string name="mobi_invalid">Cannot open this book. Its data is incomplete or damaged.</string>
+    <string name="mobi_partial">Some text missing</string>
+    <string name="mobi_gap">[Part of the text is damaged and was skipped.]</string>
     <string name="mobi_unsupported">This book uses an unsupported format or layout. Try another reader.</string>
     <string name="read_book">Read %1$s</string>
     <string name="html_page">Page</string>
