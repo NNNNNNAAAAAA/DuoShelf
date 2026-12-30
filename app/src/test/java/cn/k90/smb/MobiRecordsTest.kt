@@ -73,6 +73,48 @@ class MobiRecordsTest : LocalizedTest() {
         assertEquals("€ é", String(legacy.bytes, legacy.charset))
     }
 
+    @Test fun standalonePaddingIsCheckedBeforeReadingOverlapOrCompressedData() {
+        for (pad in 1..3) {
+            val text = ByteArray(7 - pad) { 65 }
+            val raw = text + bytes(0) // Empty UTF-8 overlap for the text record only.
+            val h = header(text.size, 2, version = 7, extra = 1).field(108, 3)
+            val decoded = database(h, raw, ByteArray(pad), bytes(1)).book()
+            assertArrayEquals(text, decoded.bytes)
+            assertEquals(3, decoded.firstImage)
+        }
+        // The size for alignment is the stored length, not the decompressed byte count.
+        val palm = header(2, 2, method = 2)
+        assertArrayEquals(bytes(32, 65), database(palm, bytes(0xc1), ByteArray(3)).book().bytes)
+    }
+
+    @Test fun hybridPaddingIsRelativeToTheChosenEditionsFirstTextRecord() {
+        val old = header(2, 2, version = 7, extra = 1, metadata = listOf(121 to int(5))).field(108, 3)
+        val modern = header(3, 2, version = 8, extra = 1).field(192, 3).field(196, 2)
+        val body = "文".toByteArray()
+        val text = body + bytes(65, 66, 0)
+        val table = "FDST".toByteArray() + int(12) + int(2) + int(0) + int(3) + int(3) + int(5)
+        val mixed = database(old, bytes(65, 66, 0), bytes(0), bytes(1, 2, 3), "BOUNDARY".toByteArray(),
+            modern, text, bytes(0, 0), table).book()
+        assertEquals(8, mixed.version)
+        assertEquals(3, mixed.firstImage)
+        assertArrayEquals(body, mixed.bytes)
+    }
+
+    @Test fun paddingCannotMaskBadRecordsOrIncompleteFlows() {
+        val h = header(2, 2, extra = 1)
+        val text = bytes(65, 66, 0)
+        for (trailer in listOf(bytes(), bytes(1), bytes(0, 0), ByteArray(5))) {
+            assertEquals(msg(R.string.mobi_invalid), database(h, text, trailer).failure())
+        }
+        database(header(1, 2), bytes(65), bytes(0, 1, 0)).failure()
+        database(header(2, 3, extra = 1), text, bytes(0), bytes(0)).failure()
+        database(header(2, 3, extra = 1), bytes(65, 0), bytes(0), bytes(66, 0)).failure()
+        database(header(3, 2, extra = 1), text, bytes(0)).failure()
+        val modern = header(2, 2, version = 8, extra = 1).field(192, 3).field(196, 2)
+        val fdst = "FDST".toByteArray() + int(12) + int(2) + int(0) + int(2) + int(2) + int(4)
+        database(modern, text, bytes(0), fdst).failure()
+    }
+
     @Test fun hybridSelectsNewTextWithSharedImagesAndRelativeIndexes() {
         val legacy = header(1, metadata = listOf(100 to "作者".toByteArray(), 121 to int(4))).field(108, 2)
         val body = "<html>新版</html>".toByteArray()

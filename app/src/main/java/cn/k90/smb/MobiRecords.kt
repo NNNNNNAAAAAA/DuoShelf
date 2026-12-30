@@ -247,6 +247,14 @@ internal class MobiRecords(file: File) : Closeable {
             if (!valid()) throw Stopped()
             val data = record(h.base + i, minOf(budget, 128 * KIB))
             budget -= data.size
+            // Some writers count a separate zero-filled record that aligns the stored
+            // text region to four bytes. It has no overlap marker or compressed payload.
+            if (flows.written == total) {
+                val stored = offsets[h.base + i + 1] - offsets[h.base + 1]
+                mobiCheck(i == h.textCount && data.size in 1..3 && stored % 4L == 0L &&
+                    data.all { it == 0.toByte() })
+                break
+            }
             val end = mobiPayloadEnd(data, h.flags)
             val size = when {
                 huff != null -> huff.decode(data, end, block)

@@ -114,10 +114,14 @@ internal object ReaderFixtures {
             $boundary<h1>雨后的栈道</h1><p>午后的阵雨停了。</p><p>木栈道上留下了深深浅浅的水印。</p>
             </body></html>""".toByteArray()
         val title = "湖边散记".toByteArray()
+        // Include the UTF-8 overlap marker and, when needed, a separate alignment record.
+        val textRecords = mutableListOf(content + byteArrayOf(0))
+        val padding = (4 - textRecords.first().size % 4) % 4
+        if (padding != 0) textRecords.add(ByteArray(padding))
         val header = ByteBuffer.allocate(280 + title.size).apply {
             putShort(0, 1)
             putInt(4, content.size)
-            putShort(8, 1)
+            putShort(8, textRecords.size.toShort())
             putShort(10, 4096)
             if (locked) putShort(12, 2)
             position(16)
@@ -127,16 +131,18 @@ internal object ReaderFixtures {
             putInt(36, if (kf8) 8 else 6)
             putInt(84, 280)
             putInt(88, title.size)
-            putInt(108, 2)
+            putInt(108, 1 + textRecords.size)
+            putShort(242, 1)
             position(280)
             put(title)
         }.array()
-        val records = listOf(header, content, landscapePng())
-        return ByteBuffer.allocate(104 + records.sumOf { it.size }).apply {
+        val records = listOf(header) + textRecords + listOf(landscapePng())
+        val start = 80 + records.size * 8
+        return ByteBuffer.allocate(start + records.sumOf { it.size }).apply {
             position(60)
             put("BOOKMOBI".toByteArray())
             putShort(76, records.size.toShort())
-            position(104)
+            position(start)
             records.forEachIndexed { index, bytes ->
                 putInt(78 + index * 8, position())
                 put(bytes)
