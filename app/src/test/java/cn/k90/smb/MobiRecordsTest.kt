@@ -86,15 +86,18 @@ class MobiRecordsTest : LocalizedTest() {
         val kf8 = header(text.size, 2, version = 8, metadata = listOf(503 to "书名".toByteArray()))
             .field(192, 3).field(196, 4).field(244, 4).field(248, 5).field(252, 6)
         val split = body.size + css.size + 3
-        val file = database(legacy, bytes(65), bytes(1), "BOUNDARY".toByteArray(),
-            kf8, text.copyOf(split), text.copyOfRange(split, text.size), table, bytes(1), bytes(2), bytes(3))
-        val book = file.book()
-        assertArrayEquals(body, book.bytes)
-        assertEquals(mapOf(2 to 2), book.flowImages)
-        assertEquals(listOf(8, 2, 8, 9, 10), listOf(book.version, book.firstImage,
-            book.tocIndex, book.fragmentIndex, book.skeletonIndex))
-        assertEquals("书名", book.title)
-        assertEquals("作者", book.author)
+        for (length in listOf(text.size, body.size)) {
+            val file = database(legacy, bytes(65), bytes(1), "BOUNDARY".toByteArray(),
+                kf8.copyOf().field(4, length), text.copyOf(split), text.copyOfRange(split, text.size),
+                table, bytes(1), bytes(2), bytes(3))
+            val book = file.book()
+            assertArrayEquals(body, book.bytes)
+            assertEquals(mapOf(2 to 2), book.flowImages)
+            assertEquals(listOf(8, 2, 8, 9, 10), listOf(book.version, book.firstImage,
+                book.tocIndex, book.fragmentIndex, book.skeletonIndex))
+            assertEquals("书名", book.title)
+            assertEquals("作者", book.author)
+        }
     }
 
     private fun huffTable() = ByteBuffer.allocate(1304).apply {
@@ -137,6 +140,40 @@ class MobiRecordsTest : LocalizedTest() {
         table.field(24 + 255 * 4, 9).field(1048 + 8 * 8, 511).field(1048 + 8 * 8 + 4, 511)
         val slow = database(h.field(4, 1), bytes(255, 128), table, literal, phrase).book()
         assertArrayEquals(bytes(88), slow.bytes)
+    }
+
+    @Test fun kf8HuffHeaderMayCountOnlyMarkupWhileTextRecordsIncludeExtraFlows() {
+        val body = "<html><body>正文</body></html>".toByteArray()
+        val css = "p { color: red }".toByteArray()
+        val svg = """<svg><image href="kindle:embed:0001"/></svg>""".toByteArray()
+        val afterCss = body.size + css.size
+        val total = afterCss + svg.size
+        val table = "FDST".toByteArray() + int(12) + int(3) + int(0) + int(body.size) +
+            int(body.size) + int(afterCss) + int(afterCss) + int(total)
+        for (length in listOf(body.size, total)) {
+            val h = header(length, 2, method = 17480, version = 8).field(112, 3).field(116, 3)
+                .field(192, 6).field(196, 3).field(108, 7)
+            val book = database(h, bytes(255, 254), bytes(253), huffTable(),
+                dictionary(body, css, true), dictionary(svg, bytes(65), true), table, bytes(1)).book()
+            assertArrayEquals(body, book.bytes)
+            assertEquals(mapOf(2 to 7), book.flowImages)
+        }
+    }
+
+    @Test fun kf8PrimaryLengthStillRequiresContiguousBoundedAndCompleteFlows() {
+        val h = header(2, version = 8).field(192, 2).field(196, 2)
+        val data = bytes(65, 66, 67, 68)
+        val table = "FDST".toByteArray() + int(12) + int(2) + int(0) + int(2) + int(2) + int(4)
+        assertArrayEquals(bytes(65, 66), database(h, data, table).book().bytes)
+        database(h, data.copyOf(3), table).failure()
+        database(h, data.copyOf(5), table).failure()
+        database(h.copyOf().field(4, 3), data, table).failure()
+        database(h, data, table.copyOf().field(20, 1)).failure()
+        database(h, data, table.copyOf().field(20, 3)).failure()
+        database(h, data, table.copyOf().field(24, 1)).failure()
+        database(h, data, table.copyOf().field(24, 64 * KIB + 1)).failure()
+        assertEquals(msg(R.string.document_too_large),
+            database(h, data, table.copyOf().field(24, 16 * MIB + 1)).failure())
     }
 
     @Test fun encryptedEditionsAreRefusedBeforeDecoding() {

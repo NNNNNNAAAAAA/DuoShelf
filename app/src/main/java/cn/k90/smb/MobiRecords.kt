@@ -161,19 +161,20 @@ internal class MobiRecords(file: File) : Closeable {
                 val at = 12 + i * 8
                 mobiCheck(table.mobiInt(at) == previous)
                 val stop = table.mobiInt(at + 4)
-                mobiCheck(stop in previous..length)
+                mobiCheck(stop >= previous)
                 ends[i] = stop
                 previous = stop
             }
-            mobiCheck(previous == length && table.mobiInt(16) > 0)
+            // Some KF8 writers count only the primary markup in the PalmDOC header.
+            // FDST covers every flow, including the styles and images following it.
+            mobiCheck(ends.first() > 0 && (length == ends.first() || length == ends.last()))
             return ends
         }
     }
 
     /** Ordered FDST endpoints allow decoding the text once, retaining no CSS or SVG payload. */
-    private inner class Flows(h: Header, private val firstImage: Int) {
-        private val ends = h.endpoints()
-        val primary = ByteArray(ends[0])
+    private inner class Flows(private val ends: IntArray, private val firstImage: Int) {
+        val primary = ByteArray(ends.first())
         val images = mutableMapOf<Int, Int>()
         private val buffer = ByteArray(16 * KIB)
         private var flow = 0
@@ -229,15 +230,17 @@ internal class MobiRecords(file: File) : Closeable {
             mobiCheck(record(next - 1, 32).mobiMagic(0, "BOUNDARY"))
             Header(next).also { mobiCheck(it.version == 8) }
         } else first
-        mobiLimit(h.length in 1..16 * MIB)
-        mobiCheck(h.length.toLong() <= h.textCount * 64L * KIB)
+        val ends = h.endpoints()
+        val total = ends.last()
+        mobiLimit(total in 1..16 * MIB)
+        mobiCheck(total.toLong() <= h.textCount * 64L * KIB)
         val huff = when (h.compression) {
             1, 2 -> null
             17480 -> MobiHuff(this, h.index(112), h.field(116), valid)
             else -> throw LocalFailure(msg(R.string.mobi_unsupported))
         }
         val firstImage = first.index(108).takeIf { it >= 0 } ?: h.index(108)
-        val flows = Flows(h, firstImage)
+        val flows = Flows(ends, firstImage)
         val block = ByteArray(64 * KIB)
         var budget = 32 * MIB
         for (i in 1..h.textCount) {
@@ -250,10 +253,10 @@ internal class MobiRecords(file: File) : Closeable {
                 h.compression == 2 -> mobiPalm(data, end, block)
                 else -> end
             }
-            mobiCheck(size in 1..minOf(block.size, h.length - flows.written))
+            mobiCheck(size in 1..minOf(block.size, total - flows.written))
             flows.append(if (h.compression == 1) data else block, size)
         }
-        mobiCheck(flows.written == h.length)
+        mobiCheck(flows.written == total)
         if (!valid()) throw Stopped()
         return MobiText(flows.primary, h.charset, h.version, h.title.ifEmpty { first.title },
             h.author.ifEmpty { first.author }, firstImage,
