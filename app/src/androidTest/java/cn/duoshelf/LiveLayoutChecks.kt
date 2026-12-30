@@ -1,5 +1,6 @@
 package cn.duoshelf
 
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.View.MeasureSpec
@@ -52,21 +53,38 @@ internal fun LayoutChecks.exerciseChanges(tab: Tab, profile: Profile, source: Fi
     }
     if (!screen.tv) {
         val prior = screen.favorites.snapshot()
-        for (add in listOf(true, false)) {
-            lateinit var ref: Favorite.Local
-            ui {
-                val list = grid()
-                val entry = entryAt(list.firstVisiblePosition + 1)
-                ref = Favorite.Local(requireNotNull(entry.file))
-                val label = (if (add) msg(R.string.add_favorite) + " · " else msg(R.string.remove_favorite) + " · ") + entry.item.name
-                val button = list.getChildAt(1).all().first { it.contentDescription == label }
-                tapRow(list, button)
+        fun checkStar(count: Int, fast: Boolean) {
+            waitFor("scrollbar at $count items") { grid().count == count && grid().isFastScrollEnabled == fast }
+            for (add in listOf(true, false)) {
+                lateinit var ref: Favorite.Local
+                ui {
+                    val list = grid()
+                    val entry = entryAt(list.firstVisiblePosition + 1)
+                    ref = Favorite.Local(requireNotNull(entry.file))
+                    val label = (if (add) msg(R.string.add_favorite) + " · " else msg(R.string.remove_favorite) + " · ") + entry.item.name
+                    val button = list.getChildAt(1).all().first { it.contentDescription == label }
+                    val bounds = Rect(0, 0, button.width, button.height)
+                    list.offsetDescendantRectToMyCoords(button, bounds)
+                    val gap = list.width - bounds.right
+                    val target = button.context.dp(48)
+                    check(bounds.width() >= target && bounds.height() >= target)
+                    check(gap >= list.verticalScrollbarWidth && gap >= button.context.dp(if (fast) 48 else 24))
+                    if (!fast) check(gap < target)
+                    if (add) note("Phone list: $count rows, fast=$fast, star width=$target px, trailing gap=$gap px")
+                    tapRow(list, button, nearRightEdge = add)
+                }
+                waitFor("scrolling star toggle") { screen.favorites.snapshot() == if (add) prior + ref else prior }
+                stable(anchored)
+                check(tab.at == Place.Device(watched) && !tab.choosing)
             }
-            waitFor("scrolling star toggle") { screen.favorites.snapshot() == if (add) prior + ref else prior }
-            stable(anchored)
-            check(tab.at == Place.Device(watched) && !tab.choosing)
         }
-        note("Phone star after scrolling: exact item, second tap and unchanged pixel offset passed")
+        checkStar(96, false)
+        val extras = List(105) { File(watched, "extra-$it.txt").apply { check(createNewFile()) } }
+        checkStar(201, true)
+        frame("star-fast-scroll")
+        check(extras.last().delete())
+        checkStar(200, false)
+        note("Phone star: right edge and center taps, exact file and scroll offset across fast scroll changes passed")
     }
     val early = File(watched, "000-new.txt").apply { writeText("new") }
     if (screen.tv) {

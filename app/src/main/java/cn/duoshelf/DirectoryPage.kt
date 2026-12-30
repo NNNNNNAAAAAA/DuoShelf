@@ -214,6 +214,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
 
     var scrolling = false
     var touching = false
+    fun useFastScroll() = !tv && tab.rows.size > 200
     val grid = object : DirectoryGrid(ctx) {
         override fun dispatchTouchEvent(event: MotionEvent): Boolean {
             when (event.actionMasked) {
@@ -240,7 +241,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
         background = shape(card, 18)
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         isFocusable = true
-        isFastScrollEnabled = tab.rows.size > 200 && !tv
+        isFastScrollEnabled = useFastScroll()
         overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
     }
     val empty = column().apply {
@@ -343,6 +344,13 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 view
             }
             val (thumbnail, texts, star) = tile.tag as EntryViews
+            if (touchStars) {
+                // Fast scrolling can intercept a full 48dp strip even with a thin thumb.
+                // Recheck recycled rows when a live directory crosses the threshold.
+                val end = maxOf(dp(if (useFastScroll()) 48 else 24), grid.verticalScrollbarWidth)
+                if (tile.paddingEnd != end)
+                    tile.setPaddingRelative(tile.paddingStart, tile.paddingTop, end, tile.paddingBottom)
+            }
             thumbnail?.bind(item, data.file, type == Category.VIDEO.ordinal + 3,
                 if (remoteImages && !item.unsafe && validName(item.name))
                     ViewerFile(item, remote = Remote(profile.server, remote.share, child(remote.path, item.name)),
@@ -443,7 +451,7 @@ internal fun MainActivity.directoryPage(tab: Tab): View = with(ui) {
                 } else {
                     displayed = rows
                     selectButton?.text = selectTitle()
-                    grid.isFastScrollEnabled = rows.size > 200 && !tv
+                    grid.isFastScrollEnabled = useFastScroll()
                     adapter.notifyDataSetChanged()
                     if (wasEmpty && shown.isNotEmpty() && tv && workspace.current == tab && !tab.searching)
                         grid.requestFocus()

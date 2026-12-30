@@ -246,12 +246,13 @@ internal class LayoutChecks(internal val runner: Instrumentation, internal val n
     }
 
     /** Dispatch touches to the list itself so a star cannot swallow taps on the rest of the row. */
-    internal fun tapRow(list: GridView, view: View) {
+    internal fun tapRow(list: GridView, view: View, nearRightEdge: Boolean = false) {
         val point = IntArray(2)
         val parent = IntArray(2)
         view.getLocationInWindow(point)
         list.getLocationInWindow(parent)
-        val x = point[0] - parent[0] + view.width / 2f
+        val offset = if (nearRightEdge) view.width - view.context.dp(2).toFloat() else view.width / 2f
+        val x = point[0] - parent[0] + offset
         val y = point[1] - parent[1] + view.height / 2f
         check(x in 0f..list.width.toFloat() && y in 0f..list.height.toFloat())
         val start = SystemClock.uptimeMillis()
