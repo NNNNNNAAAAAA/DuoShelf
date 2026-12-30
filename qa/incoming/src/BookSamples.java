@@ -1,4 +1,4 @@
-package cn.k90.incomingfixture;
+package cn.duoshelf.incomingfixture;
 
 import java.io.IOException;
 import java.io.OutputStream;

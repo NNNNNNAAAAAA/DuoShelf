@@ -37,7 +37,7 @@ def checksums(path):
 def verify(args):
     record = json.loads(read(args.result))
     require(record["senderUid"] != record["targetUid"], "Expected distinct UIDs")
-    require(record["target"] in ("cn.k90.smb", "cn.k90.smb.qa"), "Unexpected target")
+    require(record["target"] in ("cn.duoshelf", "cn.duoshelf.qa"), "Unexpected target")
     require(not args.test or record["test"] == args.test, "Stale result from another test")
     require(not args.target or record["target"] == args.target, "Stale result from another target")
     require(not args.route or record["route"] == args.route, "Unexpected route")

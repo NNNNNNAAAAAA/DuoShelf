@@ -1,4 +1,4 @@
-package cn.k90.incomingfixture;
+package cn.duoshelf.incomingfixture;
 
 import android.app.Activity;
 import android.content.ClipData;
@@ -17,7 +17,7 @@ import java.util.UUID;
 
 /** An independent UID. Only predeclared synthetic cases can be sent, and only to the two DuoShelf packages. */
 public final class SendActivity extends Activity {
-    static final String RECEIVER = "cn.k90.smb.IncomingActivity";
+    static final String RECEIVER = "cn.duoshelf.IncomingActivity";
     static final int READ = Intent.FLAG_GRANT_READ_URI_PERMISSION;
     private static final String[] MIMES = {
         "text/plain", "text/markdown", "text/html", "application/xhtml+xml", "application/json", "application/xml",
@@ -47,14 +47,14 @@ public final class SendActivity extends Activity {
             return;
         }
         id = UUID.randomUUID().toString().replace("-", "");
-        target = option("target", "cn.k90.smb.qa");
+        target = option("target", "cn.duoshelf.qa");
         String test = option("test", "resolver");
         String route = option("route", "explicit");
         JSONObject log = Audit.object("id", id, "test", test, "route", route,
                 "target", target, "senderUid", Process.myUid());
         String result;
         try {
-            if (!target.equals("cn.k90.smb.qa") && !target.equals("cn.k90.smb"))
+            if (!target.equals("cn.duoshelf.qa") && !target.equals("cn.duoshelf"))
                 throw new IllegalArgumentException("Only DuoShelf and its QA package");
             if (!route.equals("implicit") && !route.equals("explicit")) throw new IllegalArgumentException("route");
             Audit.event(this, id, "sender-start", test, Process.myUid());
@@ -131,7 +131,7 @@ public final class SendActivity extends Activity {
             return request;
         }
         if (test.equals("bad-scheme")) {
-            Uri unsupported = Uri.parse("android.resource://cn.k90.incomingfixture/0");
+            Uri unsupported = Uri.parse("android.resource://cn.duoshelf.incomingfixture/0");
             Intent request = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, unsupported);
             request.setClipData(ClipData.newRawUri("invalid", unsupported));
             return request;

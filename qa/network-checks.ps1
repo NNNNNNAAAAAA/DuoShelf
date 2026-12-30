@@ -43,7 +43,7 @@ try {
     }
     $sockets | ForEach-Object { $_.Stop() }
     $portList = $ports -join ','
-    $log = & $adb -s $serial shell am instrument -w -e mode protocols -e ports $portList -e token $token -e digest $fields[5] -e cert $fields[6] @extra cn.k90.smb.qa.test/cn.k90.smb.DeviceChecks
+    $log = & $adb -s $serial shell am instrument -w -e mode protocols -e ports $portList -e token $token -e digest $fields[5] -e cert $fields[6] @extra cn.duoshelf.qa.test/cn.duoshelf.DeviceChecks
     $log | ForEach-Object {$_.Replace($token,'[temporary test token]')}
     if ($LASTEXITCODE -or (($log -join ' ') -notmatch 'DUOSHELF_QA_PASS')) {throw 'Protocol test failed'}
 } finally {

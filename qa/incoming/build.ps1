@@ -10,7 +10,7 @@ $sdk = if (Test-Path -LiteralPath "$local\sdk\platforms\android-36\android.jar")
 $bt = Join-Path $sdk 'build-tools\36.0.0'
 $android = Join-Path $sdk 'platforms\android-36\android.jar'
 $out = Join-Path $local 'incoming-qa\build'
-$classes = Join-Path $out 'classes'
+$classes = Join-Path $out 'classes-cn.duoshelf'
 $dex = Join-Path $out 'dex'
 $apk = Join-Path $local 'incoming-qa\IncomingFixture.apk'
 foreach ($dir in @($out,$classes,$dex)) {

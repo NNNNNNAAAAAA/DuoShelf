@@ -1,0 +1,8 @@
+{
+  "packageName": "cn.k90.smb",
+  "version": "1.1.15",
+  "versionCode": 10115,
+  "size": 8398385,
+  "sha256": "100209bf9dd7cb4ba539a63de3053d52ad8a4bbaf6cd5935d8583535c4e77ccf",
+  "notes": "这是旧包名最后一个兼容版本。1.2.0 起请从 GitHub 发行页手动安装 DuoShelf-Android，确认新版能访问所需文件后再处理旧版。旧版连接、收藏和进度保留在旧应用内。\n\nLast compatible release for the old package. Install DuoShelf-Android separately from GitHub Releases. Keep the old app until you have checked your files and settings."
+}

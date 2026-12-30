@@ -3,15 +3,15 @@ plugins {
 }
 
 android {
-    namespace = "cn.k90.smb"
+    namespace = "cn.duoshelf"
     compileSdk = 36
     defaultConfig {
-        applicationId = "cn.k90.smb"
+        applicationId = "cn.duoshelf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10115
-        versionName = "1.1.15"
-        testInstrumentationRunner = "cn.k90.smb.DeviceChecks"
+        versionCode = 10200
+        versionName = "1.2.0"
+        testInstrumentationRunner = "cn.duoshelf.DeviceChecks"
     }
     buildTypes {
         create("qa") {

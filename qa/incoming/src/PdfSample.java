@@ -1,4 +1,4 @@
-package cn.k90.incomingfixture;
+package cn.duoshelf.incomingfixture;
 
 import android.graphics.Canvas;
 import android.graphics.Paint;

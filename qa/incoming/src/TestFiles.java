@@ -1,4 +1,4 @@
-package cn.k90.incomingfixture;
+package cn.duoshelf.incomingfixture;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -30,7 +30,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 public final class TestFiles extends ContentProvider {
-    static final String AUTHORITY = "cn.k90.incomingfixture.files";
+    static final String AUTHORITY = "cn.duoshelf.incomingfixture.files";
     static final String TEXT = "跨应用收件测试\n玉兰花开 · 你好，世界！\nDuoShelf-TEXT-914\n";
     static final String PURE = "分享给双栖文件的纯文字\nDuoShelf-PLAIN-517\n";
     static final String MARKDOWN = "# 湖畔骑行手记\n"

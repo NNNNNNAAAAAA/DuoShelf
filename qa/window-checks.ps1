@@ -8,22 +8,22 @@ if ($serial -notmatch '^emulator-[0-9]+$' -or
 }
 
 function Get-DuoShelfWindowState {
-    $record = (Invoke-CheckedAdb shell dumpsys activity activities cn.k90.smb | Out-String)
-    $task = [regex]::Match($record,'\* Task\{[^#]*#(\d+) type=standard A=\d+:cn\.k90\.smb .+?mode=(\w+)')
-    if (!$task.Success -or $record -notmatch 'topResumedActivity=.+cn\.k90\.smb/\.MainActivity') {
+    $record = (Invoke-CheckedAdb shell dumpsys activity activities cn.duoshelf | Out-String)
+    $task = [regex]::Match($record,'\* Task\{[^#]*#(\d+) type=standard A=\d+:cn\.duoshelf .+?mode=(\w+)')
+    if (!$task.Success -or $record -notmatch 'topResumedActivity=.+cn\.duoshelf/\.MainActivity') {
         throw 'Start the installed release of DuoShelf and leave its main window in the foreground.'
     }
     [pscustomobject]@{
         Task = $task.Groups[1].Value
         Mode = $task.Groups[2].Value
-        App = (Invoke-CheckedAdb shell pidof cn.k90.smb | Out-String).Trim()
+        App = (Invoke-CheckedAdb shell pidof cn.duoshelf | Out-String).Trim()
         System = (Invoke-CheckedAdb shell pidof system_server | Out-String).Trim()
     }
 }
 function Get-DuoShelfWindowStats([string]$AppId) {
-    $stats = Invoke-CheckedAdb shell dumpsys meminfo cn.k90.smb | Out-String
+    $stats = Invoke-CheckedAdb shell dumpsys meminfo cn.duoshelf | Out-String
     $events = @(Invoke-CheckedAdb logcat -d -b events --pid=$AppId -s wm_on_create_called wm_on_destroy_called |
-        Where-Object { $_ -match 'cn\.k90\.smb\.MainActivity' })
+        Where-Object { $_ -match 'cn\.duoshelf\.MainActivity' })
     [pscustomobject]@{
         PssKiB = [regex]::Match($stats,'TOTAL PSS:\s*(\d+)').Groups[1].Value
         Activities = [regex]::Match($stats,'Activities:\s*(\d+)').Groups[1].Value

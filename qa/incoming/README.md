@@ -1,6 +1,6 @@
 # 跨应用收件测试
 
-测试包 cn.k90.incomingfixture 与双栖文件使用不同证书和 UID，仅向 cn.k90.smb.qa 或 cn.k90.smb 发送固定的合成样本。发送入口要求系统 DUMP 权限，供已核验的测试设备上的 shell 启动。提供方不导出，只支持临时单文件只读授权。应用没有联网、媒体或存储权限，测试数据只存入自己的私有目录。发送时不读取任何真实文件。
+测试包 cn.duoshelf.incomingfixture 与双栖文件使用不同证书和 UID，仅向 cn.duoshelf.qa 或 cn.duoshelf 发送固定的合成样本。发送入口要求系统 DUMP 权限，供已核验的测试设备上的 shell 启动。提供方不导出，只支持临时单文件只读授权。应用没有联网、媒体或存储权限，测试数据只存入自己的私有目录。发送时不读取任何真实文件。
 
 ## 离线构建
 
@@ -12,23 +12,23 @@
 
 ## 在核验过的专用模拟器上操作
 
-以下是调用示例。没有脚本会主动连接、查询或修改任何设备。示例中的 Invoke-CheckedAdb 由现有 QA 目标核验脚本提供。请选择已核实的专用模拟器，并确保已安装待测 APK。发送时用 --es target 指明包名。默认是 QA。测试签名发行版时换成 cn.k90.smb。
+以下是调用示例。没有脚本会主动连接、查询或修改任何设备。示例中的 Invoke-CheckedAdb 由现有 QA 目标核验脚本提供。请选择已核实的专用模拟器，并确保已安装待测 APK。发送时用 --es target 指明包名。默认是 QA。测试签名发行版时换成 cn.duoshelf。
 
 ~~~powershell
 $fixture = '.local/incoming-qa'
 Invoke-CheckedAdb install --no-streaming -r -t "$fixture/IncomingFixture.apk"
-Invoke-CheckedAdb shell am start -W -f 0x10008000 -n cn.k90.incomingfixture/.SendActivity --es target cn.k90.smb.qa --es test resolver
-Invoke-CheckedAdb shell run-as cn.k90.incomingfixture cat files/result.json | Set-Content -Encoding utf8 "$fixture/resolver.json"
+Invoke-CheckedAdb shell am start -W -f 0x10008000 -n cn.duoshelf.incomingfixture/.SendActivity --es target cn.duoshelf.qa --es test resolver
+Invoke-CheckedAdb shell run-as cn.duoshelf.incomingfixture cat files/result.json | Set-Content -Encoding utf8 "$fixture/resolver.json"
 python -X utf8 .\qa\incoming\verify.py "$fixture/resolver.json" --test resolver --match VIEW=text/plain --match VIEW=image/png --match SEND=text/plain --match 'SEND_MULTIPLE=*/*'
 ~~~
 
 resolver 用系统 PackageManager 查询 26 个 MIME 类型与 VIEW、SEND、SEND_MULTIPLE 三类动作的组合，另测网页不应误匹配。查询限定目标包、接收 Activity 名和 DEFAULT 类别。它不会弹选择器。需检查具体条目时用 --match 或 --no-match 跟 ACTION=MIME。
 
 ~~~powershell
-Invoke-CheckedAdb shell am start -W -f 0x10008000 -n cn.k90.incomingfixture/.SendActivity --es target cn.k90.smb.qa --es test view-text --es route implicit
+Invoke-CheckedAdb shell am start -W -f 0x10008000 -n cn.duoshelf.incomingfixture/.SendActivity --es target cn.duoshelf.qa --es test view-text --es route implicit
 ~~~
 
-route 默认 explicit，直接指定 cn.k90.smb.IncomingActivity。implicit 只限定目标包，交由 Android 按过滤条件匹配。无匹配时报告 unresolved。Android 拒绝分发时报告 blocked。sent 只表示分发调用返回，验收仍需接收界面、读取日志或落盘字节。每条命令均会重新创建发送方测试任务，生成独立 URI 和新 id。多轮测试请按顺序启动，检查当前 result.json 中的 test 和 id。
+route 默认 explicit，直接指定 cn.duoshelf.IncomingActivity。implicit 只限定目标包，交由 Android 按过滤条件匹配。无匹配时报告 unresolved。Android 拒绝分发时报告 blocked。sent 只表示分发调用返回，验收仍需接收界面、读取日志或落盘字节。每条命令均会重新创建发送方测试任务，生成独立 URI 和新 id。多轮测试请按顺序启动，检查当前 result.json 中的 test 和 id。
 
 ## 样本和操作
 
@@ -68,8 +68,8 @@ route 默认 explicit，直接指定 cn.k90.smb.IncomingActivity。implicit 只�
 请在接收端读取结束或已取消之后再采集审计。若接收端 UI 与取证脚本产生 UTF-8 XML，可以用 --ui 和 --contains 校验标记。
 
 ~~~powershell
-Invoke-CheckedAdb shell run-as cn.k90.incomingfixture cat files/result.json | Set-Content -Encoding utf8 "$fixture/result.json"
-Invoke-CheckedAdb shell run-as cn.k90.incomingfixture cat files/audit.jsonl | Set-Content -Encoding utf8 "$fixture/audit.jsonl"
+Invoke-CheckedAdb shell run-as cn.duoshelf.incomingfixture cat files/result.json | Set-Content -Encoding utf8 "$fixture/result.json"
+Invoke-CheckedAdb shell run-as cn.duoshelf.incomingfixture cat files/audit.jsonl | Set-Content -Encoding utf8 "$fixture/audit.jsonl"
 python -X utf8 .\qa\incoming\verify.py "$fixture/result.json" --test view-text --route implicit --audit "$fixture/audit.jsonl" --access opened
 ~~~
 

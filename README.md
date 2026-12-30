@@ -4,6 +4,8 @@
 
 [下载最新版 APK](https://github.com/NNNNNNAAAAAA/DuoShelf/releases/latest) · [使用与隐私](PRIVACY.md) · [构建与测试](docs/DEVELOPMENT.md) · [第三方许可](THIRD_PARTY_NOTICES.md)
 
+**从 1.1.15 或更早版本升级**　1.2.0 起包名改为 `cn.duoshelf`。首次切换请在发行页下载安装 `DuoShelf-Android-版本号.apk`。Android 会保留旧版，两个图标可能同名。打开「设置 → 版本与更新」查看包名即可辨认。新版后续可在应用内更新。
+
 <p align="center">
   <img src="docs/screenshots/home.png" width="31%" alt="首页与本机分类">
   <img src="docs/screenshots/dual.png" width="31%" alt="手机竖屏并列本机和网络文件">
@@ -206,7 +208,9 @@ SMB、SFTP、FTP 和 FTPS 支持删除文件和文件夹。SMB 在打开的对�
 
 在「设置 → 版本与更新」中检查 GitHub 正式发行版。默认每天在非计费网络尝试检查和下载，可独立关闭自动下载，系统省电策略可能延迟检查。下载后会验证长度、SHA-256、包名、版本及签名。需要安装时由用户在系统安装程序中确认。GitHub 无法连接时，文件管理和局域网传输仍可使用。
 
-正式包名为 `cn.k90.smb`，为早期测试版保留升级兼容性。公开版签名证书的 SHA-256 为
+新版使用 `cn.duoshelf`，旧版使用 `cn.k90.smb`。两者各自保存连接、密码、收藏、排序、阅读进度和传输任务。切换前请先在旧版完成未结束的传输。新版需要重新授权文件访问、添加连接。其他应用通过系统文件选择器获得的目录授权也需重新选择。确认新版可用前请保留旧版。卸载旧版会删除其私有数据。
+
+公开版签名证书的 SHA-256 为
 
 ```text
 6fbc909d88b4450918cc2591bb8a76b99d536ade418f8e477ca895a7e2a716f1

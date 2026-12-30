@@ -10,6 +10,7 @@ if (!(Test-Path -LiteralPath 'app\build\outputs\apk\release\app-release-unsigned
 $version = [regex]::Match((Get-Content 'app/build.gradle.kts' -Raw),'versionName\s*=\s*"([0-9.]+)"').Groups[1].Value
 if ($version -notmatch '^(0|[1-9][0-9]{0,3})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$') { throw 'Expected a stable version x.y.z' }
 $code = [int]$Matches[1] * 10000 + [int]$Matches[2] * 100 + [int]$Matches[3]
+if ($code -lt 10200) { throw 'cn.duoshelf starts at version 1.2.0' }
 $notes = if ($NotesFile) { (Get-Content -LiteralPath $NotesFile -Raw -Encoding utf8).Trim() } else { '' }
 if ($notes.Length -gt 1500) { throw 'Update notes are limited to 1500 characters' }
 $keystore = $env:DUOSHELF_KEYSTORE
@@ -27,12 +28,12 @@ try {
     $bin = Join-Path $env:ANDROID_HOME 'build-tools\36.0.0'
     $unsigned = 'app\build\outputs\apk\release\app-release-unsigned.apk'
     $badging = & "$bin\aapt2.exe" dump badging $unsigned
-    $identity = "package: name='cn.k90.smb' versionCode='$code' versionName='$version' "
+    $identity = "package: name='cn.duoshelf' versionCode='$code' versionName='$version' "
     if ($LASTEXITCODE -or !$badging[0].StartsWith($identity) -or ($badging -match 'application-debuggable')) {
         throw 'Unexpected release package or version. Run :app:assembleRelease first.'
     }
     New-Item -ItemType Directory -Force -Path 'dist' | Out-Null
-    $name = "DuoShelf-$version.apk"
+    $name = "DuoShelf-Android-$version.apk"
     $dest = "dist\$name"
     & "$bin\zipalign.exe" -c -P 16 4 $unsigned
     if ($LASTEXITCODE) {throw 'APK alignment check failed'}
@@ -43,12 +44,16 @@ try {
     $hash = (Get-FileHash -LiteralPath $dest -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $name" | Set-Content -Encoding ascii -LiteralPath "$dest.sha256"
     $manifest = [ordered]@{
+        packageName = 'cn.duoshelf'
         version = $version
         versionCode = $code
         size = (Get-Item -LiteralPath $dest).Length
         sha256 = $hash
         notes = $notes
     } | ConvertTo-Json
-    [IO.File]::WriteAllText((Join-Path $PWD 'dist\duoshelf.json'), $manifest, [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $PWD 'dist\cn.duoshelf.json'), $manifest, [Text.UTF8Encoding]::new($false))
+    # Older clients fall back to duoshelf.json when the old asset name isn't present.
+    # The last compatible APK stays on its existing v1.1.15 release.
+    Copy-Item -LiteralPath 'release\duoshelf.json' -Destination 'dist\duoshelf.json'
     Write-Output "$hash  $dest"
 } finally { $env:DUOSHELF_STORE_PASS = $inherited }

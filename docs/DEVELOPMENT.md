@@ -16,9 +16,9 @@ Windows 推荐 PowerShell 7。脚本将本机 Gradle 缓存和 Android 用户目
 
 | 变体 | 应用 ID | 用途 |
 | --- | --- | --- |
-| debug | `cn.k90.smb.dev` | 手动开发和调试 |
-| qa | `cn.k90.smb.qa` | 仅测试，不注册为桌面启动器 |
-| release | `cn.k90.smb` | 稳定版，Gradle 产出未签名 APK |
+| debug | `cn.duoshelf.dev` | 手动开发和调试 |
+| qa | `cn.duoshelf.qa` | 仅测试，不注册为桌面启动器 |
+| release | `cn.duoshelf` | 稳定版，Gradle 产出未签名 APK |
 
 自动更新调度只对非调试包启用。调试包和 QA 包与正式版分开安装，使用各自的存储、偏好和签名身份。
 
@@ -113,8 +113,14 @@ ffmpeg -f lavfi -i "sine=frequency=660:sample_rate=44100:duration=2.5" -af "volu
 2. 运行 `.\build.ps1 :app:assembleRelease`。PowerShell 签名脚本读取环境变量 `DUOSHELF_KEYSTORE`、`DUOSHELF_ALIAS` 和 `DUOSHELF_STORE_PASS`。默认别名为 `duoshelf`，示例脚本假定密钥密码与密钥库密码相同。建议从凭据管理器注入，避免把口令写入命令历史。Windows 本机也支持被忽略的 `.local/signing` 目录下以当前用户 DPAPI 保护的口令。
 3. 运行 `.\sign-release.ps1 -NotesFile 本地发行说明.md`。脚本校验包名、版本、非调试标志和 APK 对齐，签名并执行 apksigner 验证。发行说明最多 1500 个字符。
 4. 安装 QA 包后运行 `.\qa\device-checks.ps1 -Mode artifact -ExpectedSigner 预期证书的64位十六进制摘要`，核对清单、包身份与签名。用模拟的已安装版本验证严格升级、拒绝降级和拒绝不同签名。Windows ADB 的标准输入可能改变 CRLF 字节，当前测试脚本以 Base64 流式传入测试包私有目录，在设备上还原并再次核对 SHA-256。
-5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-x.y.z.apk`、对应的 `.apk.sha256` 与 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
+5. 在经过复核的提交上创建 GitHub 稳定版 `vx.y.z`，上传 `dist/DuoShelf-Android-x.y.z.apk`、对应的 `.apk.sha256`、`dist/cn.duoshelf.json` 和 `dist/duoshelf.json`。禁止上传本地签名环境、过渡包、设备信息或测试日志。更新客户端优先读 GitHub Releases API，失败时读同一仓库最新正式版附带的清单。
 6. 发行后运行 `.\qa\device-checks.ps1 -Mode release -ExpectedSigner 预期证书的64位十六进制摘要`，由 Android 端读取公开发行页并回下载验证。该验证不会发起系统安装。
+
+### 包名切换与更新兼容
+
+1.2.0 起正式包名、源码命名空间和 Provider 授权域统一以 `cn.duoshelf` 开头。新版选择 `DuoShelf-Android-x.y.z.apk`，备用清单为 `cn.duoshelf.json`，要求包名匹配且版本号至少为 10200。下载后仍验证 APK 的实际包名、版本、摘要和签名。
+
+旧版只匹配 `DuoShelf-x.y.z.apk`，找不到时会回退到 `duoshelf.json`。签名脚本将 `release/duoshelf.json` 复制到发行目录，固定指向 `cn.k90.smb` 的最后一个版本 1.1.15。请保留对应的旧版发行附件，避免用新 APK 覆盖或复用旧文件名。发版后用两个客户端核对 API 和备用清单，确保旧版不会下载新包名的安装包。
 
 ## 1.1.9 验证范围
 
